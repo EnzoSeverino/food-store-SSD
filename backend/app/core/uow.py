@@ -1,0 +1,55 @@
+﻿from __future__ import annotations
+
+from typing import Self
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_async_session_factory
+from app.modules.pagos.model import FormaPago
+from app.modules.pedidos.model import EstadoPedido
+from app.modules.refreshtokens.model import RefreshToken
+from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
+from app.shared.repositories.base import BaseRepository
+
+
+class UnitOfWork:
+    def __init__(self, session_factory=None):
+        self._session_factory = session_factory or get_async_session_factory()
+        self.session: AsyncSession | None = None
+        self.usuarios: BaseRepository[Usuario]
+        self.roles: BaseRepository[Rol]
+        self.usuarios_roles: BaseRepository[UsuarioRol]
+        self.refresh_tokens: BaseRepository[RefreshToken]
+        self.estados_pedido: BaseRepository[EstadoPedido]
+        self.formas_pago: BaseRepository[FormaPago]
+
+    async def __aenter__(self) -> Self:
+        self.session = self._session_factory()
+        self.usuarios = BaseRepository(self.session, Usuario)
+        self.roles = BaseRepository(self.session, Rol)
+        self.usuarios_roles = BaseRepository(self.session, UsuarioRol)
+        self.refresh_tokens = BaseRepository(self.session, RefreshToken)
+        self.estados_pedido = BaseRepository(self.session, EstadoPedido)
+        self.formas_pago = BaseRepository(self.session, FormaPago)
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        assert self.session is not None
+        try:
+            if exc_type is None:
+                await self.session.commit()
+            else:
+                await self.session.rollback()
+        finally:
+            await self.session.close()
+            self.session = None
+
+    async def commit(self) -> None:
+        if self.session is None:
+            raise RuntimeError("UnitOfWork session is not active")
+        await self.session.commit()
+
+    async def rollback(self) -> None:
+        if self.session is None:
+            raise RuntimeError("UnitOfWork session is not active")
+        await self.session.rollback()

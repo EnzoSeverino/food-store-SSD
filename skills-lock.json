@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "fastapi-templates": {
+      "commit": "31c8c6b062bfdd68486c5af0792d050ea0157213",
+      "computedHash": "ff45d61c054d67cf62da1b1ce0107ac8185cf5061e80bbf38ac6156f4a5d0542",
+      "skillPath": "plugins/api-scaffolding/skills/fastapi-templates/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "feature-sliced-design": {
+      "commit": "5e95aaebb84541742686e56352b7569acf4306f1",
+      "computedHash": "1e0cac31c1e579545f055b6585ada1a3d75ee5ed91052addc6e9a49ec63d674b",
+      "skillPath": "feature-sliced-design/SKILL.md",
+      "source": "feature-sliced/skills",
+      "sourceType": "github"
+    },
+    "sqlmodel": {
+      "commit": "57cbdff132940337de776a489fb79f1791a0ed2d",
+      "computedHash": "d96e2be3be12445606093e4eb649a6905234173eb779d2d50c5586c42c7df607",
+      "skillPath": "sqlmodel/.agents/skills/sqlmodel/SKILL.md",
+      "source": "fastapi/sqlmodel",
+      "sourceType": "github"
+    },
+    "tanstack-query-best-practices": {
+      "commit": "b2fc14c974b2ca09b38de09c28237f240175205b",
+      "computedHash": "7e22c25af6f7dd31ab76fb5b1415afe9f49caf613581c04ed04e0e8591ea704a",
+      "skillPath": "skills/tanstack-query/SKILL.md",
+      "source": "DeckardGer/tanstack-agent-skills",
+      "sourceType": "github"
+    },
+    "zustand-state-management": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "fc079dc527bd3816aefbc82f57654d40bc5ec7aa60ac8a71e82ed4bdbf8acd4d",
+      "skillPath": "zustand-state-management/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

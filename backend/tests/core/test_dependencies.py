@@ -1,0 +1,112 @@
+﻿import pytest
+
+from fastapi import APIRouter, Depends
+from httpx import ASGITransport, AsyncClient
+
+from app.core.config import get_settings
+from app.core.database import reset_database_state
+from app.core.security import create_access_token, hash_password
+from app.core.uow import UnitOfWork
+from app.main import create_app
+from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
+from app.shared.dependencies import get_current_user, require_role
+
+
+def _set_env(monkeypatch, database_url: str):
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("SECRET_KEY", "s" * 64)
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
+    monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
+    get_settings.cache_clear()
+    reset_database_state()
+
+
+async def _seed_user(*, email: str, roles: list[str]) -> int:
+    async with UnitOfWork() as uow:
+        for code in roles:
+            if await uow.roles.get_by_id(code) is None:
+                await uow.roles.create(Rol(codigo=code, descripcion=code))
+        user = await uow.usuarios.create(
+            Usuario(
+                nombre="Test",
+                apellido="User",
+                email=email,
+                password_hash=hash_password("Admin1234!"),
+            )
+        )
+        for code in roles:
+            await uow.usuarios_roles.create(UsuarioRol(usuario_id=user.id, rol_codigo=code))
+        return user.id
+
+
+@pytest.mark.asyncio
+async def test_missing_header_returns_401_not_403(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/protected")
+    async def protected(user=Depends(get_current_user)):
+        return {"ok": True}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/protected")
+    assert res.status_code == 401
+    assert res.headers.get("www-authenticate", "").lower().startswith("bearer")
+    body = res.json()
+    assert body["status"] == 401
+
+
+@pytest.mark.asyncio
+async def test_valid_token_with_sufficient_role_returns_200(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    user_id = await _seed_user(email="admin-role@example.com", roles=["ADMIN"])
+    token = create_access_token(subject=str(user_id), email="admin-role@example.com", roles=["ADMIN"])
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/admin-only")
+    async def admin_only(user=Depends(require_role(["ADMIN"]))):
+        return {"id": user.id}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/admin-only", headers={"Authorization": f"Bearer {token}"})
+    assert res.status_code == 200
+    assert res.json()["id"] == user_id
+
+
+@pytest.mark.asyncio
+async def test_revoking_role_in_db_blocks_access(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    user_id = await _seed_user(email="revoke@example.com", roles=["ADMIN"])
+    token = create_access_token(subject=str(user_id), email="revoke@example.com", roles=["ADMIN"])
+
+    # revoke in DB
+    async with UnitOfWork() as uow:
+        from sqlalchemy import text
+        await uow.session.execute(
+            text("DELETE FROM usuarios_roles WHERE usuario_id=:id AND rol_codigo='ADMIN'"),
+            {"id": user_id},
+        )
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/admin-only")
+    async def admin_only(user=Depends(require_role(["ADMIN"]))):
+        return {"id": user.id}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/admin-only", headers={"Authorization": f"Bearer {token}"})
+    assert res.status_code == 403
+    assert res.json()["status"] == 403

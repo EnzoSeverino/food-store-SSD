@@ -1,0 +1,64 @@
+﻿import pytest
+from pydantic import StrictInt
+from sqlalchemy import text
+
+from app.core.config import Settings
+from app.core.database import create_engine, create_session_factory
+from app.shared.sanitize import sanitize_text
+from app.shared.schemas import BaseSchema, PasswordSchema, PasswordStr
+
+
+class SampleIn(BaseSchema):
+    count: StrictInt
+    name: str
+
+
+class CredIn(PasswordSchema):
+    password: PasswordStr
+
+
+def test_unknown_field_rejected():
+    with pytest.raises(Exception) as exc:
+        SampleIn.model_validate({"count": 1, "name": "ok", "extra": "x"})
+    assert "extra" in str(exc.value).lower()
+
+
+def test_string_number_rejected_for_strict_int():
+    with pytest.raises(Exception):
+        SampleIn.model_validate({"count": "37", "name": "ok"})
+
+
+def test_html_tags_removed():
+    assert sanitize_text("<b>hola</b>") == "hola"
+
+
+def test_control_chars_removed():
+    assert sanitize_text("ab\x00cd") == "abcd"
+
+
+def test_password_preserves_spaces():
+    m = CredIn.model_validate({"password": "  clave  "})
+    assert m.password == "  clave  "
+
+
+def test_password_too_long_by_bytes_rejected():
+    # 73 ascii bytes
+    with pytest.raises(Exception):
+        CredIn.model_validate({"password": "a" * 73})
+
+
+@pytest.mark.asyncio
+async def test_sql_value_stored_literally():
+    settings = Settings()
+    engine = create_engine(settings.TEST_DATABASE_URL, use_null_pool=True)
+    session_factory = create_session_factory(engine)
+    payload = "Robert'); DROP TABLE usuarios;--"
+    try:
+        async with session_factory() as session:
+            await session.execute(text("CREATE TEMP TABLE IF NOT EXISTS tmp_sanitize (val text)"))
+            await session.execute(text("INSERT INTO tmp_sanitize (val) VALUES (:val)"), {"val": payload})
+            result = await session.execute(text("SELECT val FROM tmp_sanitize LIMIT 1"))
+            assert result.scalar_one() == payload
+            await session.rollback()
+    finally:
+        await engine.dispose()

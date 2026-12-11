@@ -1,0 +1,80 @@
+﻿from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, ForeignKey, String, Text, func, text
+from sqlmodel import Field, SQLModel
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class TimestampMixin(SQLModel):
+    created_at: datetime = Field(
+        default_factory=utc_now,
+        sa_type=DateTime(timezone=True),
+        sa_column_kwargs={"nullable": False, "server_default": func.now()},
+    )
+    updated_at: datetime = Field(
+        default_factory=utc_now,
+        sa_type=DateTime(timezone=True),
+        sa_column_kwargs={"nullable": False, "server_default": func.now(), "onupdate": func.now()},
+    )
+
+
+class Rol(TimestampMixin, table=True):
+    __tablename__ = "roles"
+
+    codigo: str = Field(sa_type=String(20), primary_key=True)
+    descripcion: Optional[str] = Field(default=None, sa_type=Text, nullable=True)
+
+
+class Usuario(TimestampMixin, table=True):
+    __tablename__ = "usuarios"
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+    )
+
+    id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)
+    nombre: str = Field(sa_type=String(100), nullable=False)
+    apellido: str = Field(sa_type=String(100), nullable=False)
+    email: str = Field(sa_type=String(254), nullable=False, unique=True, index=True)
+    password_hash: str = Field(sa_type=String(60), nullable=False)
+    activo: bool = Field(
+        default=True,
+        sa_type=Boolean,
+        nullable=False,
+        sa_column_kwargs={"server_default": text("true")},
+    )
+    deleted_at: Optional[datetime] = Field(default=None, sa_type=DateTime(timezone=True), nullable=True)
+
+
+class UsuarioRol(TimestampMixin, table=True):
+    __tablename__ = "usuarios_roles"
+
+    usuario_id: int = Field(
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("usuarios.id", ondelete="CASCADE"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    rol_codigo: str = Field(
+        sa_column=Column(
+            String(20),
+            ForeignKey("roles.codigo"),
+            primary_key=True,
+            nullable=False,
+        )
+    )
+    asignado_por_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("usuarios.id", ondelete="SET NULL"),
+            nullable=True,
+        ),
+    )
