@@ -85,16 +85,75 @@ Swagger docs at `http://localhost:8000/docs`
 
 ### 4. Frontend
 
+Requires Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (`.nvmrc` pins `24`).
+
 ```bash
 cd frontend
 cp .env.example .env
-# Set VITE_API_URL=http://localhost:8000
+# Defaults already point at the local API: VITE_API_BASE_URL=http://localhost:8000/api/v1
 
 npm install
 npm run dev
 ```
 
-App available at `http://localhost:5173`
+App available at `http://localhost:5173`. The dev server fails instead of switching port if 5173 is
+taken (`strictPort`).
+
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Start the dev server on `http://localhost:5173` |
+| `npm run build` | Type-check and produce the static build in `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run typecheck` | Type-check without emitting files |
+| `npm test` | Run the test suite once |
+| `npm run test:watch` | Run the test suite in watch mode |
+
+`VITE_API_BASE_URL` is required and must be an absolute `http`/`https` URL that already includes the
+`/api/v1` prefix. `VITE_MERCADOPAGO_PUBLIC_KEY` is optional. If the API base URL is missing or
+invalid, the app renders a configuration error screen instead of mounting the router.
+
+### Frontend HTTP client
+
+All requests go through the `api` singleton exported from `@/shared/api`. It resolves relative paths
+against `VITE_API_BASE_URL`, attaches the access token when there is a session and rejects with an
+`ApiError`:
+
+```ts
+import { api, isApiError } from '@/shared/api'
+
+const productos = await api.get<Producto[]>('/productos')
+
+try {
+  await api.post('/pedidos', payload)
+} catch (error) {
+  if (isApiError(error)) {
+    console.error(error.status, error.type, error.title, error.errors)
+  }
+}
+```
+
+`ApiError` mirrors RFC 7807 with `status`, `type`, `title`, optional `detail` and `instance`, and
+`errors: { field, message }[]` (always an array). Network failures use `status: 0` and
+`type: 'urn:foodstore:error:network'`; non-conforming bodies keep the HTTP status and use
+`type: 'urn:foodstore:error:unexpected'`. A 401 without a registered handler clears the local session
+and does not retry; `setUnauthorizedHandler` is the seam that `04 app-shell-role-navigation` uses to add
+the refresh flow.
+
+### Frontend routes
+
+The route tree lives in `frontend/src/app/router.tsx`:
+
+| Path | Layout | Page slice | Status |
+|------|--------|------------|--------|
+| `/` | Public | `pages/home` | Home placeholder |
+| `/login` | Public | `pages/login` | Placeholder, implemented in `03 auth-jwt-rbac` |
+| `/register` | Public | `pages/register` | Placeholder, implemented in `03 auth-jwt-rbac` |
+| `/perfil` | Private | `pages/perfil` | Placeholder, implemented in `05 user-profile` |
+| `*` | Public | `pages/not-found` | 404 page with the public header |
+
+`/login`, `/register` and `/perfil` are placeholders: the router tree does not change when `03` and
+`05` replace their content. Route guards and the authenticated shell arrive in
+`04 app-shell-role-navigation`.
 
 ---
 
@@ -148,8 +207,8 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/foodstore_test
 Create `frontend/.env` from `frontend/.env.example`:
 
 ```env
-VITE_API_URL=http://localhost:8000
-VITE_MP_PUBLIC_KEY=TEST-your-mercadopago-public-key
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+VITE_MERCADOPAGO_PUBLIC_KEY=TEST-xxx
 ```
 
 ---
