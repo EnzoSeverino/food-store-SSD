@@ -72,10 +72,11 @@ source .venv/bin/activate   # Linux/Mac
 pip install -r requirements.txt
 alembic upgrade head
 python -m app.db.seed
-uvicorn app.main:app --reload
+python -m app.server
 ```
 
 Notes:
+- `python -m app.server` starts uvicorn with `--reload` on a selector event loop. On Windows, uvicorn's `--loop asyncio` resolves to `ProactorEventLoop`, which async psycopg rejects with `InterfaceError`, so a plain `uvicorn app.main:app` fails on every database-backed endpoint there. On other platforms the runner behaves like `uvicorn app.main:app --reload`.
 - `python -m app.db.seed` is idempotent: running it again keeps the same counts and does not change an existing admin password.
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NOMBRE` are required for the seed (no default credentials in code).
 - `TEST_DATABASE_URL` must point to a separate database used by pytest.
@@ -146,14 +147,13 @@ The route tree lives in `frontend/src/app/router.tsx`:
 | Path | Layout | Page slice | Status |
 |------|--------|------------|--------|
 | `/` | Public | `pages/home` | Home placeholder |
-| `/login` | Public | `pages/login` | Placeholder, implemented in `03 auth-jwt-rbac` |
-| `/register` | Public | `pages/register` | Placeholder, implemented in `03 auth-jwt-rbac` |
+| `/login` | Public | `pages/login` | Login form, navigates to `/` on success |
+| `/register` | Public | `pages/register` | Registration form, signs in and navigates to `/` on success |
 | `/perfil` | Private | `pages/perfil` | Placeholder, implemented in `05 user-profile` |
 | `*` | Public | `pages/not-found` | 404 page with the public header |
 
-`/login`, `/register` and `/perfil` are placeholders: the router tree does not change when `03` and
-`05` replace their content. Route guards and the authenticated shell arrive in
-`04 app-shell-role-navigation`.
+`/perfil` is still a placeholder: the router tree does not change when `05` replaces its content.
+Route guards and the authenticated shell arrive in `04 app-shell-role-navigation`.
 
 ---
 

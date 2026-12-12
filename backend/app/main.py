@@ -3,15 +3,13 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from slowapi.util import get_remote_address
 
 from app.core.config import get_settings
+from app.core.rate_limit import limiter
+from app.modules.auth.router import router as auth_router
 from app.shared.handlers import register_exception_handlers
-
-limiter = Limiter(key_func=get_remote_address)
 
 VALIDATION_ERROR_RESPONSES = {
     400: {
@@ -70,7 +68,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     api_v1 = APIRouter(prefix="/api/v1")
-    # Domain routers will be registered here by future changes.
+    api_v1.include_router(auth_router)
     app.include_router(api_v1)
 
     def custom_openapi():

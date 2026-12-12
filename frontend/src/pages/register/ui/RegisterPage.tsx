@@ -1,9 +1,38 @@
+import { Link, useNavigate } from 'react-router-dom'
+
+import { RegisterForm, useRegister } from '@/features/auth'
+
 export function RegisterPage() {
+  const navigate = useNavigate()
+  const register = useRegister()
+
   return (
-    <section className="mx-auto max-w-md px-4 py-16">
-      <h1 className="text-2xl font-semibold text-slate-900">Crear cuenta</h1>
-      <p className="mt-4 text-base text-slate-600">
-        El formulario de registro llega con el change de autenticación (03).
+    <section className="mx-auto flex max-w-md flex-col gap-6 px-4 py-16">
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Crear cuenta</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Completá tus datos para empezar a comprar.
+        </p>
+      </div>
+
+      <RegisterForm
+        onSubmit={async (values) => {
+          try {
+            await register.mutateAsync(values)
+            navigate('/')
+          } catch {
+            // The mutation error is rendered by the form.
+          }
+        }}
+        error={register.error}
+        isSubmitting={register.isPending}
+      />
+
+      <p className="text-sm text-slate-600">
+        ¿Ya tenés cuenta?{' '}
+        <Link className="font-medium text-brand-600 hover:underline" to="/login">
+          Iniciar sesión
+        </Link>
       </p>
     </section>
   )

@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
+from jose import ExpiredSignatureError, JWTError
 from sqlalchemy import select
 
 from app.core.security import decode_token
@@ -25,8 +25,10 @@ async def get_current_user(
     token = credentials.credentials
     try:
         payload = decode_token(token)
+    except ExpiredSignatureError:
+        raise UnauthorizedError("Token expired") from None
     except JWTError:
-        raise UnauthorizedError("Invalid or expired token") from None
+        raise UnauthorizedError("Invalid token") from None
 
     sub = payload.get("sub")
     if not sub:

@@ -1,5 +1,7 @@
 ﻿from __future__ import annotations
 
+import hashlib
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -48,3 +50,17 @@ def decode_token(token: str) -> dict[str, Any]:
     settings = get_settings()
     # algorithms must be fixed to HS256 to avoid algorithm confusion.
     return jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+
+
+def create_refresh_token() -> str:
+    """Return an opaque refresh token with no embedded claims."""
+    return str(uuid.uuid4())
+
+
+def hash_refresh_token(token: str) -> str:
+    """Store only a deterministic SHA-256 hex digest of the opaque token."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def access_token_expires_in() -> int:
+    return get_settings().ACCESS_TOKEN_EXPIRE_MINUTES * 60

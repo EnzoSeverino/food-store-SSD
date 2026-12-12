@@ -1,7 +1,10 @@
 ﻿import pytest
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends
 from httpx import ASGITransport, AsyncClient
+from jose import jwt
 
 from app.core.config import get_settings
 from app.core.database import reset_database_state
@@ -80,6 +83,74 @@ async def test_valid_token_with_sufficient_role_returns_200(monkeypatch, setting
         res = await client.get("/api/v1/admin-only", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
     assert res.json()["id"] == user_id
+
+
+@pytest.mark.asyncio
+async def test_expired_token_returns_401_with_an_expired_detail(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    expired = jwt.encode(
+        {
+            "sub": "1",
+            "email": "expired@example.com",
+            "roles": ["ADMIN"],
+            "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+        },
+        "s" * 64,
+        algorithm="HS256",
+    )
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/protected")
+    async def protected(user=Depends(get_current_user)):
+        return {"ok": True}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/protected", headers={"Authorization": f"Bearer {expired}"})
+
+    assert res.status_code == 401
+    assert res.headers.get("www-authenticate", "").lower().startswith("bearer")
+    body = res.json()
+    assert body["status"] == 401
+    assert body["detail"] == "Token expired"
+
+
+@pytest.mark.asyncio
+async def test_invalid_signature_returns_401_with_an_invalid_detail(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    forged = jwt.encode(
+        {
+            "sub": "1",
+            "email": "forged@example.com",
+            "roles": ["ADMIN"],
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
+        },
+        "x" * 64,
+        algorithm="HS256",
+    )
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/protected")
+    async def protected(user=Depends(get_current_user)):
+        return {"ok": True}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/protected", headers={"Authorization": f"Bearer {forged}"})
+
+    assert res.status_code == 401
+    assert res.headers.get("www-authenticate", "").lower().startswith("bearer")
+    body = res.json()
+    assert body["status"] == 401
+    assert body["detail"] == "Invalid token"
 
 
 @pytest.mark.asyncio

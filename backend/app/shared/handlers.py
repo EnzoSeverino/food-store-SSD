@@ -122,15 +122,33 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
     )
 
 
+def _retry_after_seconds(exc: RateLimitExceeded) -> int:
+    """Return the limit window in seconds, never a bare zero/negative value."""
+    item = getattr(getattr(exc, "limit", None), "limit", None)
+    get_expiry = getattr(item, "get_expiry", None)
+    if callable(get_expiry):
+        try:
+            seconds = int(get_expiry())
+        except (TypeError, ValueError):
+            seconds = 0
+        if seconds > 0:
+            return seconds
+
+    headers = getattr(exc, "headers", None)
+    if isinstance(headers, dict):
+        try:
+            seconds = int(headers.get("Retry-After", 0))
+        except (TypeError, ValueError):
+            seconds = 0
+        if seconds > 0:
+            return seconds
+
+    return 1
+
+
 async def rate_limit_error_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
-    # slowapi's RateLimitExceeded may carry .detail like "2 per 1 minute"
     limit_detail = getattr(exc, "detail", None) or str(exc)
-    retry_after = None
-    # Try common attributes
-    if hasattr(exc, "headers") and isinstance(exc.headers, dict):
-        retry_after = exc.headers.get("Retry-After")
-    # slowapi sometimes exposes reset time via limit; fall back to 1
-    headers = {"Retry-After": str(retry_after or "1")}
+    headers = {"Retry-After": str(_retry_after_seconds(exc))}
     return _problem(
         status=429,
         title="Too Many Requests",
