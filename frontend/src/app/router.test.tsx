@@ -11,8 +11,16 @@ import { resetStores } from '@/test/reset-stores'
 vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
 
-  return { ...actual, logout: vi.fn().mockResolvedValue(undefined) }
+  return {
+    ...actual,
+    logout: vi.fn().mockResolvedValue(undefined),
+    getCategories: vi.fn().mockResolvedValue([]),
+  }
 })
+
+import { getCategories } from '@/shared/api'
+
+const mockedGetCategories = vi.mocked(getCategories)
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -112,6 +120,19 @@ describe('role routing', () => {
     renderAt('/gestion/stock')
 
     expect(await screen.findByRole('heading', { name: 'Stock' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+  })
+
+  it('renders the categories management page for a stock role', async () => {
+    mockedGetCategories.mockResolvedValueOnce([
+      { id: 1, nombre: 'Bebidas', padre_id: null, subcategories: [] },
+    ])
+    signInWith(['STOCK'])
+    renderAt('/gestion/categorias')
+
+    expect(await screen.findByRole('heading', { name: 'Categorías' })).toBeInTheDocument()
+    expect(await screen.findByText('Bebidas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
 

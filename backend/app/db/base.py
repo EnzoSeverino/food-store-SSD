@@ -18,3 +18,4 @@ from app.modules.usuarios.model import Rol, Usuario, UsuarioRol  # noqa: E402,F4
 from app.modules.refreshtokens.model import RefreshToken  # noqa: E402,F401
 from app.modules.pedidos.model import EstadoPedido  # noqa: E402,F401
 from app.modules.pagos.model import FormaPago  # noqa: E402,F401
+from app.modules.categorias.model import Categoria  # noqa: E402,F401

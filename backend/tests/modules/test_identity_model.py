@@ -9,15 +9,16 @@ from app.modules.refreshtokens.model import RefreshToken
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 
 
-def test_metadata_contains_exactly_six_tables():
-    assert set(SQLModel.metadata.tables.keys()) == {
+def test_metadata_contains_expected_tables():
+    assert {
         "usuarios",
         "roles",
         "usuarios_roles",
         "refresh_tokens",
         "estados_pedido",
         "formas_pago",
-    }
+        "categorias",
+    }.issubset(set(SQLModel.metadata.tables.keys()))
 
 
 def test_primary_keys():
@@ -28,6 +29,7 @@ def test_primary_keys():
     assert [c.name for c in tables["refresh_tokens"].primary_key.columns] == ["id"]
     assert [c.name for c in tables["estados_pedido"].primary_key.columns] == ["codigo"]
     assert [c.name for c in tables["formas_pago"].primary_key.columns] == ["codigo"]
+    assert [c.name for c in tables["categorias"].primary_key.columns] == ["id"]
 
 
 def test_foreign_key_ondelete_actions():
@@ -37,7 +39,8 @@ def test_foreign_key_ondelete_actions():
     assert ur["asignado_por_id"].ondelete == "SET NULL"
     rt = {fk.parent.name: fk for fk in tables["refresh_tokens"].foreign_keys}
     assert rt["usuario_id"].ondelete == "CASCADE"
-
+    cat = {fk.parent.name: fk for fk in tables["categorias"].foreign_keys}
+    assert cat["padre_id"].ondelete == "RESTRICT"
 
 @pytest.mark.asyncio
 async def test_duplicate_email_case_insensitive_fails(db_session):

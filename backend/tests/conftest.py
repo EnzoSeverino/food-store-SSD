@@ -75,7 +75,7 @@ async def clean_tables(db_engine):
                     WHERE schemaname = 'public'
                       AND tablename IN (
                         'usuarios','roles','usuarios_roles',
-                        'refresh_tokens','estados_pedido','formas_pago'
+                        'refresh_tokens','estados_pedido','formas_pago','categorias'
                       )
                     """
                 ).fetchall()
@@ -87,6 +87,7 @@ async def clean_tables(db_engine):
                 for t in [
                     "usuarios_roles",
                     "refresh_tokens",
+                    "categorias",
                     "usuarios",
                     "roles",
                     "estados_pedido",

@@ -1,4 +1,4 @@
-export { api, createApiClient, setErrorHandler, setUnauthorizedHandler, API_TIMEOUT_MS } from './client'
+﻿export { api, createApiClient, setErrorHandler, setUnauthorizedHandler, API_TIMEOUT_MS } from './client'
 export type {
   CreateApiClientOptions,
   ErrorHandler,
@@ -20,6 +20,8 @@ export type {
   ProfileUserResponse,
   UpdateProfilePayload,
 } from './users'
+export { getCategories, createCategory, updateCategory, deleteCategory } from './categorias'
+export type { CategoryTreeNode, CategoryResponse, CategoryPayload } from './categorias'
 export {
   ApiError,
   isApiError,

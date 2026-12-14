@@ -3,6 +3,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
+import { CategoriasPage } from '@/pages/categorias'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
@@ -18,15 +19,23 @@ import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
  */
 const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil'])
 
-function placeholderRoute(item: NavItem): RouteObject {
+function routeElement(item: NavItem): RouteObject['element'] {
+  if (item.path === '/gestion/categorias') {
+    return <CategoriasPage />
+  }
+
+  return (
+    <PlaceholderPage
+      title={item.label}
+      description={`La sección ${item.label} llega con su feature.`}
+    />
+  )
+}
+
+function managedRoute(item: NavItem): RouteObject {
   return {
     path: item.path,
-    element: (
-      <PlaceholderPage
-        title={item.label}
-        description={`La sección ${item.label} llega con su feature.`}
-      />
-    ),
+    element: routeElement(item),
   }
 }
 
@@ -41,7 +50,7 @@ function roleRouteGroups(): RouteObject[] {
     const key = [...item.roles].sort().join('|')
     const entry = groups.get(key) ?? { roles: item.roles, routes: [] }
 
-    entry.routes.push(placeholderRoute(item))
+    entry.routes.push(managedRoute(item))
     groups.set(key, entry)
   }
 

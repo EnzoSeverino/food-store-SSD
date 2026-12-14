@@ -5,6 +5,7 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session_factory
+from app.modules.categorias.model import Categoria
 from app.modules.pagos.model import FormaPago
 from app.modules.pedidos.model import EstadoPedido
 from app.modules.refreshtokens.model import RefreshToken
@@ -22,6 +23,7 @@ class UnitOfWork:
         self.refresh_tokens: BaseRepository[RefreshToken]
         self.estados_pedido: BaseRepository[EstadoPedido]
         self.formas_pago: BaseRepository[FormaPago]
+        self.categorias: BaseRepository[Categoria]
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
@@ -31,6 +33,7 @@ class UnitOfWork:
         self.refresh_tokens = BaseRepository(self.session, RefreshToken)
         self.estados_pedido = BaseRepository(self.session, EstadoPedido)
         self.formas_pago = BaseRepository(self.session, FormaPago)
+        self.categorias = BaseRepository(self.session, Categoria)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:

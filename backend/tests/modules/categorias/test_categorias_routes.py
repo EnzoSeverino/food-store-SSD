@@ -1,0 +1,206 @@
+﻿from __future__ import annotations
+
+import pytest
+
+from tests.modules.auth.helpers import seed_user
+from tests.modules.categorias.conftest import CATEGORIES_BASE, auth_headers
+
+
+def problem_fields(body: dict) -> set[str]:
+    return {err["field"] for err in body.get("errors", [])}
+
+
+@pytest.mark.asyncio
+async def test_get_categorias_public_returns_nested_tree(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+
+    root_resp = await client.post(
+        CATEGORIES_BASE,
+        headers=auth_headers(stock_id, "stock@example.com", ("STOCK",)),
+        json={"nombre": "Bebidas", "padre_id": None},
+    )
+    assert root_resp.status_code == 201
+    root = root_resp.json()
+
+    child_resp = await client.post(
+        CATEGORIES_BASE,
+        headers=auth_headers(stock_id, "stock@example.com", ("STOCK",)),
+        json={"nombre": "Gaseosas", "padre_id": root["id"]},
+    )
+    assert child_resp.status_code == 201
+    child = child_resp.json()
+
+    response = await client.get(CATEGORIES_BASE)
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": root["id"],
+            "nombre": "Bebidas",
+            "padre_id": None,
+            "subcategories": [
+                {
+                    "id": child["id"],
+                    "nombre": "Gaseosas",
+                    "padre_id": root["id"],
+                    "subcategories": [],
+                }
+            ],
+        }
+    ]
+
+
+@pytest.mark.asyncio
+async def test_post_categoria_without_auth_returns_401(client):
+    response = await client.post(CATEGORIES_BASE, json={"nombre": "Bebidas", "padre_id": None})
+
+    assert response.status_code == 401
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["status"] == 401
+
+
+@pytest.mark.asyncio
+async def test_post_categoria_with_insufficient_role_returns_403(client):
+    client_id = await seed_user(email="client@example.com", roles=("CLIENT",))
+
+    response = await client.post(
+        CATEGORIES_BASE,
+        headers=auth_headers(client_id, "client@example.com", ("CLIENT",)),
+        json={"nombre": "Bebidas", "padre_id": None},
+    )
+
+    assert response.status_code == 403
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["status"] == 403
+
+
+@pytest.mark.asyncio
+async def test_post_categoria_duplicate_same_level_returns_400_problem(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    first = await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Bebidas", "padre_id": None})
+    assert first.status_code == 201
+
+    dup = await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "bebidas", "padre_id": None})
+
+    assert dup.status_code == 400
+    assert dup.headers["content-type"].startswith("application/problem+json")
+    body = dup.json()
+    assert body["status"] == 400
+    assert "nombre" in problem_fields(body)
+
+
+@pytest.mark.asyncio
+async def test_put_categoria_cycle_returns_400_problem(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    root = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "A", "padre_id": None})).json()
+    child = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "B", "padre_id": root["id"]})).json()
+
+    response = await client.put(
+        f"{CATEGORIES_BASE}/{root['id']}",
+        headers=headers,
+        json={"nombre": "A", "padre_id": child["id"]},
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["status"] == 400
+    assert "padre_id" in problem_fields(body)
+
+
+@pytest.mark.asyncio
+async def test_delete_categoria_blocked_by_active_child_returns_409(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    parent = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Padre", "padre_id": None})).json()
+    await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Hijo", "padre_id": parent["id"]})
+
+    response = await client.delete(f"{CATEGORIES_BASE}/{parent['id']}", headers=headers)
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["status"] == 409
+
+
+@pytest.mark.asyncio
+async def test_delete_categoria_blocked_by_active_products_returns_409(client, monkeypatch):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    cat = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Con productos", "padre_id": None})).json()
+
+    async def fake_has_active_associated_products(self, categoria_id: int) -> bool:
+        return True
+
+    monkeypatch.setattr(
+        "app.modules.categorias.repository.CategoriaRepository.has_active_associated_products",
+        fake_has_active_associated_products,
+    )
+
+    response = await client.delete(f"{CATEGORIES_BASE}/{cat['id']}", headers=headers)
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["status"] == 409
+
+
+@pytest.mark.asyncio
+async def test_delete_categoria_success_returns_204_and_hides_from_tree(client):
+    admin_id = await seed_user(email="admin@example.com", roles=("ADMIN",))
+    headers = auth_headers(admin_id, "admin@example.com", ("ADMIN",))
+
+    cat = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Temporal", "padre_id": None})).json()
+
+    response = await client.delete(f"{CATEGORIES_BASE}/{cat['id']}", headers=headers)
+    assert response.status_code == 204
+
+    tree = (await client.get(CATEGORIES_BASE)).json()
+    assert tree == []
+
+
+@pytest.mark.asyncio
+async def test_put_categoria_updates_name_and_parent(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    root_a = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Bebidas", "padre_id": None})).json()
+    root_b = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Comidas", "padre_id": None})).json()
+    child = (
+        await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Gaseosas", "padre_id": root_a["id"]})
+    ).json()
+
+    response = await client.put(
+        f"{CATEGORIES_BASE}/{child['id']}",
+        headers=headers,
+        json={"nombre": "Gaseosas light", "padre_id": root_b["id"]},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == child["id"]
+    assert body["nombre"] == "Gaseosas light"
+    assert body["padre_id"] == root_b["id"]
+
+    tree = (await client.get(CATEGORIES_BASE)).json()
+    assert tree == [
+        {"id": root_a["id"], "nombre": "Bebidas", "padre_id": None, "subcategories": []},
+        {
+            "id": root_b["id"],
+            "nombre": "Comidas",
+            "padre_id": None,
+            "subcategories": [
+                {
+                    "id": child["id"],
+                    "nombre": "Gaseosas light",
+                    "padre_id": root_b["id"],
+                    "subcategories": [],
+                }
+            ],
+        },
+    ]
