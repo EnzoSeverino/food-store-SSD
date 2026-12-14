@@ -11,6 +11,11 @@ import { useAuthStore } from '@/shared/stores/auth-store'
 
 export interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
+  /**
+   * Endpoints that create, renew or end a session opt out of the 401 refresh
+   * flow so bad credentials never trigger a renewal or a logout.
+   */
+  skipAuthRefresh?: boolean
 }
 
 export type UnauthorizedHandler = (
@@ -18,14 +23,27 @@ export type UnauthorizedHandler = (
   config: RetryableConfig,
 ) => Promise<boolean> | boolean
 
+export type ErrorHandler = (error: ApiError) => void
+
 export interface CreateApiClientOptions {
   baseURL: string
   getAccessToken: () => string | null
   onUnauthorized?: UnauthorizedHandler
+  /**
+   * Notified once per final error (never for a recovered 401). Falls back to the
+   * global handler installed with `setErrorHandler`.
+   */
+  onError?: ErrorHandler
   adapter?: AxiosAdapter
 }
 
 export const API_TIMEOUT_MS = 15_000
+
+let errorHandler: ErrorHandler | null = null
+
+export function setErrorHandler(handler: ErrorHandler | null): void {
+  errorHandler = handler
+}
 
 export function createApiClient(options: CreateApiClientOptions): AxiosInstance {
   const instance = axios.create({
@@ -33,6 +51,15 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
     timeout: API_TIMEOUT_MS,
     adapter: options.adapter,
   })
+
+  function notifyError(error: ApiError): void {
+    if (options.onError) {
+      options.onError(error)
+      return
+    }
+
+    errorHandler?.(error)
+  }
 
   instance.interceptors.request.use((config) => {
     const token = options.getAccessToken()
@@ -53,7 +80,16 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
         ? (error.config as RetryableConfig | undefined)
         : undefined
 
-      if (apiError.status !== 401 || !config) {
+      if (apiError.status !== 401) {
+        notifyError(apiError)
+        return Promise.reject(apiError)
+      }
+
+      if (!config) {
+        return Promise.reject(apiError)
+      }
+
+      if (config.skipAuthRefresh === true) {
         return Promise.reject(apiError)
       }
 

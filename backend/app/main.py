@@ -67,6 +67,10 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
 
+    @app.get("/health", include_in_schema=False)
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(auth_router)
     app.include_router(api_v1)

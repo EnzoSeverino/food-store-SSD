@@ -1,26 +1,69 @@
 import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
-import { PrivateLayout } from '@/app/layouts/private-layout'
-import { PublicLayout } from '@/app/layouts/public-layout'
+import { RequireAuth } from '@/app/guards/require-auth'
+import { RequireRole } from '@/app/guards/require-role'
+import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
 import { PerfilPage } from '@/pages/perfil'
+import { PlaceholderPage } from '@/pages/placeholder'
 import { RegisterPage } from '@/pages/register'
+import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
+
+/**
+ * `/perfil` is reachable by any authenticated user, while the menu only offers
+ * it to CLIENT and ADMIN. It is declared directly under RequireAuth instead of
+ * deriving its roles from the navigation matrix.
+ */
+const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil'])
+
+function placeholderRoute(item: NavItem): RouteObject {
+  return {
+    path: item.path,
+    element: (
+      <PlaceholderPage
+        title={item.label}
+        description={`La sección ${item.label} llega con su feature.`}
+      />
+    ),
+  }
+}
+
+function roleRouteGroups(): RouteObject[] {
+  const groups = new Map<string, { roles: NavItem['roles']; routes: RouteObject[] }>()
+
+  for (const item of NAV_GROUPS.flatMap((group) => group.items)) {
+    if (AUTHENTICATED_ONLY_PATHS.has(item.path)) {
+      continue
+    }
+
+    const key = [...item.roles].sort().join('|')
+    const entry = groups.get(key) ?? { roles: item.roles, routes: [] }
+
+    entry.routes.push(placeholderRoute(item))
+    groups.set(key, entry)
+  }
+
+  return [...groups.values()].map(({ roles, routes }) => ({
+    element: <RequireRole roles={roles} />,
+    children: routes,
+  }))
+}
 
 export const routes: RouteObject[] = [
   {
-    element: <PublicLayout />,
+    element: <AppShellLayout />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
+      {
+        element: <RequireAuth />,
+        children: [{ path: '/perfil', element: <PerfilPage /> }, ...roleRouteGroups()],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
-  },
-  {
-    element: <PrivateLayout />,
-    children: [{ path: '/perfil', element: <PerfilPage /> }],
   },
 ]
 

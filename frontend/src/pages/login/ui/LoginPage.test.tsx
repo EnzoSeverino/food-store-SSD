@@ -41,18 +41,22 @@ const user = {
   created_at: '2026-12-12T00:00:00Z',
 }
 
+const adminUser = { ...user, roles: ['ADMIN' as const] }
+
 const initialState = useAuthStore.getInitialState()
 
-function renderPage() {
+function renderPage(state?: Record<string, unknown>) {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter initialEntries={[{ pathname: '/login', state }]}>
         <Routes>
           <Route path="/" element={<div>Inicio</div>} />
+          <Route path="/carrito" element={<div>Carrito</div>} />
+          <Route path="/admin/metricas" element={<div>Metricas</div>} />
           <Route path="/login" element={<LoginPage />} />
         </Routes>
       </MemoryRouter>
@@ -74,7 +78,7 @@ beforeEach(() => {
 
 describe('LoginPage', () => {
   it('navigates home and hydrates the session after a successful login', async () => {
-    const actor = createUserEvent()
+    const actor = userEvent.setup()
     mockedLogin.mockResolvedValue(tokens)
     mockedMe.mockResolvedValue(user)
     renderPage()
@@ -85,8 +89,52 @@ describe('LoginPage', () => {
     expect(useAuthStore.getState().user).toEqual(user)
   })
 
+  it('returns to the destination saved by the guard', async () => {
+    const actor = userEvent.setup()
+    mockedLogin.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    renderPage({ from: '/carrito' })
+
+    await submitValidCredentials(actor)
+
+    expect(await screen.findByText('Carrito')).toBeInTheDocument()
+  })
+
+  it('ignores a destination that is not an internal path', async () => {
+    const actor = userEvent.setup()
+    mockedLogin.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    renderPage({ from: '//externo' })
+
+    await submitValidCredentials(actor)
+
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+  })
+
+  it('ignores the login route as a destination to avoid a loop', async () => {
+    const actor = userEvent.setup()
+    mockedLogin.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    renderPage({ from: '/login' })
+
+    await submitValidCredentials(actor)
+
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+  })
+
+  it('sends an ADMIN user to the metrics home', async () => {
+    const actor = userEvent.setup()
+    mockedLogin.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(adminUser)
+    renderPage()
+
+    await submitValidCredentials(actor)
+
+    expect(await screen.findByText('Metricas')).toBeInTheDocument()
+  })
+
   it('stays on the page and shows the credentials message on 401', async () => {
-    const actor = createUserEvent()
+    const actor = userEvent.setup()
     mockedLogin.mockRejectedValue(
       new ApiError({
         status: 401,
@@ -104,7 +152,3 @@ describe('LoginPage', () => {
     expect(useAuthStore.getState().user).toBeNull()
   })
 })
-
-function createUserEvent() {
-  return userEvent.setup()
-}

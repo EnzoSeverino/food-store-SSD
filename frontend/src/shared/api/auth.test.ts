@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/problems'
-import { login, logout, me, refresh, register } from '@/shared/api/auth'
+import {
+  SESSION_REQUEST_CONFIG,
+  login,
+  logout,
+  me,
+  refresh,
+  register,
+} from '@/shared/api/auth'
 
 vi.mock('@/shared/api/client', () => ({
   api: {
@@ -36,19 +43,20 @@ beforeEach(() => {
 })
 
 describe('auth api', () => {
-  it('posts credentials to /auth/login', async () => {
+  it('posts credentials to /auth/login without the refresh flow', async () => {
     post.mockResolvedValue({ data: tokenResponse })
 
     await expect(login({ email: 'ada@example.com', password: 'Secret123' })).resolves.toEqual(
       tokenResponse,
     )
-    expect(post).toHaveBeenCalledWith('/auth/login', {
-      email: 'ada@example.com',
-      password: 'Secret123',
-    })
+    expect(post).toHaveBeenCalledWith(
+      '/auth/login',
+      { email: 'ada@example.com', password: 'Secret123' },
+      SESSION_REQUEST_CONFIG,
+    )
   })
 
-  it('posts the registration payload to /auth/register', async () => {
+  it('posts the registration payload to /auth/register without the refresh flow', async () => {
     post.mockResolvedValue({ data: tokenResponse })
     const payload = {
       nombre: 'Ada',
@@ -58,21 +66,29 @@ describe('auth api', () => {
     }
 
     await expect(register(payload)).resolves.toEqual(tokenResponse)
-    expect(post).toHaveBeenCalledWith('/auth/register', payload)
+    expect(post).toHaveBeenCalledWith('/auth/register', payload, SESSION_REQUEST_CONFIG)
   })
 
-  it('posts the refresh token to /auth/refresh', async () => {
+  it('posts the refresh token to /auth/refresh without the refresh flow', async () => {
     post.mockResolvedValue({ data: tokenResponse })
 
     await expect(refresh({ refresh_token: 'refresh' })).resolves.toEqual(tokenResponse)
-    expect(post).toHaveBeenCalledWith('/auth/refresh', { refresh_token: 'refresh' })
+    expect(post).toHaveBeenCalledWith(
+      '/auth/refresh',
+      { refresh_token: 'refresh' },
+      SESSION_REQUEST_CONFIG,
+    )
   })
 
-  it('posts the refresh token to /auth/logout', async () => {
+  it('posts the refresh token to /auth/logout without the refresh flow', async () => {
     post.mockResolvedValue({ data: undefined })
 
     await expect(logout({ refresh_token: 'refresh' })).resolves.toBeUndefined()
-    expect(post).toHaveBeenCalledWith('/auth/logout', { refresh_token: 'refresh' })
+    expect(post).toHaveBeenCalledWith(
+      '/auth/logout',
+      { refresh_token: 'refresh' },
+      SESSION_REQUEST_CONFIG,
+    )
   })
 
   it('gets the current user from /auth/me', async () => {

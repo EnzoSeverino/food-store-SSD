@@ -1,10 +1,13 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { RegisterForm, useRegister } from '@/features/auth'
+import { postAuthPath } from '@/shared/lib'
 
 export function RegisterPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const register = useRegister()
+  const from = (location.state as { from?: unknown } | null)?.from
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-6 px-4 py-16">
@@ -18,8 +21,8 @@ export function RegisterPage() {
       <RegisterForm
         onSubmit={async (values) => {
           try {
-            await register.mutateAsync(values)
-            navigate('/')
+            const user = await register.mutateAsync(values)
+            navigate(postAuthPath(from, user.roles), { replace: true })
           } catch {
             // The mutation error is rendered by the form.
           }

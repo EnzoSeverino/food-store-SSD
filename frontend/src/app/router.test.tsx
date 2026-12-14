@@ -1,9 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { routes } from '@/app/router'
+import { NAV_GROUPS } from '@/shared/config/navigation'
+import { useAuthStore, type Role } from '@/shared/stores/auth-store'
+import { resetStores } from '@/test/reset-stores'
+
+vi.mock('@/shared/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/api')>()
+
+  return { ...actual, logout: vi.fn().mockResolvedValue(undefined) }
+})
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -20,19 +29,34 @@ function renderAt(path: string) {
   return router
 }
 
-describe('router', () => {
-  it('documents the public and private route trees', () => {
-    const publicPaths = routes[0].children?.map((route) => route.path)
-    const privatePaths = routes[1].children?.map((route) => route.path)
+function signInWith(roles: Role[]) {
+  useAuthStore.getState().login(
+    { accessToken: 'access-1', refreshToken: 'refresh-1' },
+    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+  )
+}
 
-    expect(publicPaths).toEqual(['/', '/login', '/register', '*'])
-    expect(privatePaths).toEqual(['/perfil'])
+const roleRoutePaths = NAV_GROUPS.flatMap((group) => group.items)
+  .map((item) => item.path)
+  .filter((path) => path !== '/')
+
+beforeEach(() => {
+  resetStores()
+})
+
+describe('router tree', () => {
+  it('declares a single shell instead of two layouts', () => {
+    expect(routes).toHaveLength(1)
+    expect(routes[0].path).toBeUndefined()
+    expect(routes[0].children?.map((route) => route.path)).toContain('*')
   })
 
-  it.each(['/', '/login', '/register'])('renders %s inside the public layout', async (path) => {
-    renderAt(path)
+  it.each(['/', '/login', '/register'])('renders %s inside the shell without a session', async (path) => {
+    const router = renderAt(path)
 
     expect(await screen.findByRole('banner')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(path)
+    expect(screen.getByRole('link', { name: 'Catálogo' })).toBeInTheDocument()
   })
 
   it('renders the home page at /', async () => {
@@ -41,17 +65,75 @@ describe('router', () => {
     expect(await screen.findByRole('heading', { name: 'Food Store' })).toBeInTheDocument()
   })
 
-  it('renders /perfil inside the private layout without the public banner', async () => {
-    renderAt('/perfil')
+  it('redirects /perfil to the login page without a session', async () => {
+    const router = renderAt('/perfil')
 
-    expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
-    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.state).toMatchObject({ from: '/perfil' })
   })
 
-  it('renders the 404 page inside the public layout for an unknown route', async () => {
+  it.each(roleRoutePaths)('guards the %s role route behind a session', async (path) => {
+    const router = renderAt(path)
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('renders the 404 page inside the shell for an unknown route', async () => {
     renderAt('/ruta-inexistente')
 
     expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
+  })
+})
+
+describe('role routing', () => {
+  it('shows the 403 inside the shell without redirecting', async () => {
+    signInWith(['CLIENT'])
+    const router = renderAt('/admin/usuarios')
+
+    expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/usuarios')
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+  })
+
+  it('renders the ADMIN placeholder route inside the shell', async () => {
+    signInWith(['ADMIN'])
+    renderAt('/admin/metricas')
+
+    expect(await screen.findByRole('heading', { name: 'Métricas' })).toBeInTheDocument()
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Usuarios' })).toBeInTheDocument()
+  })
+
+  it('lets ADMIN into a stock route', async () => {
+    signInWith(['ADMIN'])
+    renderAt('/gestion/stock')
+
+    expect(await screen.findByRole('heading', { name: 'Stock' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+  })
+
+  it('lets ADMIN into a client route', async () => {
+    signInWith(['ADMIN'])
+    renderAt('/carrito')
+
+    expect(await screen.findByRole('heading', { name: 'Mi Carrito' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+  })
+
+  it('denies STOCK access to a client route', async () => {
+    signInWith(['STOCK'])
+    renderAt('/carrito')
+
+    expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+  })
+
+  it('renders an authenticated-only route for a role without that menu option', async () => {
+    signInWith(['STOCK'])
+    renderAt('/perfil')
+
+    expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
   })
 })

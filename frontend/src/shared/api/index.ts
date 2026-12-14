@@ -1,5 +1,10 @@
-export { api, createApiClient, setUnauthorizedHandler, API_TIMEOUT_MS } from './client'
-export type { CreateApiClientOptions, RetryableConfig, UnauthorizedHandler } from './client'
+export { api, createApiClient, setErrorHandler, setUnauthorizedHandler, API_TIMEOUT_MS } from './client'
+export type {
+  CreateApiClientOptions,
+  ErrorHandler,
+  RetryableConfig,
+  UnauthorizedHandler,
+} from './client'
 export { login, register, refresh, logout, me } from './auth'
 export type {
   AuthUserResponse,
@@ -18,3 +23,6 @@ export {
   UNEXPECTED_ERROR_TYPE,
 } from './problems'
 export type { FieldError, ProblemDetails } from './problems'
+export { ERROR_MESSAGES, errorMessageFor } from './error-messages'
+export type { ErrorMessage } from './error-messages'
+export { shouldToast, toastError } from './error-toast'

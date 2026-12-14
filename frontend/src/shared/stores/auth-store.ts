@@ -23,6 +23,8 @@ export interface AuthState {
   login: (tokens: AuthTokens, user: AuthUser) => void
   logout: () => void
   updateTokens: (tokens: AuthTokens) => void
+  /** Refreshes the current user (name, roles) without touching the tokens. */
+  setUser: (user: AuthUser) => void
   isAuthenticated: () => boolean
   hasRole: (role: Role) => boolean
 }
@@ -49,6 +51,9 @@ export const useAuthStore = create<AuthState>()(
       },
       updateTokens: (tokens) => {
         set({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken })
+      },
+      setUser: (user) => {
+        set({ user })
       },
       isAuthenticated: () => {
         const { accessToken, user } = get()

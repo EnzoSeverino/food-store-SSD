@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { RouterProvider } from 'react-router-dom'
 
 import { queryClient as defaultQueryClient } from './query-client'
+import { SessionBootstrap } from './session-bootstrap'
 import { ThemeSync } from './theme-sync'
 import { ToasterContainer } from './toaster-container'
 
@@ -21,6 +22,7 @@ export function AppProviders({
 }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
+      <SessionBootstrap />
       <ThemeSync />
       <ToasterContainer />
       {router ? <RouterProvider router={router} /> : children}

@@ -89,6 +89,34 @@ describe('authStore', () => {
     expect(state.user).toEqual(user)
   })
 
+  it('setUser replaces only the user and keeps the tokens', () => {
+    useAuthStore.getState().login(tokens, user)
+    const updated: AuthUser = { ...user, nombre: 'Ada Lovelace', roles: ['ADMIN'] }
+
+    useAuthStore.getState().setUser(updated)
+
+    const state = useAuthStore.getState()
+    expect(state.user).toEqual(updated)
+    expect(state.accessToken).toBe('access-1')
+    expect(state.refreshToken).toBe('refresh-1')
+  })
+
+  it('setUser persists the refreshed user and keeps the storage version', () => {
+    useAuthStore.getState().login(tokens, user)
+    const updated: AuthUser = { ...user, roles: ['CLIENT', 'ADMIN'] }
+
+    useAuthStore.getState().setUser(updated)
+
+    const stored = JSON.parse(persistedState()) as {
+      state: Record<string, unknown>
+      version: number
+    }
+    expect(stored.version).toBe(1)
+    expect(stored.state.user).toEqual(updated)
+    expect(stored.state.accessToken).toBe('access-1')
+    expect(stored.state.refreshToken).toBe('refresh-1')
+  })
+
   it('isAuthenticated requires both a token and a user', () => {
     expect(useAuthStore.getState().isAuthenticated()).toBe(false)
 

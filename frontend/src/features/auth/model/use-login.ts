@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { login as loginRequest, me } from '@/shared/api'
 import { useAuthStore } from '@/shared/stores/auth-store'
@@ -6,6 +6,8 @@ import { useAuthStore } from '@/shared/stores/auth-store'
 import type { LoginValues } from '../ui/LoginForm'
 
 export function useLogin() {
+  const queryClient = useQueryClient()
+
   return useMutation({
     mutationFn: async (values: LoginValues) => {
       const tokens = await loginRequest(values)
@@ -23,10 +25,13 @@ export function useLogin() {
           { accessToken: tokens.access_token, refreshToken: tokens.refresh_token },
           user,
         )
+        // Never inherit server data from the anonymous session or another user.
+        queryClient.clear()
 
         return user
       } catch (error) {
         store.logout()
+        queryClient.clear()
         throw error
       }
     },

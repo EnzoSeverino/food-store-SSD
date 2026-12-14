@@ -140,6 +140,18 @@ describe('useLogout', () => {
     )
   }
 
+  function hookWithCache() {
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
+    })
+
+    function cacheWrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    }
+
+    return { queryClient, ...renderHook(() => useLogout(), { wrapper: cacheWrapper }) }
+  }
+
   it('revokes the refresh token and clears the store', async () => {
     startSession()
     mockedLogout.mockResolvedValue(undefined)
@@ -153,6 +165,21 @@ describe('useLogout', () => {
     expect(mockedLogout).toHaveBeenCalledWith({ refresh_token: 'refresh-1' })
     expect(useAuthStore.getState().user).toBeNull()
     expect(useAuthStore.getState().accessToken).toBeNull()
+  })
+
+  it('empties a populated query cache', async () => {
+    startSession()
+    mockedLogout.mockResolvedValue(undefined)
+    const { result, queryClient } = hookWithCache()
+    queryClient.setQueryData(['pedidos'], [{ id: 1 }])
+    queryClient.setQueryData(['perfil'], { id: 7 })
+
+    await act(async () => {
+      await result.current.mutateAsync()
+    })
+
+    expect(queryClient.getQueryData(['pedidos'])).toBeUndefined()
+    expect(queryClient.getQueryData(['perfil'])).toBeUndefined()
   })
 
   it('clears the store even when the revocation request fails', async () => {
@@ -171,5 +198,51 @@ describe('useLogout', () => {
       expect(useAuthStore.getState().user).toBeNull()
       expect(useAuthStore.getState().accessToken).toBeNull()
     })
+  })
+})
+
+describe('query cache reset on session change', () => {
+  function hookWithCache<T>(hook: () => T) {
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
+    })
+
+    function cacheWrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    }
+
+    return { queryClient, ...renderHook(hook, { wrapper: cacheWrapper }) }
+  }
+
+  it('does not let a new login inherit data from the previous session', async () => {
+    mockedLogin.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    const { result, queryClient } = hookWithCache(() => useLogin())
+    queryClient.setQueryData(['perfil'], { id: 1, nombre: 'Anterior' })
+
+    await act(async () => {
+      await result.current.mutateAsync({ email: 'ada@example.com', password: 'Secret123' })
+    })
+
+    expect(queryClient.getQueryData(['perfil'])).toBeUndefined()
+    expect(useAuthStore.getState().user).toEqual(user)
+  })
+
+  it('empties the cache after a successful registration', async () => {
+    mockedRegister.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    const { result, queryClient } = hookWithCache(() => useRegister())
+    queryClient.setQueryData(['catalogo'], [{ id: 1 }])
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        nombre: 'Ada',
+        apellido: 'Lovelace',
+        email: 'ada@example.com',
+        password: 'Secret123',
+      })
+    })
+
+    expect(queryClient.getQueryData(['catalogo'])).toBeUndefined()
   })
 })

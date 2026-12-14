@@ -136,24 +136,76 @@ try {
 `ApiError` mirrors RFC 7807 with `status`, `type`, `title`, optional `detail` and `instance`, and
 `errors: { field, message }[]` (always an array). Network failures use `status: 0` and
 `type: 'urn:foodstore:error:network'`; non-conforming bodies keep the HTTP status and use
-`type: 'urn:foodstore:error:unexpected'`. A 401 without a registered handler clears the local session
-and does not retry; `setUnauthorizedHandler` is the seam that `04 app-shell-role-navigation` uses to add
-the refresh flow.
+`type: 'urn:foodstore:error:unexpected'`.
+
+**Automatic session renewal.** `app/bootstrap.tsx` installs a single-flight refresh coordinator
+(`app/session.ts` + `shared/api/session-refresh.ts`) before mounting the router. On a `401`:
+
+1. The request is rejected without renewal when the config sets `skipAuthRefresh: true`. `login`,
+   `register`, `logout` and `refresh` opt out so bad credentials never trigger a renewal or a logout.
+2. Otherwise the coordinator calls `POST /auth/refresh` once, and every concurrent `401` waits for that
+   same renewal. A successful renewal updates the tokens only if the refresh token that started it is
+   still the current one (so logout or an account switch during the renewal wins) and retries each
+   request once with the new access token.
+3. A failed renewal, or a `401` without a refresh token, clears the local session and redirects to
+   `/login` once per burst via `window.location.assign('/login')`, which also drops the in-memory state
+   and the Query cache.
+
+A request that fails again after the single retry rejects without a third attempt. The redirect lives
+outside the React tree because the handler cannot use `useNavigate`; `RequireAuth` still covers the
+in-app case where the session is cleared while a guarded route is mounted.
+
+**Error messages and non-blocking toasts.** `shared/api/error-messages.ts` maps final errors to the
+messages required by the `http-client` spec, and `shared/api/error-toast.ts` decides which ones become
+a toast. The notifier is installed next to the session handler, so it also covers requests made outside
+TanStack Query.
+
+| Status | Message |
+|--------|---------|
+| `400` with `errors` | Each field keeps its own original message; no generic message replaces them |
+| `403` | No tenés permisos para esta acción |
+| `404` | Recurso no encontrado |
+| `429` | Demasiadas solicitudes, esperá un momento |
+| `5xx` | Error interno, intentá de nuevo más tarde |
+| Network (`status: 0`) | No pudimos conectar con el servidor. Revisá tu conexión |
+
+`403`, `404`, `429`, `5xx` and network failures produce a single non-blocking error toast that does not
+move focus and is skipped while an identical message is already visible. `400` stays with the form (its
+field errors are rendered next to the inputs) and `401` stays with the session flow, so neither creates
+a global toast; a `401` that the renewal recovered creates no toast at all.
 
 ### Frontend routes
 
-The route tree lives in `frontend/src/app/router.tsx`:
+Every route renders inside a single `AppShellLayout` (`frontend/src/app/layouts/app-shell-layout.tsx`).
+The shell shows the anonymous menu (Catálogo, Iniciar sesión, Crear cuenta) without a session and
+the role menu from `frontend/src/shared/config/navigation.ts` with one. Public/private is a property
+of the route, enforced by `RequireAuth` and `RequireRole` (`frontend/src/app/guards/`). The route
+tree lives in `frontend/src/app/router.tsx`:
 
-| Path | Layout | Page slice | Status |
+| Path | Access | Page slice | Status |
 |------|--------|------------|--------|
-| `/` | Public | `pages/home` | Home placeholder |
-| `/login` | Public | `pages/login` | Login form, navigates to `/` on success |
-| `/register` | Public | `pages/register` | Registration form, signs in and navigates to `/` on success |
-| `/perfil` | Private | `pages/perfil` | Placeholder, implemented in `05 user-profile` |
-| `*` | Public | `pages/not-found` | 404 page with the public header |
+| `/` | Public | `pages/home` | Home placeholder, catalog arrives in `08` |
+| `/login` | Public | `pages/login` | Login form, redirects to the saved destination or the role home |
+| `/register` | Public | `pages/register` | Registration form, same post-session redirect |
+| `/perfil` | Authenticated | `pages/perfil` | Placeholder, implemented in `05 user-profile` |
+| `/carrito` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mi Carrito, implemented in `10` |
+| `/pedidos` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Pedidos, implemented in `13` |
+| `/direcciones` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Direcciones, implemented in `09` |
+| `/gestion/productos` | `STOCK`, `ADMIN` | `pages/placeholder` | Productos, implemented in `08` |
+| `/gestion/categorias` | `STOCK`, `ADMIN` | `pages/placeholder` | Categorías, implemented in `06` |
+| `/gestion/ingredientes` | `STOCK`, `ADMIN` | `pages/placeholder` | Ingredientes, implemented in `07` |
+| `/gestion/stock` | `STOCK`, `ADMIN` | `pages/placeholder` | Stock, implemented in `08` |
+| `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/placeholder` | Panel de Pedidos, implemented in `13` |
+| `/admin/usuarios` | `ADMIN` | `pages/placeholder` | Usuarios, implemented in `15` |
+| `/admin/metricas` | `ADMIN` | `pages/placeholder` | Métricas, implemented in `16` |
+| `/admin/configuracion` | `ADMIN` | `pages/placeholder` | Configuración, implemented in `17` |
+| `*` | Public | `pages/not-found` | 404 rendered inside the shell |
 
-`/perfil` is still a placeholder: the router tree does not change when `05` replaces its content.
-Route guards and the authenticated shell arrive in `04 app-shell-role-navigation`.
+Without a session a private route redirects to `/login` with `state.from`; after signing in the app
+returns to that destination or, if it is missing or invalid, to the role home (`ADMIN` →
+`/admin/metricas`, `STOCK` → `/gestion/productos`, `PEDIDOS` → `/gestion/pedidos`, `CLIENT` → `/`).
+A session without the required role sees the 403 page (`pages/forbidden`) in place, without a
+redirect. Placeholders are replaced by each feature without touching the route tree or the guards.
 
 ---
 

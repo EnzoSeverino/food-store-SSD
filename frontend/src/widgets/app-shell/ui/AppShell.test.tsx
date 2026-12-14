@@ -1,0 +1,178 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { navGroupsForRoles } from '@/shared/config/navigation'
+import { UI_STORAGE_KEY } from '@/shared/stores/ui-store'
+import type { Role } from '@/shared/stores/auth-store'
+import { resetStores } from '@/test/reset-stores'
+
+import { AppShell } from './AppShell'
+
+interface RenderOptions {
+  roles?: Role[]
+  authenticated?: boolean
+  path?: string
+  onLogout?: () => void
+}
+
+function renderShell({
+  roles = [],
+  authenticated = true,
+  path = '/',
+  onLogout = vi.fn(),
+}: RenderOptions = {}) {
+  const user = authenticated
+    ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles }
+    : null
+
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppShell
+        groups={navGroupsForRoles(roles)}
+        isAuthenticated={authenticated}
+        user={user}
+        onLogout={onLogout}
+      >
+        <p>Contenido de la página</p>
+      </AppShell>
+    </MemoryRouter>,
+  )
+
+  return { onLogout }
+}
+
+beforeEach(() => {
+  resetStores()
+})
+
+describe('AppShell anonymous navigation', () => {
+  it('shows only the anonymous options without identity or logout', () => {
+    renderShell({ authenticated: false })
+
+    expect(screen.getByRole('link', { name: 'Catálogo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Menú' })).not.toBeInTheDocument()
+
+    for (const label of [
+      'Productos',
+      'Categorías',
+      'Ingredientes',
+      'Stock',
+      'Panel de Pedidos',
+      'Usuarios',
+      'Métricas',
+      'Configuración',
+    ]) {
+      expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument()
+    }
+  })
+})
+
+describe('AppShell role navigation', () => {
+  it.each<{ role: Role; labels: string[] }>([
+    {
+      role: 'CLIENT',
+      labels: ['Catálogo', 'Mi Carrito', 'Mis Pedidos', 'Mi Perfil', 'Mis Direcciones'],
+    },
+    { role: 'STOCK', labels: ['Productos', 'Categorías', 'Ingredientes', 'Stock'] },
+    { role: 'PEDIDOS', labels: ['Panel de Pedidos'] },
+    {
+      role: 'ADMIN',
+      labels: [
+        'Catálogo',
+        'Mi Carrito',
+        'Mis Pedidos',
+        'Mi Perfil',
+        'Mis Direcciones',
+        'Productos',
+        'Categorías',
+        'Ingredientes',
+        'Stock',
+        'Panel de Pedidos',
+        'Usuarios',
+        'Métricas',
+        'Configuración',
+      ],
+    },
+  ])('renders the $role menu', ({ role, labels }) => {
+    renderShell({ roles: [role] })
+
+    for (const label of labels) {
+      expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
+    }
+
+    expect(screen.getByText('Ada')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  it('announces the active option as the current page', () => {
+    renderShell({ roles: ['CLIENT'], path: '/carrito' })
+
+    expect(screen.getByRole('link', { name: 'Mi Carrito' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Mis Pedidos' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps Catálogo inactive on a nested private route', () => {
+    renderShell({ roles: ['CLIENT'], path: '/carrito' })
+
+    expect(screen.getByRole('link', { name: 'Catálogo' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('calls onLogout from the session action', async () => {
+    const { onLogout } = renderShell({ roles: ['CLIENT'] })
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AppShell responsive menu', () => {
+  it('starts collapsed and toggles aria-expanded', async () => {
+    const actor = userEvent.setup()
+    renderShell({ roles: ['STOCK'] })
+
+    const toggle = screen.getByRole('button', { name: 'Menú' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await actor.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    await actor.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('closes the menu after choosing an option', async () => {
+    const actor = userEvent.setup()
+    renderShell({ roles: ['CLIENT'] })
+
+    const toggle = screen.getByRole('button', { name: 'Menú' })
+    await actor.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    await actor.click(screen.getByRole('link', { name: 'Mi Carrito' }))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('does not persist the open state in localStorage', async () => {
+    const actor = userEvent.setup()
+    renderShell({ roles: ['CLIENT'] })
+
+    await actor.click(screen.getByRole('button', { name: 'Menú' }))
+
+    const stored = localStorage.getItem(UI_STORAGE_KEY)
+
+    expect(stored).not.toBeNull()
+    expect(stored).not.toContain('sidebarOpen')
+
+    const state = (JSON.parse(stored ?? '{}') as { state?: Record<string, unknown> }).state ?? {}
+    expect(Object.keys(state)).toEqual(['theme'])
+  })
+})
