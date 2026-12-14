@@ -84,6 +84,28 @@ Notes:
 API available at `http://localhost:8000`  
 Swagger docs at `http://localhost:8000/docs`
 
+#### Own-profile endpoints
+
+All three routes are mounted under `/api/v1` by `app/modules/users/router.py` and require a valid
+Bearer access token; a missing, expired or invalid token returns `401` in the RFC 7807 problem
+format. Ownership is implicit in the token subject, so there is no user id in any path.
+
+| Method | Path | Request body | Success | Validation and conflicts |
+|--------|------|--------------|---------|--------------------------|
+| `GET` | `/api/v1/users/me` | — | `200` with `id`, `nombre`, `apellido`, `email`, `roles`, `created_at` | — |
+| `PATCH` | `/api/v1/users/me` | `{ "nombre", "apellido", "email" }` | `200` with the updated profile | `400` for missing, invalid or unknown fields; `409` when the email belongs to another user |
+| `POST` | `/api/v1/users/me/password` | `{ "current_password", "new_password" }` | `204` with no body | `400` with a `body.current_password` field error when the current password is wrong, or `body.new_password` when the new one breaks the password policy |
+
+`nombre` and `apellido` are required strings of 2-80 characters. `email` is required, normalized to
+lowercase and must stay unique. Request schemas set `extra="forbid"`, so a `role` (or any other
+unknown field) is rejected with `400` and roles are never changed by these endpoints. Responses
+never include `password_hash` or any password value.
+
+The password change verifies the current password with bcrypt, stores the new one only as a bcrypt
+hash (8-72 UTF-8 bytes), and does not issue new tokens or revoke existing refresh tokens. Access
+tokens therefore keep working until they expire. `GET /api/v1/users/me` returns the same profile
+shape as the existing `GET /api/v1/auth/me`; both endpoints are kept for clear module ownership.
+
 ### 4. Frontend
 
 Requires Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (`.nvmrc` pins `24`).
@@ -187,7 +209,7 @@ tree lives in `frontend/src/app/router.tsx`:
 | `/` | Public | `pages/home` | Home placeholder, catalog arrives in `08` |
 | `/login` | Public | `pages/login` | Login form, redirects to the saved destination or the role home |
 | `/register` | Public | `pages/register` | Registration form, same post-session redirect |
-| `/perfil` | Authenticated | `pages/perfil` | Placeholder, implemented in `05 user-profile` |
+| `/perfil` | Authenticated | `pages/perfil` | Profile page (view/edit profile and change password), implemented in `05-user-profile` |
 | `/carrito` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mi Carrito, implemented in `10` |
 | `/pedidos` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Pedidos, implemented in `13` |
 | `/direcciones` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Direcciones, implemented in `09` |

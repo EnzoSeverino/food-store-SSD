@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import pytest
+
+from app.core.security import verify_password
+from app.core.uow import UnitOfWork
+from tests.modules.auth.helpers import seed_user
+from tests.modules.users.conftest import USERS_BASE, auth_headers
+
+
+PROFILE_PAYLOAD = {
+    "nombre": "Ada",
+    "apellido": "Lovelace",
+    "email": "ada@example.com",
+}
+
+
+async def stored_user(user_id: int):
+    async with UnitOfWork() as uow:
+        return await uow.usuarios.get_by_id(user_id)
+
+
+def assert_no_password_hash(body: dict) -> None:
+    assert "password_hash" not in body
+    assert "password" not in body
+
+
+@pytest.mark.asyncio
+async def test_openapi_lists_the_three_profile_routes(client):
+    response = await client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert "get" in paths[f"{USERS_BASE}/me"]
+    assert "patch" in paths[f"{USERS_BASE}/me"]
+    assert "post" in paths[f"{USERS_BASE}/me/password"]
+
+
+@pytest.mark.asyncio
+async def test_get_me_returns_own_profile_without_credentials(client):
+    user_id = await seed_user(email=PROFILE_PAYLOAD["email"])
+
+    response = await client.get(
+        f"{USERS_BASE}/me",
+        headers=auth_headers(user_id, PROFILE_PAYLOAD["email"]),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == user_id
+    assert body["nombre"] == "Seed"
+    assert body["apellido"] == "User"
+    assert body["email"] == PROFILE_PAYLOAD["email"]
+    assert body["roles"] == ["CLIENT"]
+    assert "created_at" in body
+    assert_no_password_hash(body)
+
+
+@pytest.mark.asyncio
+async def test_get_me_without_token_returns_401(client):
+    response = await client.get(f"{USERS_BASE}/me")
+
+    assert response.status_code == 401
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+@pytest.mark.asyncio
+async def test_patch_me_updates_profile_and_normalizes_email(client):
+    user_id = await seed_user(email="old@example.com")
+
+    response = await client.patch(
+        f"{USERS_BASE}/me",
+        headers=auth_headers(user_id, "old@example.com"),
+        json={**PROFILE_PAYLOAD, "email": "NEW.User@Example.com"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["nombre"] == "Ada"
+    assert body["apellido"] == "Lovelace"
+    assert body["email"] == "new.user@example.com"
+    assert body["roles"] == ["CLIENT"]
+    assert_no_password_hash(body)
+
+    stored = await stored_user(user_id)
+    assert stored.email == "new.user@example.com"
+
+
+@pytest.mark.asyncio
+async def test_patch_me_rejects_duplicate_email_with_409(client):
+    user_id = await seed_user(email="owner@example.com")
+    await seed_user(email="taken@example.com")
+
+    response = await client.patch(
+        f"{USERS_BASE}/me",
+        headers=auth_headers(user_id, "owner@example.com"),
+        json={**PROFILE_PAYLOAD, "email": "TAKEN@example.com"},
+    )
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/problem+json")
+    stored = await stored_user(user_id)
+    assert stored.email == "owner@example.com"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "payload, field",
+    [
+        ({"nombre": "A", "apellido": "Lovelace", "email": "ada@example.com"}, "body.nombre"),
+        ({"nombre": "Ada", "email": "ada@example.com"}, "body.apellido"),
+        ({"nombre": "Ada", "apellido": "Lovelace", "email": "not-an-email"}, "body.email"),
+        ({**PROFILE_PAYLOAD, "role": "ADMIN"}, "body.role"),
+    ],
+)
+async def test_patch_me_rejects_invalid_payload_with_400(client, payload, field):
+    user_id = await seed_user(email="owner@example.com")
+
+    response = await client.patch(
+        f"{USERS_BASE}/me",
+        headers=auth_headers(user_id, "owner@example.com"),
+        json=payload,
+    )
+
+    assert response.status_code == 400
+    body = response.json()
+    assert body["status"] == 400
+    assert field in {error["field"] for error in body["errors"]}
+    stored = await stored_user(user_id)
+    assert stored.email == "owner@example.com"
+    assert stored.nombre == "Seed"
+
+
+@pytest.mark.asyncio
+async def test_change_password_returns_204_and_stores_only_a_hash(client):
+    user_id = await seed_user(email="owner@example.com", password="OldSecret123")
+
+    response = await client.post(
+        f"{USERS_BASE}/me/password",
+        headers=auth_headers(user_id, "owner@example.com"),
+        json={"current_password": "OldSecret123", "new_password": "NewSecret123"},
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+    stored = await stored_user(user_id)
+    assert stored.password_hash != "NewSecret123"
+    assert verify_password("NewSecret123", stored.password_hash)
+    assert not verify_password("OldSecret123", stored.password_hash)
+
+
+@pytest.mark.asyncio
+async def test_change_password_rejects_wrong_current_password_with_400(client):
+    user_id = await seed_user(email="owner@example.com", password="OldSecret123")
+
+    response = await client.post(
+        f"{USERS_BASE}/me/password",
+        headers=auth_headers(user_id, "owner@example.com"),
+        json={"current_password": "WrongSecret", "new_password": "NewSecret123"},
+    )
+
+    assert response.status_code == 400
+    body = response.json()
+    assert "body.current_password" in {error["field"] for error in body["errors"]}
+    stored = await stored_user(user_id)
+    assert verify_password("OldSecret123", stored.password_hash)
+
+
+@pytest.mark.asyncio
+async def test_change_password_rejects_invalid_new_password_with_400(client):
+    user_id = await seed_user(email="owner@example.com", password="OldSecret123")
+
+    response = await client.post(
+        f"{USERS_BASE}/me/password",
+        headers=auth_headers(user_id, "owner@example.com"),
+        json={"current_password": "OldSecret123", "new_password": "short"},
+    )
+
+    assert response.status_code == 400
+    body = response.json()
+    assert "body.new_password" in {error["field"] for error in body["errors"]}
+    stored = await stored_user(user_id)
+    assert verify_password("OldSecret123", stored.password_hash)

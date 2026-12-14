@@ -14,6 +14,12 @@ export type {
   RegisterPayload,
   TokenResponse,
 } from './auth'
+export { getMyProfile, updateMyProfile, changeMyPassword } from './users'
+export type {
+  ChangePasswordPayload,
+  ProfileUserResponse,
+  UpdateProfilePayload,
+} from './users'
 export {
   ApiError,
   isApiError,
