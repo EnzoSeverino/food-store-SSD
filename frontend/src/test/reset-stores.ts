@@ -5,6 +5,7 @@ import { useUiStore } from '@/shared/stores/ui-store'
 
 export function resetStores(): void {
   localStorage.clear()
+  sessionStorage.clear()
   useAuthStore.setState(useAuthStore.getInitialState(), true)
   useCartStore.setState(useCartStore.getInitialState(), true)
   usePaymentStore.setState(usePaymentStore.getInitialState(), true)

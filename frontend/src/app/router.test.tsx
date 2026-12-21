@@ -18,6 +18,40 @@ vi.mock('@/shared/api', async (importOriginal) => {
     getCategories: vi.fn().mockResolvedValue([]),
     getIngredients: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
     getProducts: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 12 }),
+    getPedidos: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
+    getPedido: vi.fn().mockResolvedValue({
+      id: 15,
+      estado_codigo: 'EN_PREP',
+      forma_pago_codigo: 'EFECTIVO',
+      notas: null,
+      direccion_snapshot: {
+        direccion_id: 4,
+        calle: 'Av. Siempre Viva',
+        numero: '742',
+        piso_departamento: '2B',
+        ciudad: 'Springfield',
+        codigo_postal: '1234',
+      },
+      cliente: { id: 7, nombre: 'Ada', apellido: 'Lovelace', email: 'ada@example.com' },
+      items: [
+        {
+          producto_id: 10,
+          nombre_snapshot: 'Milanesa',
+          precio_snapshot: 1250,
+          cantidad: 2,
+          personalizacion: [],
+          exclusiones: [],
+          nota: null,
+          subtotal: 2500,
+        },
+      ],
+      historial: [],
+      subtotal: 2500,
+      costo_envio: 50,
+      total: 2550,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:05:00Z',
+    }),
   }
 })
 
@@ -172,7 +206,9 @@ describe('role routing', () => {
       renderAt('/gestion/pedidos')
 
       expect(await screen.findByRole('heading', { name: 'Panel de Pedidos' })).toBeInTheDocument()
-      expect(screen.getByLabelText('Número de pedido')).toBeInTheDocument()
+      expect(screen.getByLabelText('Estado')).toBeInTheDocument()
+      expect(screen.getByLabelText('Buscar pedido o cliente')).toBeInTheDocument()
+      expect(await screen.findByText('No hay pedidos para mostrar.')).toBeInTheDocument()
       expect(
         screen.queryByText('La sección Panel de Pedidos llega con su feature.'),
       ).not.toBeInTheDocument()
@@ -180,13 +216,64 @@ describe('role routing', () => {
     },
   )
 
-  it('denies CLIENT access to /gestion/pedidos with a 403 page', async () => {
-    signInWith(['CLIENT'])
-    renderAt('/gestion/pedidos')
+  it.each(['CLIENT', 'STOCK'] as const)(
+    'denies %s access to /gestion/pedidos with a 403 page',
+    async (role) => {
+      signInWith([role])
+      renderAt('/gestion/pedidos')
 
-    expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Panel de Pedidos' })).not.toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Panel de Pedidos' })).not.toBeInTheDocument()
+    },
+  )
+
+  it('redirects /pedidos/15 to the login page without a session', async () => {
+    const router = renderAt('/pedidos/15')
+
+    expect(await screen.findByRole('heading', { name: /Iniciar sesi/ })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
   })
+
+  it.each(['CLIENT', 'ADMIN'] as const)(
+    'renders the client orders page for %s at /pedidos',
+    async (role) => {
+      signInWith([role])
+      renderAt('/pedidos')
+
+      expect(await screen.findByRole('heading', { name: 'Mis pedidos' })).toBeInTheDocument()
+      expect(await screen.findByText('No hay pedidos para mostrar.')).toBeInTheDocument()
+      expect(
+        screen.queryByText('La sección Mis Pedidos llega con su feature.'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['CLIENT', 'ADMIN'] as const)(
+    'renders the order detail page for %s at /pedidos/15',
+    async (role) => {
+      signInWith([role])
+      renderAt('/pedidos/15')
+
+      expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Detalle del pedido' })).toBeInTheDocument()
+      expect(
+        screen.queryByText('El detalle del pedido llega con su feature.'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['/pedidos', '/pedidos/15'])(
+    'denies STOCK access to %s with a 403 page',
+    async (path) => {
+      signInWith(['STOCK'])
+      renderAt(path)
+
+      expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Mis pedidos' })).not.toBeInTheDocument()
+    },
+  )
 
   it('denies STOCK access to a client route', async () => {
     signInWith(['STOCK'])

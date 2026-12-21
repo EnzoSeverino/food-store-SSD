@@ -1,0 +1,208 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  ApiError,
+  getPedido,
+  type HistorialEstadoPedido,
+  type PedidoDetailResponse,
+} from '@/shared/api'
+import { formatPrice } from '@/shared/lib'
+
+import { PedidoDetallePage } from './PedidoDetallePage'
+
+vi.mock('@/shared/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/api')>()
+  return {
+    ...actual,
+    getPedido: vi.fn(),
+  }
+})
+
+function price(value: number): string {
+  return formatPrice(value).replace(/[\u00a0\u202f]/g, ' ')
+}
+
+const mockedGetPedido = vi.mocked(getPedido)
+
+const pendingEntry: HistorialEstadoPedido = {
+  id: 1,
+  pedido_id: 15,
+  estado_desde: null,
+  estado_nuevo: 'PENDIENTE',
+  usuario_id: 7,
+  actor: 'Ada Lovelace',
+  motivo: null,
+  created_at: '2026-12-21T12:00:00Z',
+}
+
+const confirmedEntry: HistorialEstadoPedido = {
+  id: 2,
+  pedido_id: 15,
+  estado_desde: 'PENDIENTE',
+  estado_nuevo: 'CONFIRMADO',
+  usuario_id: null,
+  actor: 'SISTEMA',
+  motivo: 'Pago confirmado',
+  created_at: '2026-12-21T12:01:00Z',
+}
+
+const enPrepEntry: HistorialEstadoPedido = {
+  id: 3,
+  pedido_id: 15,
+  estado_desde: 'CONFIRMADO',
+  estado_nuevo: 'EN_PREP',
+  usuario_id: 10,
+  actor: 'Gestor Pedidos',
+  motivo: null,
+  created_at: '2026-12-21T12:02:00Z',
+}
+
+const detail: PedidoDetailResponse = {
+  id: 15,
+  estado_codigo: 'EN_PREP',
+  forma_pago_codigo: 'EFECTIVO',
+  notas: 'Tocar timbre',
+  direccion_snapshot: {
+    direccion_id: 4,
+    calle: 'Av. Siempre Viva',
+    numero: '742',
+    piso_departamento: '2B',
+    ciudad: 'Springfield',
+    codigo_postal: '1234',
+  },
+  cliente: { id: 7, nombre: 'Ada', apellido: 'Lovelace', email: 'ada@example.com' },
+  items: [
+    {
+      producto_id: 10,
+      nombre_snapshot: 'Milanesa',
+      precio_snapshot: 1250,
+      cantidad: 2,
+      personalizacion: [5],
+      exclusiones: [{ ingrediente_id: 5, nombre: 'Cebolla' }],
+      nota: 'Sin sal',
+      subtotal: 2500,
+    },
+  ],
+  historial: [pendingEntry, confirmedEntry, enPrepEntry],
+  subtotal: 2500,
+  costo_envio: 50,
+  total: 2550,
+  created_at: '2026-12-21T12:00:00Z',
+  updated_at: '2026-12-21T12:02:00Z',
+}
+
+function renderAt(path = '/pedidos/15') {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: 0 } },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/pedidos/:pedidoId" element={<PedidoDetallePage />} />
+          <Route path="/pedidos" element={<p>orders list</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockedGetPedido.mockResolvedValue(detail)
+})
+
+describe('PedidoDetallePage', () => {
+  it('renders the order detail and history timeline without transition actions', async () => {
+    renderAt()
+
+    expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
+    expect(screen.getByText('En preparación')).toBeInTheDocument()
+    expect(screen.getByText('Milanesa')).toBeInTheDocument()
+    expect(screen.getByText('Exclusiones: Cebolla')).toBeInTheDocument()
+    expect(screen.getByText('Nota: Sin sal')).toBeInTheDocument()
+    expect(screen.getByText('Av. Siempre Viva 742, 2B, Springfield (1234)')).toBeInTheDocument()
+    expect(screen.getByText(price(2550))).toBeInTheDocument()
+    expect(screen.getByText('Notas: Tocar timbre')).toBeInTheDocument()
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument()
+    expect(mockedGetPedido).toHaveBeenCalledWith(15)
+
+    const timeline = screen.getByRole('list', { name: 'Historial de estados' })
+    const entries = within(timeline).getAllByRole('listitem')
+    expect(entries).toHaveLength(3)
+    expect(entries[0]).toHaveTextContent('Inicio → Pendiente')
+    expect(entries[1]).toHaveTextContent('Pendiente → Confirmado')
+    expect(entries[2]).toHaveTextContent('Confirmado → En preparación')
+    expect(entries[2]).toHaveTextContent('Actor: Gestor Pedidos')
+
+    expect(screen.queryByRole('button', { name: 'Iniciar preparación' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar en camino' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Volver a mis pedidos/ })).toHaveAttribute(
+      'href',
+      '/pedidos',
+    )
+  })
+
+  it('shows a loading state while fetching the detail', async () => {
+    let resolveDetail: (value: PedidoDetailResponse) => void = () => undefined
+    mockedGetPedido.mockImplementationOnce(
+      () =>
+        new Promise<PedidoDetailResponse>((resolve) => {
+          resolveDetail = resolve
+        }),
+    )
+    renderAt()
+
+    expect(screen.getByText('Cargando pedido...')).toBeInTheDocument()
+
+    resolveDetail(detail)
+    expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
+  })
+
+  it.each([
+    { status: 403, message: 'No tenés permisos para esta acción' },
+    { status: 404, message: 'Recurso no encontrado' },
+  ])('shows an error alert with no order content for a $status response', async ({ status, message }) => {
+    mockedGetPedido.mockRejectedValue(
+      new ApiError({
+        status,
+        type: `urn:foodstore:error:${status}`,
+        title: 'Error',
+      }),
+    )
+    renderAt()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByRole('heading', { name: 'Pedido #15' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('list', { name: 'Historial de estados' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Milanesa')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Volver a mis pedidos/ })).toHaveAttribute(
+      'href',
+      '/pedidos',
+    )
+  })
+
+  it.each(['abc', '0', '-5', '1.5'])(
+    'rejects the invalid order id %s without calling the API',
+    async (invalidId) => {
+      renderAt(`/pedidos/${invalidId}`)
+
+      expect(screen.getByRole('alert')).toHaveTextContent('El número de pedido no es válido.')
+      expect(screen.queryByRole('heading', { name: /Pedido #/ })).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('list', { name: 'Historial de estados' }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Volver a mis pedidos/ })).toHaveAttribute(
+        'href',
+        '/pedidos',
+      )
+      expect(mockedGetPedido).not.toHaveBeenCalled()
+    },
+  )
+})

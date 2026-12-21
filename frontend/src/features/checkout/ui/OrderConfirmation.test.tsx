@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { PedidoCreateResponse } from '@/shared/api'
+import type { PedidoCreateResponse, PedidoDetailResponse } from '@/shared/api'
 import { usePaymentStore } from '@/shared/stores/payment-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -39,11 +39,45 @@ const pedido: PedidoCreateResponse = {
   created_at: '2026-12-21T12:00:00Z',
 }
 
-function renderConfirmation() {
+const pedidoDetail: PedidoDetailResponse = {
+  id: 42,
+  estado_codigo: 'EN_PREP',
+  forma_pago_codigo: 'EFECTIVO',
+  subtotal: 2500,
+  costo_envio: 50,
+  total: 2550,
+  notas: 'Sin picante',
+  direccion_snapshot: {
+    direccion_id: 3,
+    calle: 'Av. Siempre Viva',
+    numero: '742',
+    piso_departamento: '2B',
+    ciudad: 'Springfield',
+    codigo_postal: '1234',
+  },
+  cliente: { id: 7, nombre: 'Ada', apellido: 'Lovelace', email: 'ada@example.com' },
+  items: [
+    {
+      producto_id: 10,
+      nombre_snapshot: 'Milanesa',
+      precio_snapshot: 1250,
+      cantidad: 2,
+      personalizacion: [5],
+      exclusiones: [{ ingrediente_id: 5, nombre: 'Cebolla' }],
+      nota: 'Sin sal',
+      subtotal: 2500,
+    },
+  ],
+  historial: [],
+  created_at: '2026-12-21T12:00:00Z',
+  updated_at: '2026-12-21T12:05:00Z',
+}
+
+function renderConfirmation(order: PedidoCreateResponse | PedidoDetailResponse = pedido) {
   return render(
     <MemoryRouter initialEntries={['/checkout']}>
       <Routes>
-        <Route path="/checkout" element={<OrderConfirmation pedido={pedido} />} />
+        <Route path="/checkout" element={<OrderConfirmation pedido={order} />} />
         <Route path="/pagar/:pedidoId" element={<p>payment route</p>} />
         <Route path="/pedidos/:pedidoId" element={<p>detail route</p>} />
       </Routes>
@@ -74,6 +108,33 @@ describe('OrderConfirmation', () => {
     expect(screen.getByText('Notas: Tocar timbre')).toBeInTheDocument()
   })
 
+  it('renders a rehydrated detail with canonical state and resolved exclusion names', () => {
+    renderConfirmation(pedidoDetail)
+
+    expect(screen.getByText('Pedido #42')).toBeInTheDocument()
+    expect(screen.getByText('En preparación')).toBeInTheDocument()
+    expect(screen.queryByText('PENDIENTE - Esperando pago')).not.toBeInTheDocument()
+    expect(screen.getByText('Milanesa')).toBeInTheDocument()
+    expect(screen.getByText('Cantidad: 2 × $ 1.250,00')).toBeInTheDocument()
+    expect(screen.getByText('Exclusiones: Cebolla')).toBeInTheDocument()
+    expect(screen.queryByText('Exclusiones: 5')).not.toBeInTheDocument()
+    expect(screen.getByText('Nota: Sin sal')).toBeInTheDocument()
+    expect(screen.getByText(/Av\. Siempre Viva 742, 2B, Springfield \(1234\)/)).toBeInTheDocument()
+    expect(screen.getByText('Efectivo')).toBeInTheDocument()
+    expect(screen.getByText('Notas: Sin picante')).toBeInTheDocument()
+    expect(screen.getByText((_, el) => el?.textContent === 'Total').closest('div')).toHaveTextContent(
+      '$ 2.550,00',
+    )
+    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
+  })
+
+  it('keeps the pending payment copy for a rehydrated PENDIENTE order', () => {
+    renderConfirmation({ ...pedidoDetail, estado_codigo: 'PENDIENTE' })
+
+    expect(screen.getByText('PENDIENTE - Esperando pago')).toBeInTheDocument()
+  })
+
   it('starts the payment flow and navigates to the payment placeholder', async () => {
     const actor = userEvent.setup()
     renderConfirmation()
@@ -85,7 +146,7 @@ describe('OrderConfirmation', () => {
     expect(usePaymentStore.getState().checkoutStep).toBe('preference')
   })
 
-  it('navigates to the order detail placeholder', async () => {
+  it('navigates to the order detail route', async () => {
     const actor = userEvent.setup()
     renderConfirmation()
 

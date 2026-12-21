@@ -31,7 +31,6 @@ export function useAvanzarEstado(pedidoId: number | null) {
 
       return avanzarEstado(pedidoId, payload)
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: orderHistoryQueryKey(pedidoId) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pedidos'] }),
   })
 }

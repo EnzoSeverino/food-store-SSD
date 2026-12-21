@@ -99,6 +99,26 @@ class PedidoEstadoResponse(BaseSchema):
         return serialize_money(value)
 
 
+class PedidoListItem(BaseSchema):
+    id: int
+    estado_codigo: str
+    total: Decimal
+    created_at: datetime
+    cantidad_items: int
+    cliente_nombre: str
+
+    @field_serializer("total")
+    def serialize_total(self, value: Decimal) -> float:
+        return serialize_money(value)
+
+
+class PedidoListResponse(BaseSchema):
+    items: list[PedidoListItem]
+    total: int
+    skip: int
+    limit: int
+
+
 class HistorialRead(BaseSchema):
     id: int
     pedido_id: int
@@ -108,6 +128,53 @@ class HistorialRead(BaseSchema):
     actor: str
     motivo: str | None = None
     created_at: datetime
+
+
+class ExclusionIngredienteRead(BaseSchema):
+    ingrediente_id: int
+    nombre: str
+
+
+class DetallePedidoDetailRead(BaseSchema):
+    producto_id: int
+    nombre_snapshot: str
+    precio_snapshot: Decimal
+    cantidad: int
+    personalizacion: list[int] = Field(default_factory=list)
+    exclusiones: list[ExclusionIngredienteRead] = Field(default_factory=list)
+    nota: str | None = None
+    subtotal: Decimal
+
+    @field_serializer("precio_snapshot", "subtotal")
+    def serialize_decimals(self, value: Decimal) -> float:
+        return serialize_money(value)
+
+
+class ClientePedidoRead(BaseSchema):
+    id: int
+    nombre: str
+    apellido: str
+    email: str
+
+
+class PedidoDetailResponse(BaseSchema):
+    id: int
+    estado_codigo: str
+    forma_pago_codigo: str
+    notas: str | None = None
+    direccion_snapshot: DireccionSnapshot
+    cliente: ClientePedidoRead
+    items: list[DetallePedidoDetailRead]
+    historial: list[HistorialRead]
+    subtotal: Decimal
+    costo_envio: Decimal
+    total: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("subtotal", "costo_envio", "total")
+    def serialize_decimals(self, value: Decimal) -> float:
+        return serialize_money(value)
 
 
 class ValidarItemRequest(BaseSchema):

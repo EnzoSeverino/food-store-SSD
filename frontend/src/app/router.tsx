@@ -14,6 +14,7 @@ import { IngredientesPage } from '@/pages/ingredientes'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
+import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
 import { PerfilPage } from '@/pages/perfil'
 import { PlaceholderPage } from '@/pages/placeholder'
 import { ProductoDetallePage } from '@/pages/producto-detalle'
@@ -45,6 +46,9 @@ function routeElement(item: NavItem): RouteObject['element'] {
   }
   if (item.path === '/gestion/pedidos') {
     return <GestionPedidosPage />
+  }
+  if (item.path === '/pedidos') {
+    return <PedidosPage />
   }
 
   return (
@@ -100,15 +104,7 @@ export const routes: RouteObject[] = [
             element: <RequireRole roles={['CLIENT', 'ADMIN']} />,
             children: [
               { path: '/checkout', element: <CheckoutPage /> },
-              {
-                path: '/pedidos/:pedidoId',
-                element: (
-                  <PlaceholderPage
-                    title="Detalle del pedido"
-                    description="El detalle del pedido llega con su feature."
-                  />
-                ),
-              },
+              { path: '/pedidos/:pedidoId', element: <PedidoDetallePage /> },
               {
                 path: '/pagar/:pedidoId',
                 element: (

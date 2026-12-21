@@ -114,6 +114,63 @@ export interface PedidoEstadoResponse {
   updated_at: string
 }
 
+export interface PedidoListParams {
+  skip?: number
+  limit?: number
+  estado?: EstadoPedidoCodigo
+  desde?: string
+  hasta?: string
+  busqueda?: string
+}
+
+export interface PedidoListItem {
+  id: number
+  estado_codigo: EstadoPedidoCodigo
+  total: number
+  created_at: string
+  cantidad_items: number
+  cliente_nombre: string
+}
+
+export interface PedidoListResponse {
+  items: PedidoListItem[]
+  total: number
+  skip: number
+  limit: number
+}
+
+export interface ExclusionIngrediente {
+  ingrediente_id: number
+  nombre: string
+}
+
+export interface PedidoItemDetail extends PedidoItemResponse {
+  exclusiones: ExclusionIngrediente[]
+}
+
+export interface PedidoCliente {
+  id: number
+  nombre: string
+  apellido: string
+  email: string
+}
+
+export interface PedidoDetailResponse {
+  id: number
+  estado_codigo: EstadoPedidoCodigo
+  forma_pago_codigo: string
+  notas: string | null
+  direccion_snapshot: DireccionSnapshot
+  cliente: PedidoCliente
+  items: PedidoItemDetail[]
+  historial: HistorialEstadoPedido[]
+  subtotal: number
+  costo_envio: number
+  total: number
+  created_at: string
+  updated_at: string
+}
+
 export async function crearPedido(payload: CrearPedidoPayload): Promise<PedidoCreateResponse> {
   const { data } = await api.post<PedidoCreateResponse>('/pedidos', payload)
   return data
@@ -121,6 +178,16 @@ export async function crearPedido(payload: CrearPedidoPayload): Promise<PedidoCr
 
 export async function validarPedido(payload: ValidarPedidoPayload): Promise<ValidacionPedidoResponse> {
   const { data } = await api.post<ValidacionPedidoResponse>('/pedidos/validar', payload)
+  return data
+}
+
+export async function getPedidos(params?: PedidoListParams): Promise<PedidoListResponse> {
+  const { data } = await api.get<PedidoListResponse>('/pedidos', { params })
+  return data
+}
+
+export async function getPedido(pedidoId: number): Promise<PedidoDetailResponse> {
+  const { data } = await api.get<PedidoDetailResponse>(`/pedidos/${pedidoId}`)
   return data
 }
 

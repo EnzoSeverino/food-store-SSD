@@ -78,7 +78,7 @@ describe('order fsm hooks', () => {
     expect(mockedObtenerHistorial).not.toHaveBeenCalled()
   })
 
-  it('advances the order state and invalidates the history query on success', async () => {
+  it('advances the order state and invalidates the pedidos query prefix on success', async () => {
     mockedObtenerHistorial.mockResolvedValue(history)
     mockedAvanzarEstado.mockResolvedValue({
       id: 15,
@@ -101,7 +101,7 @@ describe('order fsm hooks', () => {
     })
 
     expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, { nuevo_estado: 'EN_PREP' })
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['pedidos', 15, 'historial'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['pedidos'] })
     await waitFor(() => expect(result.current.advance.isSuccess).toBe(true))
     expect(result.current.advance.data?.estado_codigo).toBe('EN_PREP')
   })

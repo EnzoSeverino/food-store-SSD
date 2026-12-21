@@ -1,76 +1,246 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useId, useState } from 'react'
 
+import { OrderHistoryTimeline, OrderStateActions, useOrderHistory } from '@/features/order-fsm'
 import {
-  ESTADO_LABELS,
-  OrderHistoryTimeline,
-  OrderStateActions,
-  currentStateFromHistory,
-  useOrderHistory,
-} from '@/features/order-fsm'
-import { errorMessageFor, toApiError } from '@/shared/api'
+  PedidoDetailView,
+  PedidoEstadoBadge,
+  formatOrderDate,
+  usePedidoDetail,
+  usePedidos,
+} from '@/features/order-visibility'
+import {
+  errorMessageFor,
+  toApiError,
+  type EstadoPedidoCodigo,
+  type PedidoListParams,
+} from '@/shared/api'
+import { ESTADO_LABELS, formatPrice } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { Button, Input, Skeleton } from '@/shared/ui'
 
-const INVALID_ORDER_NUMBER = 'Ingresá un número de pedido válido.'
+const PAGE_SIZE = 10
+const SEARCH_DEBOUNCE_MS = 300
 
 export function GestionPedidosPage() {
+  const estadoId = useId()
   const user = useAuthStore((state) => state.user)
   const roles = user?.roles ?? []
-  const [inputValue, setInputValue] = useState('')
-  const [pedidoId, setPedidoId] = useState<number | null>(null)
-  const [lookupError, setLookupError] = useState<string | null>(null)
 
-  const { data, isLoading, isError, error } = useOrderHistory(pedidoId)
+  const [estado, setEstado] = useState<EstadoPedidoCodigo | ''>('')
+  const [desde, setDesde] = useState('')
+  const [hasta, setHasta] = useState('')
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [skip, setSkip] = useState(0)
+  const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const trimmed = inputValue.trim()
-    const parsed = Number(trimmed)
+  useEffect(() => {
+    const handle = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(handle)
+  }, [search])
 
-    if (!/^\d+$/.test(trimmed) || !Number.isInteger(parsed) || parsed <= 0) {
-      setLookupError(INVALID_ORDER_NUMBER)
-      return
-    }
+  useEffect(() => {
+    setSkip(0)
+  }, [estado, desde, hasta, debouncedSearch])
 
-    setLookupError(null)
-    setPedidoId(parsed)
+  const params: PedidoListParams = { skip, limit: PAGE_SIZE }
+  if (estado) {
+    params.estado = estado
+  }
+  if (desde) {
+    params.desde = desde
+  }
+  if (hasta) {
+    params.hasta = hasta
+  }
+  if (debouncedSearch) {
+    params.busqueda = debouncedSearch
   }
 
-  const history = data ?? []
-  const estadoActual = pedidoId !== null && data ? currentStateFromHistory(data) : null
+  const { data, isLoading, isError, error } = usePedidos(params)
+  const detailQuery = usePedidoDetail(selectedPedidoId)
+  const historyQuery = useOrderHistory(selectedPedidoId)
+
+  const items = data?.items ?? []
+  const total = data?.total ?? 0
+  const canPrev = skip > 0
+  const canNext = skip + PAGE_SIZE < total
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-10">
+    <section className="mx-auto max-w-6xl px-4 py-10">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Panel de Pedidos</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Buscá un pedido por número para operar su estado y revisar su historial.
+          Filtrá pedidos por estado, rango de fechas o cliente y operá su estado desde el detalle.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-wrap items-end gap-3" noValidate>
-        <div className="w-56">
+      <div className="mt-6 flex flex-wrap items-end gap-3">
+        <div className="w-48">
+          <label htmlFor={estadoId} className="block text-sm font-medium text-slate-800">
+            Estado
+          </label>
+          <select
+            id={estadoId}
+            value={estado}
+            onChange={(event) => setEstado(event.target.value as EstadoPedidoCodigo | '')}
+            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <option value="">Todos</option>
+            {Object.entries(ESTADO_LABELS).map(([codigo, label]) => (
+              <option key={codigo} value={codigo}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="w-40">
           <Input
-            label="Número de pedido"
-            name="pedidoId"
-            inputMode="numeric"
-            value={inputValue}
-            onChange={(event) => {
-              setInputValue(event.target.value)
-              if (lookupError) {
-                setLookupError(null)
-              }
-            }}
-            error={lookupError ?? undefined}
-            placeholder="Ej: 15"
+            label="Desde"
+            name="desde"
+            type="date"
+            value={desde}
+            onChange={(event) => setDesde(event.target.value)}
           />
         </div>
-        <Button type="submit">Buscar</Button>
-      </form>
 
-      {pedidoId !== null ? (
-        <div className="mt-8 space-y-6">
-          {isLoading ? (
+        <div className="w-40">
+          <Input
+            label="Hasta"
+            name="hasta"
+            type="date"
+            value={hasta}
+            onChange={(event) => setHasta(event.target.value)}
+          />
+        </div>
+
+        <div className="w-72">
+          <Input
+            label="Buscar pedido o cliente"
+            name="busqueda"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Ej: 15 o Ada"
+            hint="Número de pedido o nombre del cliente."
+          />
+        </div>
+      </div>
+
+      <div className="mt-6 space-y-4">
+        {isLoading ? (
+          <div aria-busy="true" className="space-y-3">
+            <p role="status" className="text-sm text-slate-600">
+              Cargando pedidos...
+            </p>
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : null}
+
+        {!isLoading && isError ? (
+          <p role="alert" className="text-sm text-red-700">
+            {errorMessageFor(toApiError(error)).message}
+          </p>
+        ) : null}
+
+        {!isLoading && !isError && data ? (
+          <>
+            {items.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-700">
+                No hay pedidos para mostrar.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        Pedido
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Fecha
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Cliente
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Estado
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Productos
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Total
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Acciones
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {items.map((pedido) => (
+                      <tr key={pedido.id}>
+                        <td className="px-4 py-3 font-medium text-slate-900">#{pedido.id}</td>
+                        <td className="px-4 py-3 text-slate-700">
+                          <time dateTime={pedido.created_at}>
+                            {formatOrderDate(pedido.created_at)}
+                          </time>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{pedido.cliente_nombre}</td>
+                        <td className="px-4 py-3">
+                          <PedidoEstadoBadge estado={pedido.estado_codigo} />
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{pedido.cantidad_items}</td>
+                        <td className="px-4 py-3 font-medium text-slate-900">
+                          {formatPrice(pedido.total)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label={`Ver detalle del pedido #${pedido.id}`}
+                            onClick={() => setSelectedPedidoId(pedido.id)}
+                          >
+                            Ver detalle
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-slate-600">Total: {total} pedidos</p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!canPrev}
+                  onClick={() => setSkip((current) => Math.max(0, current - PAGE_SIZE))}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!canNext}
+                  onClick={() => setSkip((current) => current + PAGE_SIZE)}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      {selectedPedidoId !== null ? (
+        <section aria-label="Detalle del pedido seleccionado" className="mt-8 space-y-6">
+          {detailQuery.isLoading ? (
             <div aria-busy="true" className="space-y-3">
               <p role="status" className="text-sm text-slate-600">
                 Cargando pedido...
@@ -80,34 +250,35 @@ export function GestionPedidosPage() {
             </div>
           ) : null}
 
-          {!isLoading && isError ? (
+          {!detailQuery.isLoading && detailQuery.isError ? (
             <p role="alert" className="text-sm text-red-700">
-              {errorMessageFor(toApiError(error)).message}
+              {errorMessageFor(toApiError(detailQuery.error)).message}
             </p>
           ) : null}
 
-          {!isLoading && !isError && data && estadoActual ? (
+          {!detailQuery.isLoading && !detailQuery.isError && detailQuery.data ? (
             <>
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-lg font-semibold text-slate-900">Pedido #{pedidoId}</h2>
-                <span className="inline-flex rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800">
-                  {ESTADO_LABELS[estadoActual]}
-                </span>
-              </div>
-
+              <PedidoDetailView detail={detailQuery.data} showClient />
               <OrderStateActions
-                pedidoId={pedidoId}
-                estadoActual={estadoActual}
+                pedidoId={selectedPedidoId}
+                estadoActual={detailQuery.data.estado_codigo}
                 roles={roles}
               />
-
               <div>
                 <h3 className="mb-3 text-sm font-semibold text-slate-800">Historial de estados</h3>
-                <OrderHistoryTimeline history={history} />
+                <OrderHistoryTimeline
+                  history={historyQuery.data}
+                  loading={historyQuery.isLoading}
+                  error={
+                    historyQuery.isError
+                      ? errorMessageFor(toApiError(historyQuery.error)).message
+                      : null
+                  }
+                />
               </div>
             </>
           ) : null}
-        </div>
+        </section>
       ) : null}
     </section>
   )

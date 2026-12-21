@@ -1,14 +1,8 @@
 import type { EstadoPedidoCodigo, HistorialEstadoPedido } from '@/shared/api'
+import { ESTADO_LABELS } from '@/shared/lib/order-status'
 import type { Role } from '@/shared/stores/auth-store'
 
-export const ESTADO_LABELS: Record<EstadoPedidoCodigo, string> = {
-  PENDIENTE: 'Pendiente',
-  CONFIRMADO: 'Confirmado',
-  EN_PREP: 'En preparación',
-  EN_CAMINO: 'En camino',
-  ENTREGADO: 'Entregado',
-  CANCELADO: 'Cancelado',
-}
+export { ESTADO_LABELS }
 
 export interface AdvanceAction {
   nuevoEstado: EstadoPedidoCodigo

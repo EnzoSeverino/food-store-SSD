@@ -60,18 +60,32 @@ export type {
   StockOperacion,
   ProductStockPayload,
 } from './productos'
-export { crearPedido, validarPedido, obtenerHistorial, avanzarEstado } from './pedidos'
+export {
+  crearPedido,
+  validarPedido,
+  obtenerHistorial,
+  avanzarEstado,
+  getPedidos,
+  getPedido,
+} from './pedidos'
 export type {
   AvanzarEstadoPayload,
   CambioPrecio,
   CrearPedidoPayload,
   DireccionSnapshot,
   EstadoPedidoCodigo,
+  ExclusionIngrediente,
   HistorialEstadoPedido,
+  PedidoCliente,
   PedidoCreateResponse,
+  PedidoDetailResponse,
   PedidoEstadoResponse,
+  PedidoItemDetail,
   PedidoItemPayload,
   PedidoItemResponse,
+  PedidoListItem,
+  PedidoListParams,
+  PedidoListResponse,
   ProblemaValidacion,
   ValidacionPedidoResponse,
   ValidarItemPayload,

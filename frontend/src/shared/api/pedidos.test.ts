@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { api } from './client'
-import { avanzarEstado, crearPedido, obtenerHistorial, validarPedido } from './pedidos'
+import {
+  avanzarEstado,
+  crearPedido,
+  getPedido,
+  getPedidos,
+  obtenerHistorial,
+  validarPedido,
+} from './pedidos'
 
 vi.mock('./client', () => ({
   api: {
@@ -98,6 +105,80 @@ describe('pedidos api', () => {
 
     expect(mockedApi.post).toHaveBeenCalledWith('/pedidos/validar', payload)
     expect(result).toEqual(validation)
+  })
+
+  it('gets the order list from /pedidos with query params', async () => {
+    const list = {
+      items: [
+        {
+          id: 15,
+          estado_codigo: 'CONFIRMADO',
+          total: 2550,
+          created_at: '2026-12-21T12:00:00Z',
+          cantidad_items: 2,
+          cliente_nombre: 'Ada Lovelace',
+        },
+      ],
+      total: 1,
+      skip: 0,
+      limit: 10,
+    }
+    mockedApi.get.mockResolvedValueOnce({ data: list } as never)
+    const params = {
+      skip: 0,
+      limit: 10,
+      estado: 'CONFIRMADO' as const,
+      desde: '2026-12-01',
+      hasta: '2026-12-21',
+      busqueda: 'Ada',
+    }
+
+    const result = await getPedidos(params)
+
+    expect(mockedApi.get).toHaveBeenCalledWith('/pedidos', { params })
+    expect(result).toEqual(list)
+  })
+
+  it('gets one order detail from /pedidos/{id}', async () => {
+    const detail = {
+      id: 15,
+      estado_codigo: 'EN_PREP',
+      forma_pago_codigo: 'EFECTIVO',
+      notas: null,
+      direccion_snapshot: {
+        direccion_id: 4,
+        calle: 'Av. Siempre Viva',
+        numero: '742',
+        piso_departamento: null,
+        ciudad: 'Springfield',
+        codigo_postal: '1234',
+      },
+      cliente: { id: 7, nombre: 'Ada', apellido: 'Lovelace', email: 'ada@example.com' },
+      items: [
+        {
+          producto_id: 10,
+          nombre_snapshot: 'Milanesa',
+          precio_snapshot: 1250,
+          cantidad: 2,
+          personalizacion: [5],
+          exclusiones: [{ ingrediente_id: 5, nombre: 'Cebolla' }],
+          nota: null,
+          subtotal: 2500,
+        },
+      ],
+      historial: [],
+      subtotal: 2500,
+      costo_envio: 50,
+      total: 2550,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:05:00Z',
+    }
+    mockedApi.get.mockResolvedValueOnce({ data: detail } as never)
+
+    const result = await getPedido(15)
+
+    expect(mockedApi.get).toHaveBeenCalledWith('/pedidos/15')
+    expect(result).toEqual(detail)
   })
 
   it('gets an order history from /pedidos/{id}/historial', async () => {

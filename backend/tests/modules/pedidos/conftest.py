@@ -164,7 +164,7 @@ async def create_order(
                 forma_pago_codigo=forma_pago_codigo,
                 direccion_id=None,
                 direccion_snapshot={
-                    "direccion_id": None,
+                    "direccion_id": 1,
                     "calle": "Av. Siempre Viva",
                     "numero": "742",
                     "piso_departamento": "2B",

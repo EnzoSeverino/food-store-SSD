@@ -10,6 +10,12 @@ export {
   useValidarPedido,
 } from './model/use-checkout'
 export type { CrearPedidoInput, FormaPagoCodigo } from './model/use-checkout'
+export {
+  CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+  clearConfirmationPedidoId,
+  readConfirmationPedidoId,
+  writeConfirmationPedidoId,
+} from './model/confirmation-storage'
 export { AddressStep, formatAddressLine } from './ui/AddressStep'
 export type { AddressStepProps } from './ui/AddressStep'
 export { PaymentStep } from './ui/PaymentStep'

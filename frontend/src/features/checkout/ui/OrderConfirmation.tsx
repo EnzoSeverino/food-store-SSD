@@ -1,20 +1,47 @@
 import { useNavigate } from 'react-router-dom'
 
-import type { DireccionSnapshot, PedidoCreateResponse } from '@/shared/api'
-import { formatPrice } from '@/shared/lib'
+import type {
+  DireccionSnapshot,
+  EstadoPedidoCodigo,
+  PedidoCreateResponse,
+  PedidoDetailResponse,
+} from '@/shared/api'
+import { ESTADO_LABELS, formatPrice } from '@/shared/lib'
 import { usePaymentStore } from '@/shared/stores/payment-store'
 import { Button } from '@/shared/ui'
 
 import { paymentMethodLabel } from '../model/use-checkout'
 
 export interface OrderConfirmationProps {
-  pedido: PedidoCreateResponse
+  pedido: PedidoCreateResponse | PedidoDetailResponse
 }
+
+type OrderItem =
+  | PedidoCreateResponse['items'][number]
+  | PedidoDetailResponse['items'][number]
 
 export function formatAddressSnapshot(snapshot: DireccionSnapshot): string {
   const extra = snapshot.piso_departamento ? `, ${snapshot.piso_departamento}` : ''
 
   return `${snapshot.calle} ${snapshot.numero}${extra}, ${snapshot.ciudad} (${snapshot.codigo_postal})`
+}
+
+function estadoLabel(estado: string): string {
+  if (estado === 'PENDIENTE') {
+    return 'PENDIENTE - Esperando pago'
+  }
+
+  return ESTADO_LABELS[estado as EstadoPedidoCodigo] ?? estado
+}
+
+function exclusionLabel(item: OrderItem): string | null {
+  if ('exclusiones' in item) {
+    return item.exclusiones.length > 0
+      ? item.exclusiones.map((exclusion) => exclusion.nombre).join(', ')
+      : null
+  }
+
+  return item.personalizacion.length > 0 ? item.personalizacion.join(', ') : null
 }
 
 export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
@@ -35,39 +62,41 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
         <h2 className="text-xl font-semibold text-slate-900">Pedido confirmado</h2>
         <p className="mt-2 text-base font-medium text-slate-900">Pedido #{pedido.id}</p>
         <p className="mt-2 inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-          PENDIENTE - Esperando pago
+          {estadoLabel(pedido.estado_codigo)}
         </p>
       </div>
 
       <div>
         <h3 className="text-sm font-semibold text-slate-800">Productos</h3>
         <ul className="mt-3 space-y-3" aria-label="Items del pedido">
-          {pedido.items.map((item, index) => (
-            <li
-              key={`${item.producto_id}|${item.nombre_snapshot}|${index}`}
-              className="rounded-xl border border-slate-200 bg-white p-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium text-slate-900">{item.nombre_snapshot}</p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Cantidad: {item.cantidad} × {formatPrice(item.precio_snapshot)}
-                  </p>
-                  {item.personalizacion.length > 0 ? (
+          {pedido.items.map((item, index) => {
+            const exclusiones = exclusionLabel(item)
+
+            return (
+              <li
+                key={`${item.producto_id}|${item.nombre_snapshot}|${index}`}
+                className="rounded-xl border border-slate-200 bg-white p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-slate-900">{item.nombre_snapshot}</p>
                     <p className="mt-1 text-sm text-slate-600">
-                      Exclusiones: {item.personalizacion.join(', ')}
+                      Cantidad: {item.cantidad} × {formatPrice(item.precio_snapshot)}
                     </p>
-                  ) : null}
-                  {item.nota ? (
-                    <p className="mt-1 text-sm text-slate-600">Nota: {item.nota}</p>
-                  ) : null}
+                    {exclusiones ? (
+                      <p className="mt-1 text-sm text-slate-600">Exclusiones: {exclusiones}</p>
+                    ) : null}
+                    {item.nota ? (
+                      <p className="mt-1 text-sm text-slate-600">Nota: {item.nota}</p>
+                    ) : null}
+                  </div>
+                  <p className="text-sm font-medium text-slate-900">
+                    Subtotal: {formatPrice(item.subtotal)}
+                  </p>
                 </div>
-                <p className="text-sm font-medium text-slate-900">
-                  Subtotal: {formatPrice(item.subtotal)}
-                </p>
-              </div>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       </div>
 

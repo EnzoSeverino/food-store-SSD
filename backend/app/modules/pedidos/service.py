@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -14,6 +15,7 @@ from app.modules.pedidos.fsm import (
 )
 from app.modules.pedidos.model import DetallePedido, HistorialEstadoPedido, Pedido
 from app.modules.pedidos.schemas import CrearPedidoRequest, ItemPedidoRequest, ValidarItemRequest, money
+from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ConflictError, ForbiddenError, InputValidationError, NotFoundError
@@ -214,6 +216,56 @@ def _normalize_estado(value: str | None) -> str:
     return (value or "").strip().upper()
 
 
+MANAGEMENT_ROLES = {"PEDIDOS", "ADMIN"}
+
+
+def _resolve_visibility_scope(actor: AuthenticatedUser) -> int | None:
+    """Return the owner id to scope to, or None when the actor can see every order."""
+    roles = set(actor.roles or [])
+    if roles.intersection(MANAGEMENT_ROLES):
+        return None
+    if "CLIENT" in roles:
+        return actor.id
+    raise ForbiddenError("You do not have permission to view orders.")
+
+
+async def listar_pedidos(
+    uow: UnitOfWork,
+    *,
+    actor: AuthenticatedUser,
+    skip: int = 0,
+    limit: int = 20,
+    estado: str | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
+    busqueda: str | None = None,
+) -> dict:
+    """List orders visible to the caller, newest first, with filters and pagination."""
+    if desde is not None and hasta is not None and desde > hasta:
+        raise InputValidationError(
+            "Invalid date range.",
+            errors=[{"field": "hasta", "message": "Start date must be on or before end date."}],
+        )
+
+    usuario_id = _resolve_visibility_scope(actor)
+    estado_normalizado = _normalize_estado(estado) or None
+    result = await uow.pedidos.list_visible(
+        usuario_id=usuario_id,
+        estado=estado_normalizado,
+        desde=desde,
+        hasta=hasta,
+        busqueda=_normalize_optional(busqueda),
+        skip=skip,
+        limit=limit,
+    )
+    return {
+        "items": result.items,
+        "total": result.total,
+        "skip": result.skip,
+        "limit": result.limit,
+    }
+
+
 async def _adjust_order_stock(uow: UnitOfWork, pedido_id: int, *, sign: int) -> None:
     """Apply the aggregated ordered quantity to stock; rolls back via the UoW on failure."""
     lines = await uow.detalles_pedido.list_by_pedido(pedido_id)
@@ -313,17 +365,8 @@ async def avanzar_estado(
     }
 
 
-async def obtener_historial(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUser) -> list[dict]:
-    """Return the append-only transition history ordered chronologically."""
-    pedido = await uow.pedidos.get_by_id(pedido_id)
-    if pedido is None:
-        raise NotFoundError(ORDER_NOT_FOUND)
-
-    actor_roles = set(actor.roles or [])
-    if not actor_roles.intersection({"PEDIDOS", "ADMIN"}):
-        if "CLIENT" not in actor_roles or pedido.usuario_id != actor.id:
-            raise ForbiddenError("You do not have permission to view this order history.")
-
+async def _serializar_historial(uow: UnitOfWork, pedido_id: int) -> list[dict]:
+    """Build chronological history entries with resolved actor display names."""
     rows = await uow.historial_estados_pedido.list_by_pedido(pedido_id)
     users: dict[int, object] = {}
     for usuario_id in {row.usuario_id for row in rows if row.usuario_id is not None}:
@@ -352,6 +395,104 @@ async def obtener_historial(uow: UnitOfWork, pedido_id: int, actor: Authenticate
             }
         )
     return result
+
+
+async def obtener_historial(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUser) -> list[dict]:
+    """Return the append-only transition history ordered chronologically."""
+    pedido = await uow.pedidos.get_by_id(pedido_id)
+    if pedido is None:
+        raise NotFoundError(ORDER_NOT_FOUND)
+
+    actor_roles = set(actor.roles or [])
+    if not actor_roles.intersection({"PEDIDOS", "ADMIN"}):
+        if "CLIENT" not in actor_roles or pedido.usuario_id != actor.id:
+            raise ForbiddenError("You do not have permission to view this order history.")
+
+    return await _serializar_historial(uow, pedido_id)
+
+
+async def _ingredient_names(uow: UnitOfWork, ingredient_ids: list[int]) -> dict[int, str]:
+    """Resolve ingredient names including soft-deleted rows (IDs are snapshotted, names are not)."""
+    if not ingredient_ids:
+        return {}
+    stmt = select(Ingrediente.id, Ingrediente.nombre).where(Ingrediente.id.in_(ingredient_ids))
+    rows = (await uow.session.execute(stmt)).all()
+    return {int(row[0]): row[1] for row in rows}
+
+
+async def obtener_pedido(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUser) -> dict:
+    """Return full order detail honoring role/ownership visibility rules."""
+    pedido = await uow.pedidos.get_by_id(pedido_id)
+    if pedido is None:
+        raise NotFoundError(ORDER_NOT_FOUND)
+
+    scope_usuario_id = _resolve_visibility_scope(actor)
+    if scope_usuario_id is not None and pedido.usuario_id != scope_usuario_id:
+        raise ForbiddenError("You do not have permission to view this order.")
+
+    lines = await uow.detalles_pedido.list_by_pedido(pedido_id)
+    ingredient_ids = sorted(
+        {
+            int(ingrediente_id)
+            for line in lines
+            for ingrediente_id in (line.personalizacion or [])
+        }
+    )
+    names = await _ingredient_names(uow, ingredient_ids)
+
+    items: list[dict] = []
+    subtotal = Decimal("0.00")
+    for line in lines:
+        personalizacion = list(line.personalizacion) if line.personalizacion else []
+        line_subtotal = money(line.precio_snapshot * line.cantidad)
+        subtotal += line_subtotal
+        items.append(
+            {
+                "producto_id": line.producto_id,
+                "nombre_snapshot": line.nombre_snapshot,
+                "precio_snapshot": line.precio_snapshot,
+                "cantidad": line.cantidad,
+                "personalizacion": personalizacion,
+                "exclusiones": [
+                    {
+                        "ingrediente_id": ingrediente_id,
+                        "nombre": names.get(ingrediente_id, f"Ingrediente {ingrediente_id}"),
+                    }
+                    for ingrediente_id in personalizacion
+                ],
+                "nota": line.nota,
+                "subtotal": line_subtotal,
+            }
+        )
+    subtotal = money(subtotal)
+
+    owner = await uow.usuarios.get_by_id(pedido.usuario_id, incluir_eliminados=True)
+    if owner is None:
+        cliente = {"id": pedido.usuario_id, "nombre": "", "apellido": "", "email": ""}
+    else:
+        cliente = {
+            "id": owner.id,
+            "nombre": owner.nombre,
+            "apellido": owner.apellido,
+            "email": owner.email,
+        }
+
+    historial = await _serializar_historial(uow, pedido_id)
+    return {
+        "id": pedido.id,
+        "estado_codigo": pedido.estado_codigo,
+        "forma_pago_codigo": pedido.forma_pago_codigo,
+        "notas": pedido.notas,
+        "direccion_snapshot": pedido.direccion_snapshot,
+        "cliente": cliente,
+        "items": items,
+        "historial": historial,
+        "subtotal": subtotal,
+        "costo_envio": pedido.costo_envio,
+        "total": pedido.total,
+        "created_at": pedido.created_at,
+        "updated_at": pedido.updated_at,
+    }
 
 
 async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> dict:
