@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { PublicProductDetail } from '@/shared/api'
 import { useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
 import {
   CART_STORAGE_KEY,
   cartLineKey,
+  cartProductFromDetail,
+  lineSubtotal,
+  subtotalCents,
   useCartStore,
+  type CartItem,
   type CartProduct,
 } from '@/shared/stores/cart-store'
 
@@ -80,6 +85,40 @@ describe('cartStore', () => {
 
     expect(total).toBe(0.3)
     expect(total).not.toBe(0.30000000000000004)
+  })
+
+  it('maps a public product detail into a cart product', () => {
+    const detail: PublicProductDetail = {
+      id: 9,
+      nombre: 'Empanada',
+      descripcion: 'De carne',
+      imagen_url: 'https://img.test/empanada.png',
+      precio_base: 850.5,
+      disponible: true,
+      hay_stock: true,
+      categorias: [],
+      ingredientes: [],
+    }
+
+    expect(cartProductFromDetail(detail)).toEqual({
+      id: 9,
+      nombre: 'Empanada',
+      precio: 850.5,
+      imagenUrl: 'https://img.test/empanada.png',
+    })
+  })
+
+  it('computes per-line subtotals in integer cents so 0.10 x 3 is 0.30', () => {
+    const item: CartItem = {
+      productoId: fries.id,
+      producto: fries,
+      cantidad: 3,
+      personalizacion: null,
+    }
+
+    expect(subtotalCents(item)).toBe(30)
+    expect(lineSubtotal(item)).toBe(0.3)
+    expect(lineSubtotal(item)).not.toBe(0.30000000000000004)
   })
 
   it('returns zero totals for an empty cart', () => {

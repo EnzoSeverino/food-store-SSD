@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '@/app/router'
 import { NAV_GROUPS } from '@/shared/config/navigation'
 import { useAuthStore, type Role } from '@/shared/stores/auth-store'
+import { useCartStore } from '@/shared/stores/cart-store'
 import { resetStores } from '@/test/reset-stores'
 
 vi.mock('@/shared/api', async (importOriginal) => {
@@ -144,6 +145,24 @@ describe('role routing', () => {
 
     expect(await screen.findByRole('heading', { name: 'Mi Carrito' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+  })
+
+  it('renders the cart page summary and empty state for a client', async () => {
+    signInWith(['CLIENT'])
+    renderAt('/carrito')
+
+    expect(await screen.findByRole('heading', { name: 'Mi Carrito' })).toBeInTheDocument()
+    expect(screen.getByText('Tu carrito está vacío.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir al catálogo' })).toHaveAttribute('href', '/')
+  })
+
+  it('shows cart lines on the cart page for a client with items', async () => {
+    useCartStore.getState().addItem({ id: 1, nombre: 'Hamburguesa', precio: 12.5 }, 2)
+    signInWith(['CLIENT'])
+    renderAt('/carrito')
+
+    expect(await screen.findByRole('heading', { name: 'Mi Carrito' })).toBeInTheDocument()
+    expect(screen.getByText('Hamburguesa')).toBeInTheDocument()
   })
 
   it('denies STOCK access to a client route', async () => {

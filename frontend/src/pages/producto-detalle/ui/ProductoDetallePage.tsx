@@ -1,17 +1,25 @@
 ﻿import { Link, useParams } from 'react-router-dom'
 
+import { AddToCartControl } from '@/features/cart'
 import { useProduct } from '@/features/products'
-import { Button, Skeleton } from '@/shared/ui'
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value)
-}
+import { isItemVisible, navItemForPath } from '@/shared/config/navigation'
+import { formatPrice } from '@/shared/lib'
+import { useAuthStore } from '@/shared/stores/auth-store'
+import { Skeleton } from '@/shared/ui'
 
 export function ProductoDetallePage() {
   const params = useParams<{ id: string }>()
   const id = Number(params.id)
   const hasValidId = Number.isInteger(id) && id > 0
   const { data: product, isLoading, isError } = useProduct(hasValidId ? id : 0)
+  const user = useAuthStore((state) => state.user)
+  const isAuthenticated = useAuthStore((state) => Boolean(state.accessToken && state.user))
+  const cartNavItem = navItemForPath('/carrito')
+  const showAddToCart =
+    isAuthenticated &&
+    user !== null &&
+    cartNavItem !== undefined &&
+    isItemVisible(cartNavItem, user.roles)
 
   if (!hasValidId) {
     return (
@@ -147,11 +155,11 @@ export function ProductoDetallePage() {
             ) : null}
           </div>
 
-          <div className="mt-8">
-            <Button type="button" disabled>
-              Agregar al carrito (próximamente)
-            </Button>
-          </div>
+          {showAddToCart ? (
+            <div className="mt-8">
+              <AddToCartControl product={product} />
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UI_STORAGE_KEY, useUiStore } from '@/shared/stores/ui-store'
+import { resetStores } from '@/test/reset-stores'
 
 const initialState = useUiStore.getInitialState()
 
@@ -69,6 +70,24 @@ describe('uiStore', () => {
     useUiStore.getState().pushToast({ message: 'Aviso' })
 
     expect(persistedState()).toEqual({ theme: 'dark' })
+  })
+
+  it('opens and closes the cart drawer without persisting it', () => {
+    useUiStore.getState().openCartDrawer()
+    expect(useUiStore.getState().cartDrawerOpen).toBe(true)
+    expect(persistedState()).not.toHaveProperty('cartDrawerOpen')
+
+    useUiStore.getState().closeCartDrawer()
+    expect(useUiStore.getState().cartDrawerOpen).toBe(false)
+    expect(persistedState()).not.toHaveProperty('cartDrawerOpen')
+  })
+
+  it('resets the cart drawer state through resetStores', () => {
+    useUiStore.getState().openCartDrawer()
+
+    resetStores()
+
+    expect(useUiStore.getState().cartDrawerOpen).toBe(false)
   })
 
   it('rehydrates the persisted theme and starts without transient UI state', async () => {

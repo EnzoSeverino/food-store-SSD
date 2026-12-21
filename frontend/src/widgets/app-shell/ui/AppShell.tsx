@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { homePathForRoles, type NavGroup } from '@/shared/config/navigation'
+import { CartDrawer, useCartItemCount } from '@/features/cart'
+import {
+  homePathForRoles,
+  isItemVisible,
+  navItemForPath,
+  type NavGroup,
+} from '@/shared/config/navigation'
 import { useUiStore } from '@/shared/stores/ui-store'
 import type { AuthUser } from '@/shared/stores/auth-store'
 
@@ -32,7 +38,12 @@ export function AppShell({
   const sidebarOpen = useUiStore((state) => state.sidebarOpen)
   const toggleSidebar = useUiStore((state) => state.toggleSidebar)
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen)
+  const openCartDrawer = useUiStore((state) => state.openCartDrawer)
+  const itemCount = useCartItemCount()
   const showSession = isAuthenticated && user !== null
+  const cartNavItem = navItemForPath('/carrito')
+  const showCart =
+    showSession && user !== null && cartNavItem !== undefined && isItemVisible(cartNavItem, user.roles)
   const homePath = user ? homePathForRoles(user.roles) : '/'
 
   return (
@@ -45,6 +56,20 @@ export function AppShell({
 
           {showSession ? (
             <div className="flex items-center gap-3">
+              {showCart ? (
+                <button
+                  type="button"
+                  onClick={openCartDrawer}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                >
+                  Carrito{' '}
+                  <span
+                    className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white"
+                  >
+                    {itemCount}
+                  </span>
+                </button>
+              ) : null}
               <UserMenu user={user} onLogout={onLogout} />
               <button
                 type="button"
@@ -77,6 +102,8 @@ export function AppShell({
       ) : null}
 
       <main className="flex-1">{children}</main>
+
+      <CartDrawer />
     </div>
   )
 }

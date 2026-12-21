@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
+import type { PublicProductDetail } from '@/shared/api'
+
 export interface CartProduct {
   id: number
   nombre: string
@@ -68,6 +70,23 @@ export function cartLineKey(
   const normalized = normalizeCustomization(personalizacion)
 
   return `${productoId}|${normalized?.exclusiones.join(',') ?? ''}|${normalized?.nota ?? ''}`
+}
+
+export function cartProductFromDetail(product: PublicProductDetail): CartProduct {
+  return {
+    id: product.id,
+    nombre: product.nombre,
+    precio: product.precio_base,
+    imagenUrl: product.imagen_url,
+  }
+}
+
+export function subtotalCents(item: CartItem): number {
+  return Math.round(item.producto.precio * 100) * item.cantidad
+}
+
+export function lineSubtotal(item: CartItem): number {
+  return subtotalCents(item) / 100
 }
 
 function lineKeyOf(item: CartItem): string {
@@ -140,10 +159,7 @@ export const useCartStore = create<CartState>()(
       },
       totalItems: () => get().items.reduce((sum, item) => sum + item.cantidad, 0),
       totalPrice: () => {
-        const cents = get().items.reduce(
-          (sum, item) => sum + Math.round(item.producto.precio * 100) * item.cantidad,
-          0,
-        )
+        const cents = get().items.reduce((sum, item) => sum + subtotalCents(item), 0)
 
         return cents / 100
       },

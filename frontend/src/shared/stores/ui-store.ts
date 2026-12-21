@@ -13,11 +13,14 @@ export interface PushToastInput {
 export interface UiState {
   theme: Theme
   sidebarOpen: boolean
+  cartDrawerOpen: boolean
   toasts: ToastMessage[]
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
   setSidebarOpen: (open: boolean) => void
   toggleSidebar: () => void
+  openCartDrawer: () => void
+  closeCartDrawer: () => void
   pushToast: (input: PushToastInput) => void
   dismissToast: (id: string) => void
 }
@@ -46,6 +49,7 @@ export const useUiStore = create<UiState>()(
     (set, get) => ({
       theme: systemTheme(),
       sidebarOpen: false,
+      cartDrawerOpen: false,
       toasts: [],
       setTheme: (theme) => {
         set({ theme })
@@ -58,6 +62,12 @@ export const useUiStore = create<UiState>()(
       },
       toggleSidebar: () => {
         set({ sidebarOpen: !get().sidebarOpen })
+      },
+      openCartDrawer: () => {
+        set({ cartDrawerOpen: true })
+      },
+      closeCartDrawer: () => {
+        set({ cartDrawerOpen: false })
       },
       pushToast: ({ message, variant = 'info' }) => {
         const toast: ToastMessage = { id: nextToastId(), message, variant }

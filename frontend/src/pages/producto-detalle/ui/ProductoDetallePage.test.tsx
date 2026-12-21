@@ -1,7 +1,12 @@
 ﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useAuthStore, type Role } from '@/shared/stores/auth-store'
+import { useCartStore } from '@/shared/stores/cart-store'
+import { resetStores } from '@/test/reset-stores'
 
 import { ProductoDetallePage } from './ProductoDetallePage'
 
@@ -45,7 +50,19 @@ function renderPage(path: string) {
   )
 }
 
+function signInWith(roles: Role[]) {
+  useAuthStore.getState().login(
+    { accessToken: 'access-1', refreshToken: 'refresh-1' },
+    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+  )
+}
+
+function normalizedText(element: HTMLElement): string {
+  return (element.textContent ?? '').replace(/\u00a0/g, ' ').trim()
+}
+
 beforeEach(() => {
+  resetStores()
   vi.clearAllMocks()
 })
 
@@ -60,6 +77,61 @@ describe('ProductoDetallePage', () => {
     expect(screen.getByText('(alérgeno)')).toBeInTheDocument()
     expect(screen.getByText('Disponible')).toBeInTheDocument()
     expect(screen.queryByText(/stock_cantidad/i)).not.toBeInTheDocument()
+    expect(
+      screen.getByText((_, element) =>
+        element ? normalizedText(element as HTMLElement) === '$ 1.200,00' : false,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('lets an authenticated client add the product with quantity and exclusions', async () => {
+    const actor = userEvent.setup()
+    mockedGetProduct.mockResolvedValue(detail as never)
+    signInWith(['CLIENT'])
+    renderPage('/productos/1')
+
+    expect(await screen.findByRole('heading', { name: 'Pizza Margarita' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Mozzarella' })).not.toBeInTheDocument()
+
+    await actor.clear(screen.getByLabelText('Cantidad'))
+    await actor.type(screen.getByLabelText('Cantidad'), '2')
+    await actor.click(screen.getByRole('checkbox', { name: 'Tomate' }))
+    await actor.click(screen.getByRole('button', { name: 'Agregar al carrito' }))
+
+    const items = useCartStore.getState().items
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      productoId: 1,
+      cantidad: 2,
+      personalizacion: { exclusiones: [11] },
+    })
+  })
+
+  it('disables add to cart when the product is unavailable or out of stock', async () => {
+    mockedGetProduct.mockResolvedValue({ ...detail, hay_stock: false } as never)
+    signInWith(['CLIENT'])
+    renderPage('/productos/1')
+
+    expect(
+      await screen.findByRole('button', { name: 'Agregar al carrito' }),
+    ).toBeDisabled()
+  })
+
+  it('does not offer add to cart to anonymous users', async () => {
+    mockedGetProduct.mockResolvedValue(detail as never)
+    renderPage('/productos/1')
+
+    expect(await screen.findByRole('heading', { name: 'Pizza Margarita' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar al carrito' })).not.toBeInTheDocument()
+  })
+
+  it('does not offer add to cart to roles without cart access', async () => {
+    mockedGetProduct.mockResolvedValue(detail as never)
+    signInWith(['STOCK'])
+    renderPage('/productos/1')
+
+    expect(await screen.findByRole('heading', { name: 'Pizza Margarita' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar al carrito' })).not.toBeInTheDocument()
   })
 
   it('renders not found state when request fails', async () => {

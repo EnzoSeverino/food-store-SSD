@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { navGroupsForRoles } from '@/shared/config/navigation'
+import { useCartStore } from '@/shared/stores/cart-store'
 import { UI_STORAGE_KEY } from '@/shared/stores/ui-store'
 import type { Role } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
@@ -131,6 +132,58 @@ describe('AppShell role navigation', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
     expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AppShell cart control', () => {
+  const burger = { id: 1, nombre: 'Hamburguesa', precio: 12.5 }
+
+  it('shows the item count badge for a client and opens the cart drawer', async () => {
+    const actor = userEvent.setup()
+    useCartStore.getState().addItem(burger, 2)
+    renderShell({ roles: ['CLIENT'] })
+
+    const cartButton = screen.getByRole('button', { name: 'Carrito 2' })
+    expect(cartButton).toBeInTheDocument()
+
+    await actor.click(cartButton)
+    expect(screen.getByRole('dialog', { name: 'Carrito de compras' })).toBeInTheDocument()
+    expect(screen.getByText('Hamburguesa')).toBeInTheDocument()
+
+    await actor.click(screen.getByRole('button', { name: 'Cerrar carrito' }))
+    expect(screen.queryByRole('dialog', { name: 'Carrito de compras' })).not.toBeInTheDocument()
+  })
+
+  it('updates the badge when the cart changes', () => {
+    useCartStore.getState().addItem(burger, 1)
+    renderShell({ roles: ['CLIENT'] })
+
+    expect(screen.getByRole('button', { name: 'Carrito 1' })).toBeInTheDocument()
+
+    act(() => {
+      useCartStore.getState().addItem(burger, 3)
+    })
+
+    expect(screen.getByRole('button', { name: 'Carrito 4' })).toBeInTheDocument()
+  })
+
+  it('shows the cart button for ADMIN users', () => {
+    renderShell({ roles: ['ADMIN'] })
+
+    expect(screen.getByRole('button', { name: 'Carrito 0' })).toBeInTheDocument()
+  })
+
+  it.each<Role>(['STOCK', 'PEDIDOS'])('hides the cart control for %s users', (role) => {
+    renderShell({ roles: [role] })
+
+    expect(screen.queryByRole('button', { name: /Carrito/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Carrito de compras' })).not.toBeInTheDocument()
+  })
+
+  it('hides the cart control for anonymous users', () => {
+    renderShell({ authenticated: false })
+
+    expect(screen.queryByRole('button', { name: /Carrito/ })).not.toBeInTheDocument()
   })
 })
 

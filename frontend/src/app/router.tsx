@@ -3,6 +3,7 @@
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
+import { CarritoPage } from '@/pages/carrito'
 import { CategoriasPage } from '@/pages/categorias'
 import { DireccionesPage } from '@/pages/direcciones'
 import { GestionProductosPage } from '@/pages/gestion-productos'
@@ -25,6 +26,9 @@ import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
 const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil', '/direcciones'])
 
 function routeElement(item: NavItem): RouteObject['element'] {
+  if (item.path === '/carrito') {
+    return <CarritoPage />
+  }
   if (item.path === '/gestion/categorias') {
     return <CategoriasPage />
   }
