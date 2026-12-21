@@ -4,6 +4,7 @@ import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { CategoriasPage } from '@/pages/categorias'
+import { DireccionesPage } from '@/pages/direcciones'
 import { GestionProductosPage } from '@/pages/gestion-productos'
 import { GestionStockPage } from '@/pages/gestion-stock'
 import { IngredientesPage } from '@/pages/ingredientes'
@@ -17,11 +18,11 @@ import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
 
 /**
- * `/perfil` is reachable by any authenticated user, while the menu only offers
- * it to CLIENT and ADMIN. It is declared directly under RequireAuth instead of
- * deriving its roles from the navigation matrix.
+ * `/perfil` and `/direcciones` are reachable by any authenticated user. The menu
+ * shows them for CLIENT/ADMIN, but the route stays auth-only to avoid blocking a
+ * legitimate authenticated user and to match the ownership model.
  */
-const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil'])
+const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil', '/direcciones'])
 
 function routeElement(item: NavItem): RouteObject['element'] {
   if (item.path === '/gestion/categorias') {
@@ -83,7 +84,11 @@ export const routes: RouteObject[] = [
       { path: '/register', element: <RegisterPage /> },
       {
         element: <RequireAuth />,
-        children: [{ path: '/perfil', element: <PerfilPage /> }, ...roleRouteGroups()],
+        children: [
+          { path: '/perfil', element: <PerfilPage /> },
+          { path: '/direcciones', element: <DireccionesPage /> },
+          ...roleRouteGroups(),
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

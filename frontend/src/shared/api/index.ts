@@ -20,6 +20,8 @@ export type {
   ProfileUserResponse,
   UpdateProfilePayload,
 } from './users'
+export { getMyAddresses, createAddress, updateAddress, deleteAddress, setPrincipalAddress } from './addresses'
+export type { Address, AddressPayload } from './addresses'
 export { getCategories, createCategory, updateCategory, deleteCategory } from './categorias'
 export type { CategoryTreeNode, CategoryResponse, CategoryPayload } from './categorias'
 export { getIngredients, createIngredient, updateIngredient, deleteIngredient } from './ingredientes'

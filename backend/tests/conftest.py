@@ -63,8 +63,7 @@ async def db_session(db_session_factory):
             await session.rollback()
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def clean_tables(db_engine):
+async def _truncate_all(db_engine) -> None:
     async with db_engine.begin() as conn:
         table_names = await conn.run_sync(
             lambda sync_conn: [
@@ -76,7 +75,7 @@ async def clean_tables(db_engine):
                       AND tablename IN (
                         'usuarios','roles','usuarios_roles',
                         'refresh_tokens','estados_pedido','formas_pago','categorias','ingredientes',
-                        'productos','producto_categorias','producto_ingredientes'
+                        'productos','producto_categorias','producto_ingredientes','direcciones'
                       )
                     """
                 ).fetchall()
@@ -88,6 +87,7 @@ async def clean_tables(db_engine):
                 for t in [
                     "usuarios_roles",
                     "refresh_tokens",
+                    "direcciones",
                     "producto_ingredientes","producto_categorias","productos",
                     "ingredientes","categorias",
                     "usuarios",
@@ -99,7 +99,13 @@ async def clean_tables(db_engine):
             )
             if joined:
                 await conn.exec_driver_sql(f"TRUNCATE {joined} RESTART IDENTITY CASCADE")
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean_tables(db_engine):
+    await _truncate_all(db_engine)
     yield
+    await _truncate_all(db_engine)
 
 
 

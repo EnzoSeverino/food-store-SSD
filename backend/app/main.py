@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.modules.auth.router import router as auth_router
 from app.modules.categorias.router import router as categorias_router
+from app.modules.direcciones.router import router as direcciones_router
 from app.modules.ingredientes.router import router as ingredientes_router
 from app.modules.productos.router import router as productos_router
 from app.modules.users.router import router as users_router
@@ -78,6 +79,7 @@ def create_app() -> FastAPI:
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(auth_router)
     api_v1.include_router(users_router)
+    api_v1.include_router(direcciones_router)
     api_v1.include_router(categorias_router)
     api_v1.include_router(ingredientes_router)
     api_v1.include_router(productos_router)

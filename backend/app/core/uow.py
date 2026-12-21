@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session_factory
 from app.modules.categorias.model import Categoria
+from app.modules.direcciones.model import DireccionEntrega
+from app.modules.direcciones.repository import DireccionRepository
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.model import FormaPago
 from app.modules.pedidos.model import EstadoPedido
@@ -31,6 +33,7 @@ class UnitOfWork:
         self.productos: ProductoRepository
         self.producto_categorias: BaseRepository[ProductoCategoria]
         self.producto_ingredientes: BaseRepository[ProductoIngrediente]
+        self.direcciones: DireccionRepository
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
@@ -45,6 +48,7 @@ class UnitOfWork:
         self.productos = ProductoRepository(self.session)
         self.producto_categorias = BaseRepository(self.session, ProductoCategoria)
         self.producto_ingredientes = BaseRepository(self.session, ProductoIngrediente)
+        self.direcciones = DireccionRepository(self.session)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:
