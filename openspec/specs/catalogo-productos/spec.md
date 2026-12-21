@@ -65,6 +65,17 @@ The public product listing SHALL accept an optional comma-separated `excluir_ale
 - **WHEN** a client sends a non-numeric or non-positive value in `excluir_alergenos`
 - **THEN** the system responds `400` with the standard validation envelope
 
+### Requirement: Public allergen filter options
+The system SHALL expose a public `GET /api/v1/productos/alergenos` endpoint returning the active ingredients marked as allergens with only `id` and `nombre`, ordered deterministically by name and identifier. Anonymous and authenticated clients MUST be able to read it; non-allergen and soft-deleted ingredients MUST be excluded.
+
+#### Scenario: Public allergen options list
+- **WHEN** an anonymous or `CLIENT` user requests `GET /api/v1/productos/alergenos` while active allergen, non-allergen and soft-deleted ingredients exist
+- **THEN** the response contains only the active allergen ingredients, each with `id` and `nombre`
+
+#### Scenario: Empty allergen options
+- **WHEN** there are no active allergen ingredients
+- **THEN** the system responds `200` with an empty list
+
 ### Requirement: Management catalog visibility
 The listing and detail endpoints SHALL allow authenticated users with role `STOCK` or `ADMIN` to include unavailable products through `disponible` and soft-deleted products through `incluir_eliminados=true`. Management read responses MUST include `stock_cantidad`, while public responses MUST NOT expose it.
 

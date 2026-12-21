@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
-from pydantic import Field, field_serializer
+from pydantic import Field, field_serializer, field_validator
 
 from app.shared.schemas import BaseSchema, SanitizedStr, StrictIntField
 
@@ -70,6 +70,44 @@ class PedidoCreateResponse(BaseSchema):
     @field_serializer("subtotal", "costo_envio", "total")
     def serialize_decimals(self, value: Decimal) -> float:
         return serialize_money(value)
+
+
+EstadoPedidoCodigo = Literal["PENDIENTE", "CONFIRMADO", "EN_PREP", "EN_CAMINO", "ENTREGADO", "CANCELADO"]
+
+
+class AvanzarEstadoRequest(BaseSchema):
+    nuevo_estado: EstadoPedidoCodigo
+    motivo: SanitizedStr | None = Field(default=None, max_length=500)
+
+    @field_validator("nuevo_estado", mode="before")
+    @classmethod
+    def normalize_nuevo_estado(cls, value):
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
+
+
+class PedidoEstadoResponse(BaseSchema):
+    id: int
+    estado_codigo: str
+    total: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("total")
+    def serialize_total(self, value: Decimal) -> float:
+        return serialize_money(value)
+
+
+class HistorialRead(BaseSchema):
+    id: int
+    pedido_id: int
+    estado_desde: str | None
+    estado_nuevo: str
+    usuario_id: int | None
+    actor: str
+    motivo: str | None = None
+    created_at: datetime
 
 
 class ValidarItemRequest(BaseSchema):

@@ -64,6 +64,11 @@ class ProductStockRequest(BaseSchema):
         return value
 
 
+class PublicAllergenResponse(BaseSchema):
+    id: int
+    nombre: str
+
+
 class ProductCategoryResponse(BaseSchema):
     id: int
     nombre: str

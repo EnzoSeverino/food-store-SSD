@@ -82,6 +82,38 @@ export interface ValidacionPedidoResponse {
   total: number
 }
 
+export type EstadoPedidoCodigo =
+  | 'PENDIENTE'
+  | 'CONFIRMADO'
+  | 'EN_PREP'
+  | 'EN_CAMINO'
+  | 'ENTREGADO'
+  | 'CANCELADO'
+
+export interface HistorialEstadoPedido {
+  id: number
+  pedido_id: number
+  estado_desde: EstadoPedidoCodigo | null
+  estado_nuevo: EstadoPedidoCodigo
+  usuario_id: number | null
+  actor: string
+  motivo: string | null
+  created_at: string
+}
+
+export interface AvanzarEstadoPayload {
+  nuevo_estado: EstadoPedidoCodigo
+  motivo?: string
+}
+
+export interface PedidoEstadoResponse {
+  id: number
+  estado_codigo: EstadoPedidoCodigo
+  total: number
+  created_at: string
+  updated_at: string
+}
+
 export async function crearPedido(payload: CrearPedidoPayload): Promise<PedidoCreateResponse> {
   const { data } = await api.post<PedidoCreateResponse>('/pedidos', payload)
   return data
@@ -89,5 +121,18 @@ export async function crearPedido(payload: CrearPedidoPayload): Promise<PedidoCr
 
 export async function validarPedido(payload: ValidarPedidoPayload): Promise<ValidacionPedidoResponse> {
   const { data } = await api.post<ValidacionPedidoResponse>('/pedidos/validar', payload)
+  return data
+}
+
+export async function obtenerHistorial(pedidoId: number): Promise<HistorialEstadoPedido[]> {
+  const { data } = await api.get<HistorialEstadoPedido[]>(`/pedidos/${pedidoId}/historial`)
+  return data
+}
+
+export async function avanzarEstado(
+  pedidoId: number,
+  payload: AvanzarEstadoPayload,
+): Promise<PedidoEstadoResponse> {
+  const { data } = await api.patch<PedidoEstadoResponse>(`/pedidos/${pedidoId}/estado`, payload)
   return data
 }

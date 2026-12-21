@@ -165,6 +165,29 @@ describe('role routing', () => {
     expect(screen.getByText('Hamburguesa')).toBeInTheDocument()
   })
 
+  it.each(['PEDIDOS', 'ADMIN'] as const)(
+    'renders the order management page for %s at /gestion/pedidos',
+    async (role) => {
+      signInWith([role])
+      renderAt('/gestion/pedidos')
+
+      expect(await screen.findByRole('heading', { name: 'Panel de Pedidos' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Número de pedido')).toBeInTheDocument()
+      expect(
+        screen.queryByText('La sección Panel de Pedidos llega con su feature.'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+    },
+  )
+
+  it('denies CLIENT access to /gestion/pedidos with a 403 page', async () => {
+    signInWith(['CLIENT'])
+    renderAt('/gestion/pedidos')
+
+    expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Panel de Pedidos' })).not.toBeInTheDocument()
+  })
+
   it('denies STOCK access to a client route', async () => {
     signInWith(['STOCK'])
     renderAt('/carrito')

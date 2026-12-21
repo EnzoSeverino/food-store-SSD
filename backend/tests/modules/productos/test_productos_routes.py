@@ -95,6 +95,42 @@ async def test_public_listing_empty_catalog(client):
 
 
 @pytest.mark.asyncio
+async def test_public_allergen_options_return_only_active_allergens_for_clients_and_guests(client):
+    _, manager_headers = await seed_manager()
+    almendra = await create_ingrediente(client, manager_headers, "Almendra", es_alergeno=True)
+    mani = await create_ingrediente(client, manager_headers, "Maní", es_alergeno=True)
+    sal = await create_ingrediente(client, manager_headers, "Sal", es_alergeno=False)
+    deleted = await create_ingrediente(client, manager_headers, "Leche", es_alergeno=True)
+    assert (
+        await client.delete(f"{INGREDIENTS_BASE}/{deleted['id']}", headers=manager_headers)
+    ).status_code == 204
+
+    client_id = await seed_user(email="catalog-client@example.com", roles=("CLIENT",))
+    client_headers = auth_headers(client_id, "catalog-client@example.com", ("CLIENT",))
+
+    for headers in ({}, client_headers, manager_headers):
+        response = await client.get(f"{PRODUCTS_BASE}/alergenos", headers=headers)
+        assert response.status_code == 200
+        body = response.json()
+        assert body == [
+            {"id": almendra["id"], "nombre": "Almendra"},
+            {"id": mani["id"], "nombre": "Maní"},
+        ]
+        assert all(set(item) == {"id", "nombre"} for item in body)
+
+    assert sal["id"] not in {item["id"] for item in body}
+    assert deleted["id"] not in {item["id"] for item in body}
+
+
+@pytest.mark.asyncio
+async def test_public_allergen_options_empty_catalog(client):
+    response = await client.get(f"{PRODUCTS_BASE}/alergenos")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.asyncio
 async def test_category_filter_includes_descendants_and_rejects_unknown_or_deleted(client):
     _, headers = await seed_manager()
     bebidas = await create_categoria(client, headers, "Bebidas")

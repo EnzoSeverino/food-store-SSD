@@ -38,6 +38,11 @@ export interface PublicProductDetail extends PublicProductSummary {
   ingredientes: ProductIngredient[]
 }
 
+export interface CatalogAllergen {
+  id: number
+  nombre: string
+}
+
 export interface ManagementProductSummary {
   id: number
   nombre: string
@@ -129,6 +134,11 @@ export async function getProduct<T = PublicProductDetail>(
   params?: { incluir_eliminados?: boolean },
 ): Promise<T> {
   const { data } = await api.get<T>(`/productos/${id}`, { params })
+  return data
+}
+
+export async function getCatalogAllergens(): Promise<CatalogAllergen[]> {
+  const { data } = await api.get<CatalogAllergen[]>('/productos/alergenos')
   return data
 }
 

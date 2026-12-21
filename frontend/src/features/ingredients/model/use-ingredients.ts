@@ -3,12 +3,15 @@
 import {
   createIngredient,
   deleteIngredient,
+  getCatalogAllergens,
   getIngredients,
   updateIngredient,
+  type CatalogAllergen,
   type IngredientPayload,
 } from '@/shared/api'
 
 export const INGREDIENTS_QUERY_KEY = ['ingredientes'] as const
+export const CATALOG_ALLERGENS_QUERY_KEY = ['catalogo', 'alergenos'] as const
 
 export interface IngredientsListParams {
   skip: number
@@ -29,12 +32,31 @@ export function useIngredients(params: IngredientsListParams) {
   return useQuery(ingredientsQuery(params))
 }
 
+export function catalogAllergensQuery() {
+  return queryOptions<CatalogAllergen[]>({
+    queryKey: CATALOG_ALLERGENS_QUERY_KEY,
+    queryFn: () => getCatalogAllergens(),
+    staleTime: 30_000,
+  })
+}
+
+export function useCatalogAllergens() {
+  return useQuery(catalogAllergensQuery())
+}
+
+async function invalidateIngredientQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: CATALOG_ALLERGENS_QUERY_KEY }),
+  ])
+}
+
 export function useCreateIngredient() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: IngredientPayload) => createIngredient(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY })
+      await invalidateIngredientQueries(queryClient)
     },
   })
 }
@@ -45,7 +67,7 @@ export function useUpdateIngredient() {
     mutationFn: ({ id, payload }: { id: number; payload: IngredientPayload }) =>
       updateIngredient(id, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY })
+      await invalidateIngredientQueries(queryClient)
     },
   })
 }
@@ -55,7 +77,7 @@ export function useDeleteIngredient() {
   return useMutation({
     mutationFn: (id: number) => deleteIngredient(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY })
+      await invalidateIngredientQueries(queryClient)
     },
   })
 }

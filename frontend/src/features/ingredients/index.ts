@@ -1,6 +1,9 @@
 ﻿export {
+  CATALOG_ALLERGENS_QUERY_KEY,
   INGREDIENTS_QUERY_KEY,
+  catalogAllergensQuery,
   ingredientsQuery,
+  useCatalogAllergens,
   useIngredients,
   useCreateIngredient,
   useUpdateIngredient,

@@ -6,14 +6,22 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app.core.uow import UnitOfWork
+from app.modules.pedidos.fsm import (
+    TRANSICION_SISTEMA,
+    es_terminal,
+    es_transicion_valida,
+    roles_permitidos,
+)
 from app.modules.pedidos.model import DetallePedido, HistorialEstadoPedido, Pedido
 from app.modules.pedidos.schemas import CrearPedidoRequest, ItemPedidoRequest, ValidarItemRequest, money
 from app.modules.productos.model import Producto
-from app.shared.errors import ConflictError, InputValidationError, NotFoundError
+from app.shared.auth import AuthenticatedUser
+from app.shared.errors import ConflictError, ForbiddenError, InputValidationError, NotFoundError
 
 ESTADO_INICIAL = "PENDIENTE"
 COSTO_ENVIO = Decimal("50.00")
 ADDRESS_NOT_FOUND = "Address not found."
+ORDER_NOT_FOUND = "Order not found."
 
 
 def _normalize_optional(value: str | None) -> str | None:
@@ -200,6 +208,150 @@ async def crear_pedido(uow: UnitOfWork, *, usuario_id: int, data: CrearPedidoReq
         "items": serialized_items,
         "created_at": pedido.created_at,
     }
+
+
+def _normalize_estado(value: str | None) -> str:
+    return (value or "").strip().upper()
+
+
+async def _adjust_order_stock(uow: UnitOfWork, pedido_id: int, *, sign: int) -> None:
+    """Apply the aggregated ordered quantity to stock; rolls back via the UoW on failure."""
+    lines = await uow.detalles_pedido.list_by_pedido(pedido_id)
+    quantities: dict[int, int] = defaultdict(int)
+    for line in lines:
+        quantities[line.producto_id] += line.cantidad
+
+    for producto_id in sorted(quantities):
+        cantidad = quantities[producto_id]
+        updated = await uow.productos.adjust_stock_for_order(producto_id, sign * cantidad)
+        if updated is not None:
+            continue
+        producto = await uow.productos.get_by_id(producto_id, incluir_eliminados=True)
+        nombre = producto.nombre if producto is not None else f"Product {producto_id}"
+        disponible = producto.stock_cantidad if producto is not None else 0
+        if sign < 0:
+            raise ConflictError(
+                f"Insufficient stock for \"{nombre}\": required {cantidad}, available {disponible}."
+            )
+        raise ConflictError(
+            f"Could not restore stock for \"{nombre}\": quantity {cantidad}, available {disponible}."
+        )
+
+
+async def avanzar_estado(
+    uow: UnitOfWork,
+    *,
+    pedido_id: int,
+    nuevo_estado: str,
+    actor: AuthenticatedUser | None,
+    motivo: str | None = None,
+) -> dict:
+    """Advance or cancel an order through the explicit FSM.
+
+    ``actor=None`` is the SISTEMA path, restricted to PENDIENTE -> CONFIRMADO
+    and recorded with ``usuario_id = NULL``. No commits happen here: the caller
+    owns the Unit of Work transaction, so any failure rolls back state, history
+    and stock together.
+    """
+    pedido = await uow.pedidos.get_by_id_for_update(pedido_id)
+    if pedido is None:
+        raise NotFoundError(ORDER_NOT_FOUND)
+
+    estado_actual = pedido.estado_codigo
+    objetivo = _normalize_estado(nuevo_estado)
+    motivo_normalizado = _normalize_optional(motivo)
+
+    if actor is None:
+        if (estado_actual, objetivo) != TRANSICION_SISTEMA:
+            raise ConflictError(
+                f"The system can only confirm pending orders; cannot move {estado_actual} to {objetivo}."
+            )
+    else:
+        if not es_transicion_valida(estado_actual, objetivo):
+            if es_terminal(estado_actual):
+                raise ConflictError(f"Order in terminal state {estado_actual} cannot change state.")
+            raise ConflictError(f"Cannot transition order from {estado_actual} to {objetivo}.")
+
+        if (estado_actual, objetivo) == TRANSICION_SISTEMA:
+            raise ConflictError("Orders can only be confirmed by the payment system.")
+
+        allowed_roles = roles_permitidos(estado_actual, objetivo)
+        effective_roles = allowed_roles.intersection(actor.roles or [])
+        if not effective_roles:
+            raise ForbiddenError("Insufficient role for this order transition.")
+        if effective_roles == {"CLIENT"} and pedido.usuario_id != actor.id:
+            raise ForbiddenError("Clients can only operate on their own orders.")
+
+        if objetivo == "CANCELADO" and not motivo_normalizado:
+            raise InputValidationError(
+                "A motive is required to cancel an order.",
+                errors=[{"field": "motivo", "message": "Cancellation motive is required."}],
+            )
+
+    if estado_actual == "PENDIENTE" and objetivo == "CONFIRMADO":
+        await _adjust_order_stock(uow, pedido_id, sign=-1)
+    elif objetivo == "CANCELADO" and estado_actual in {"CONFIRMADO", "EN_PREP"}:
+        await _adjust_order_stock(uow, pedido_id, sign=+1)
+
+    pedido = await uow.pedidos.update(pedido, {"estado_codigo": objetivo})
+    await uow.historial_estados_pedido.create(
+        HistorialEstadoPedido(
+            pedido_id=pedido_id,
+            estado_desde=estado_actual,
+            estado_nuevo=objetivo,
+            usuario_id=actor.id if actor is not None else None,
+            motivo=motivo_normalizado,
+        )
+    )
+
+    return {
+        "id": pedido.id,
+        "estado_codigo": pedido.estado_codigo,
+        "total": pedido.total,
+        "created_at": pedido.created_at,
+        "updated_at": pedido.updated_at,
+    }
+
+
+async def obtener_historial(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUser) -> list[dict]:
+    """Return the append-only transition history ordered chronologically."""
+    pedido = await uow.pedidos.get_by_id(pedido_id)
+    if pedido is None:
+        raise NotFoundError(ORDER_NOT_FOUND)
+
+    actor_roles = set(actor.roles or [])
+    if not actor_roles.intersection({"PEDIDOS", "ADMIN"}):
+        if "CLIENT" not in actor_roles or pedido.usuario_id != actor.id:
+            raise ForbiddenError("You do not have permission to view this order history.")
+
+    rows = await uow.historial_estados_pedido.list_by_pedido(pedido_id)
+    users: dict[int, object] = {}
+    for usuario_id in {row.usuario_id for row in rows if row.usuario_id is not None}:
+        users[usuario_id] = await uow.usuarios.get_by_id(usuario_id, incluir_eliminados=True)
+
+    result: list[dict] = []
+    for row in rows:
+        if row.usuario_id is None:
+            actor_name = "SISTEMA"
+        else:
+            user = users.get(row.usuario_id)
+            if user is None:
+                actor_name = f"Usuario {row.usuario_id}"
+            else:
+                actor_name = f"{user.nombre} {user.apellido}".strip() or user.email
+        result.append(
+            {
+                "id": row.id,
+                "pedido_id": row.pedido_id,
+                "estado_desde": row.estado_desde,
+                "estado_nuevo": row.estado_nuevo,
+                "usuario_id": row.usuario_id,
+                "actor": actor_name,
+                "motivo": row.motivo,
+                "created_at": row.created_at,
+            }
+        )
+    return result
 
 
 async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> dict:

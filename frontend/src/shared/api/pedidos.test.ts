@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { api } from './client'
-import { crearPedido, validarPedido } from './pedidos'
+import { avanzarEstado, crearPedido, obtenerHistorial, validarPedido } from './pedidos'
 
 vi.mock('./client', () => ({
   api: {
@@ -98,5 +98,69 @@ describe('pedidos api', () => {
 
     expect(mockedApi.post).toHaveBeenCalledWith('/pedidos/validar', payload)
     expect(result).toEqual(validation)
+  })
+
+  it('gets an order history from /pedidos/{id}/historial', async () => {
+    const history = [
+      {
+        id: 1,
+        pedido_id: 15,
+        estado_desde: null,
+        estado_nuevo: 'PENDIENTE',
+        usuario_id: 7,
+        actor: 'Ada Lovelace',
+        motivo: null,
+        created_at: '2026-12-21T12:00:00Z',
+      },
+      {
+        id: 2,
+        pedido_id: 15,
+        estado_desde: 'PENDIENTE',
+        estado_nuevo: 'CONFIRMADO',
+        usuario_id: null,
+        actor: 'SISTEMA',
+        motivo: 'Pago confirmado',
+        created_at: '2026-12-21T12:01:00Z',
+      },
+    ]
+    mockedApi.get.mockResolvedValueOnce({ data: history } as never)
+
+    const result = await obtenerHistorial(15)
+
+    expect(mockedApi.get).toHaveBeenCalledWith('/pedidos/15/historial')
+    expect(result).toEqual(history)
+  })
+
+  it('patches an order state to /pedidos/{id}/estado and returns the updated order', async () => {
+    const updated = {
+      id: 15,
+      estado_codigo: 'EN_PREP',
+      total: 2550,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:05:00Z',
+    }
+    mockedApi.patch.mockResolvedValueOnce({ data: updated } as never)
+
+    const result = await avanzarEstado(15, { nuevo_estado: 'EN_PREP' })
+
+    expect(mockedApi.patch).toHaveBeenCalledWith('/pedidos/15/estado', { nuevo_estado: 'EN_PREP' })
+    expect(result).toEqual(updated)
+  })
+
+  it('sends the cancellation motive when advancing to CANCELADO', async () => {
+    const updated = {
+      id: 15,
+      estado_codigo: 'CANCELADO',
+      total: 2550,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:06:00Z',
+    }
+    mockedApi.patch.mockResolvedValueOnce({ data: updated } as never)
+
+    const payload = { nuevo_estado: 'CANCELADO' as const, motivo: 'Cliente desistió' }
+    const result = await avanzarEstado(15, payload)
+
+    expect(mockedApi.patch).toHaveBeenCalledWith('/pedidos/15/estado', payload)
+    expect(result).toEqual(updated)
   })
 })

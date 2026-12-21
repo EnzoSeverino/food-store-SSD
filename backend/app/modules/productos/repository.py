@@ -217,6 +217,24 @@ class ProductoRepository(BaseRepository[Producto]):
         result = await self.session.execute(stmt, execution_options={"populate_existing": True})
         return result.scalars().one_or_none()
 
+    async def adjust_stock_for_order(self, producto_id: int, delta: int) -> Producto | None:
+        """Atomically add delta to any product's stock, including soft-deleted rows.
+
+        Order lines reference products via ON DELETE RESTRICT, so stock remains
+        inventory even after the product was soft-deleted. The non-negative guard
+        lives in the UPDATE itself so concurrent transitions serialize and can
+        never overdraw. Returns None when the row is missing or stock would go
+        negative.
+        """
+        stmt = (
+            update(Producto)
+            .where(Producto.id == producto_id, (Producto.stock_cantidad + delta) >= 0)
+            .values(stock_cantidad=Producto.stock_cantidad + delta, updated_at=func.now())
+            .returning(Producto)
+        )
+        result = await self.session.execute(stmt, execution_options={"populate_existing": True})
+        return result.scalars().one_or_none()
+
     async def lock_by_ids(self, producto_ids: Sequence[int]) -> list[Producto]:
         """Lock products (including soft-deleted rows) in id order to avoid deadlocks."""
         ids = sorted({int(producto_id) for producto_id in producto_ids})

@@ -16,7 +16,7 @@ from app.main import create_app
 from app.modules.direcciones.model import DireccionEntrega
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.model import FormaPago
-from app.modules.pedidos.model import EstadoPedido
+from app.modules.pedidos.model import DetallePedido, EstadoPedido, HistorialEstadoPedido, Pedido
 from app.modules.productos.model import Producto, ProductoIngrediente
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from app.shared.repositories.base import BaseRepository
@@ -25,12 +25,12 @@ from app.shared.repositories.base import BaseRepository
 PEDIDOS_BASE = "/api/v1/pedidos"
 
 ESTADOS_PEDIDO = (
-    ("PENDIENTE", "Pendiente de pago", 1, False),
-    ("CONFIRMADO", "Confirmado", 2, False),
-    ("EN_PREPARACION", "En preparacion", 3, False),
-    ("ENVIADO", "Enviado", 4, False),
-    ("ENTREGADO", "Entregado", 5, True),
-    ("CANCELADO", "Cancelado", 6, True),
+    ("PENDIENTE", "Pedido creado, pago pendiente", 1, False),
+    ("CONFIRMADO", "Pago procesado y confirmado", 2, False),
+    ("EN_PREP", "En preparacion en cocina", 3, False),
+    ("EN_CAMINO", "Despachado al cliente", 4, False),
+    ("ENTREGADO", "Entrega confirmada", 5, True),
+    ("CANCELADO", "Pedido cancelado", 6, True),
 )
 
 FORMAS_PAGO = (
@@ -143,6 +143,95 @@ async def create_ingredient(
 ) -> Ingrediente:
     async with UnitOfWork(session_factory) as uow:
         return await uow.ingredientes.create(Ingrediente(nombre=nombre, es_alergeno=es_alergeno))
+
+
+async def create_order(
+    usuario_id: int,
+    *,
+    items: tuple[tuple[int, int], ...] = (),
+    estado: str = "PENDIENTE",
+    forma_pago_codigo: str = "EFECTIVO",
+    notas: str | None = None,
+    with_initial_history: bool = True,
+    session_factory=None,
+) -> Pedido:
+    """Create an order with detail lines and its initial history row for setup."""
+    async with UnitOfWork(session_factory) as uow:
+        pedido = await uow.pedidos.create(
+            Pedido(
+                usuario_id=usuario_id,
+                estado_codigo=estado,
+                forma_pago_codigo=forma_pago_codigo,
+                direccion_id=None,
+                direccion_snapshot={
+                    "direccion_id": None,
+                    "calle": "Av. Siempre Viva",
+                    "numero": "742",
+                    "piso_departamento": "2B",
+                    "ciudad": "Springfield",
+                    "codigo_postal": "1234",
+                },
+                notas=notas,
+                costo_envio=Decimal("50.00"),
+                total=Decimal("50.00"),
+            )
+        )
+        total = Decimal("50.00")
+        for producto_id, cantidad in items:
+            producto = await uow.productos.get_by_id(producto_id, incluir_eliminados=True)
+            assert producto is not None
+            precio = producto.precio_base
+            total += precio * cantidad
+            await uow.detalles_pedido.create(
+                DetallePedido(
+                    pedido_id=pedido.id,
+                    producto_id=producto_id,
+                    nombre_snapshot=producto.nombre,
+                    precio_snapshot=precio,
+                    cantidad=cantidad,
+                )
+            )
+        if total != pedido.total:
+            pedido = await uow.pedidos.update(pedido, {"total": total})
+        if with_initial_history:
+            await uow.historial_estados_pedido.create(
+                HistorialEstadoPedido(
+                    pedido_id=pedido.id,
+                    estado_desde=None,
+                    estado_nuevo=estado,
+                    usuario_id=usuario_id,
+                    motivo=None,
+                )
+            )
+        return pedido
+
+
+async def append_transition(
+    pedido_id: int,
+    nuevo_estado: str,
+    *,
+    usuario_id: int | None = None,
+    motivo: str | None = None,
+    created_at: datetime | None = None,
+    session_factory=None,
+) -> HistorialEstadoPedido:
+    """Set the order state and append one history row for test setup."""
+    async with UnitOfWork(session_factory) as uow:
+        pedido = await uow.pedidos.get_by_id(pedido_id)
+        assert pedido is not None
+        estado_desde = pedido.estado_codigo
+        await uow.pedidos.update(pedido, {"estado_codigo": nuevo_estado})
+        extra = {"created_at": created_at} if created_at is not None else {}
+        return await uow.historial_estados_pedido.create(
+            HistorialEstadoPedido(
+                pedido_id=pedido_id,
+                estado_desde=estado_desde,
+                estado_nuevo=nuevo_estado,
+                usuario_id=usuario_id,
+                motivo=motivo,
+                **extra,
+            )
+        )
 
 
 async def create_product(

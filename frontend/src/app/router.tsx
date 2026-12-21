@@ -7,6 +7,7 @@ import { CarritoPage } from '@/pages/carrito'
 import { CategoriasPage } from '@/pages/categorias'
 import { CheckoutPage } from '@/pages/checkout'
 import { DireccionesPage } from '@/pages/direcciones'
+import { GestionPedidosPage } from '@/pages/gestion-pedidos'
 import { GestionProductosPage } from '@/pages/gestion-productos'
 import { GestionStockPage } from '@/pages/gestion-stock'
 import { IngredientesPage } from '@/pages/ingredientes'
@@ -41,6 +42,9 @@ function routeElement(item: NavItem): RouteObject['element'] {
   }
   if (item.path === '/gestion/stock') {
     return <GestionStockPage />
+  }
+  if (item.path === '/gestion/pedidos') {
+    return <GestionPedidosPage />
   }
 
   return (

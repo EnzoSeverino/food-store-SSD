@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 
 import { useCategories } from '@/features/categories'
-import { useIngredients } from '@/features/ingredients'
+import { useCatalogAllergens } from '@/features/ingredients'
 import { useProducts } from '@/features/products'
 import type { PublicProductSummary } from '@/features/products'
 import { Button, Input, Skeleton } from '@/shared/ui'
@@ -107,10 +107,10 @@ export function HomePage() {
   }, [debouncedBusqueda, categoria, debouncedPrecioMin, debouncedPrecioMax, excludedAllergens])
 
   const categoriesQuery = useCategories()
-  const ingredientsQuery = useIngredients({ skip: 0, limit: 100, es_alergeno: true })
+  const allergensQuery = useCatalogAllergens()
   const allergenIngredients = useMemo(
-    () => (ingredientsQuery.data?.items ?? []).filter((ingredient) => ingredient.es_alergeno),
-    [ingredientsQuery.data],
+    () => allergensQuery.data ?? [],
+    [allergensQuery.data],
   )
   const categoryOptions = useMemo(
     () => flattenCategoryOptions((categoriesQuery.data ?? []) as any),
@@ -236,10 +236,10 @@ export function HomePage() {
 
             <fieldset className="flex flex-col gap-2">
               <legend className="text-sm font-medium text-slate-800">Excluir alérgenos</legend>
-              {ingredientsQuery.isLoading ? (
+              {allergensQuery.isLoading ? (
                 <p className="text-sm text-slate-500">Cargando alérgenos...</p>
               ) : null}
-              {!ingredientsQuery.isLoading && allergenIngredients.length === 0 ? (
+              {!allergensQuery.isLoading && allergenIngredients.length === 0 ? (
                 <p className="text-sm text-slate-500">No hay alérgenos cargados.</p>
               ) : null}
               {allergenIngredients.map((ingredient) => (

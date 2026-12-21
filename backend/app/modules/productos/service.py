@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy.exc import IntegrityError
 
 from app.core.uow import UnitOfWork
+from app.modules.ingredientes.repository import IngredienteRepository
 from app.modules.productos.model import Producto
 from app.modules.productos.repository import ProductoRepository
 from app.shared.errors import ConflictError, InputValidationError, NotFoundError
@@ -14,6 +15,13 @@ from app.shared.sanitize import sanitize_text
 
 def _repo(uow: UnitOfWork) -> ProductoRepository:
     return ProductoRepository(uow.session)
+
+
+async def list_public_allergens(uow: UnitOfWork) -> list[dict]:
+    """List active allergen ingredients for the public catalog filter."""
+    repo = IngredienteRepository(uow.session)
+    items = await repo.list_active_allergens()
+    return [{"id": item.id, "nombre": item.nombre} for item in items]
 
 
 def _normalize_text(value: str, *, field: str, max_length: int) -> str:

@@ -12,15 +12,15 @@ vi.mock('@/shared/api', async (importOriginal) => {
     ...actual,
     getProducts: vi.fn(),
     getCategories: vi.fn(),
-    getIngredients: vi.fn(),
+    getCatalogAllergens: vi.fn(),
   }
 })
 
-import { getCategories, getIngredients, getProducts } from '@/shared/api'
+import { getCatalogAllergens, getCategories, getProducts } from '@/shared/api'
 
 const mockedGetProducts = vi.mocked(getProducts)
 const mockedGetCategories = vi.mocked(getCategories)
-const mockedGetIngredients = vi.mocked(getIngredients)
+const mockedGetCatalogAllergens = vi.mocked(getCatalogAllergens)
 
 const productsPage = {
   items: [
@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockedGetProducts.mockResolvedValue(productsPage)
   mockedGetCategories.mockResolvedValue([{ id: 1, nombre: 'Pizzas', padre_id: null, subcategories: [] }])
-  mockedGetIngredients.mockResolvedValue({ items: [{ id: 7, nombre: 'Maní', es_alergeno: true }], total: 1, skip: 0, limit: 100 })
+  mockedGetCatalogAllergens.mockResolvedValue([{ id: 7, nombre: 'Maní' }])
 })
 
 describe('HomePage catalog', () => {
@@ -100,6 +100,7 @@ describe('HomePage catalog', () => {
         expect.objectContaining({ excluir_alergenos: '7', skip: 0 }),
       )
     })
+    expect(mockedGetCatalogAllergens).toHaveBeenCalled()
   })
 
   it('shows empty state', async () => {

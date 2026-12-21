@@ -34,6 +34,16 @@ class IngredienteRepository(BaseRepository[Ingrediente]):
         from app.shared.pagination import Page
         return Page[Ingrediente](items=items, total=total, skip=skip, limit=limit)
 
+    async def list_active_allergens(self) -> list[Ingrediente]:
+        """Active allergen ingredients ordered deterministically for public catalog filters."""
+        stmt = (
+            select(Ingrediente)
+            .where(Ingrediente.deleted_at.is_(None), Ingrediente.es_alergeno.is_(True))
+            .order_by(Ingrediente.nombre.asc(), Ingrediente.id.asc())
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
     async def get_active_name_conflict(
         self,
         *,

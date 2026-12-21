@@ -14,6 +14,7 @@ from app.modules.productos.schemas import (
     ProductIngredientsReplaceRequest,
     ProductStockRequest,
     ProductUpdateRequest,
+    PublicAllergenResponse,
     PublicProductDetail,
     PublicProductListResponse,
 )
@@ -23,6 +24,7 @@ from app.modules.productos.service import (
     delete_product,
     get_product,
     list_products,
+    list_public_allergens,
     replace_product_categories,
     replace_product_ingredients,
     set_product_availability,
@@ -71,6 +73,12 @@ async def get_productos(
             incluir_eliminados=incluir_eliminados if management else False,
             excluir_alergenos=excluir_alergenos,
         )
+
+
+@router.get("/alergenos", response_model=list[PublicAllergenResponse])
+async def get_productos_alergenos() -> list[PublicAllergenResponse]:
+    async with UnitOfWork() as uow:
+        return await list_public_allergens(uow)
 
 
 @router.get("/{producto_id}", response_model=PublicProductDetail | ManagementProductDetail)

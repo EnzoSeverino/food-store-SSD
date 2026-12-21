@@ -6,9 +6,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.modules.pedidos.schemas import (
+    AvanzarEstadoRequest,
     CrearPedidoRequest,
     DetallePedidoRead,
+    HistorialRead,
     PedidoCreateResponse,
+    PedidoEstadoResponse,
     ValidarPedidoRequest,
 )
 
@@ -176,3 +179,101 @@ def test_validation_request_rejects_unknown_fields():
         ValidarPedidoRequest.model_validate(
             _validation_payload(items=[{"producto_id": 10, "cantidad": 1, "precio_unitario": "1.00", "x": 1}])
         )
+
+
+def test_advance_state_request_normalizes_state_and_motive():
+    request = AvanzarEstadoRequest.model_validate(
+        {"nuevo_estado": " en_prep ", "motivo": "  Listo para cocina  "}
+    )
+
+    assert request.nuevo_estado == "EN_PREP"
+    assert request.motivo == "Listo para cocina"
+
+    lowercase = AvanzarEstadoRequest.model_validate({"nuevo_estado": "cancelado", "motivo": None})
+    assert lowercase.nuevo_estado == "CANCELADO"
+    assert lowercase.motivo is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"nuevo_estado": "DESCONOCIDO"},
+        {"nuevo_estado": ""},
+        {},
+        {"nuevo_estado": "CONFIRMADO", "extra": True},
+        {"nuevo_estado": "EN_PREP", "motivo": "x" * 501},
+        {"nuevo_estado": 123},
+    ],
+)
+def test_advance_state_request_rejects_invalid_payloads(payload):
+    with pytest.raises(ValidationError):
+        AvanzarEstadoRequest.model_validate(payload)
+
+
+def test_advance_state_request_rejects_unknown_field_and_long_motive_by_field_name():
+    with pytest.raises(ValidationError) as exc_extra:
+        AvanzarEstadoRequest.model_validate({"nuevo_estado": "EN_PREP", "extra": True})
+    assert any(e["loc"][-1] == "extra" for e in exc_extra.value.errors())
+
+    with pytest.raises(ValidationError) as exc_motive:
+        AvanzarEstadoRequest.model_validate({"nuevo_estado": "CANCELADO", "motivo": "x" * 501})
+    assert any(e["loc"][-1] == "motivo" for e in exc_motive.value.errors())
+
+    with pytest.raises(ValidationError) as exc_state:
+        AvanzarEstadoRequest.model_validate({"nuevo_estado": "DESCONOCIDO"})
+    assert any(e["loc"][-1] == "nuevo_estado" for e in exc_state.value.errors())
+
+
+def test_pedido_estado_response_serializes_total_with_two_decimals():
+    response = PedidoEstadoResponse.model_validate(
+        {
+            "id": 7,
+            "estado_codigo": "EN_PREP",
+            "total": Decimal("2550.005"),
+            "created_at": "2026-12-21T12:00:00Z",
+            "updated_at": "2026-12-21T12:01:00Z",
+        }
+    )
+
+    data = response.model_dump(mode="json")
+    assert data == {
+        "id": 7,
+        "estado_codigo": "EN_PREP",
+        "total": 2550.01,
+        "created_at": "2026-12-21T12:00:00Z",
+        "updated_at": "2026-12-21T12:01:00Z",
+    }
+
+
+def test_historial_read_accepts_system_and_initial_entries():
+    initial = HistorialRead.model_validate(
+        {
+            "id": 1,
+            "pedido_id": 7,
+            "estado_desde": None,
+            "estado_nuevo": "PENDIENTE",
+            "usuario_id": 3,
+            "actor": "Ada Lovelace",
+            "motivo": None,
+            "created_at": "2026-12-21T12:00:00Z",
+        }
+    )
+    system = HistorialRead.model_validate(
+        {
+            "id": 2,
+            "pedido_id": 7,
+            "estado_desde": "PENDIENTE",
+            "estado_nuevo": "CONFIRMADO",
+            "usuario_id": None,
+            "actor": "SISTEMA",
+            "motivo": "Pago confirmado",
+            "created_at": "2026-12-21T12:01:00Z",
+        }
+    )
+
+    assert initial.estado_desde is None
+    assert initial.actor == "Ada Lovelace"
+    assert system.usuario_id is None
+    assert system.actor == "SISTEMA"
+    assert system.motivo == "Pago confirmado"
+    assert system.model_dump(mode="json")["created_at"] == "2026-12-21T12:01:00Z"

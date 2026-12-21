@@ -29,6 +29,7 @@ export type { Ingredient, IngredientListResponse, IngredientPayload } from './in
 export {
   getProducts,
   getProduct,
+  getCatalogAllergens,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -40,6 +41,7 @@ export {
 export type {
   ProductCategoryLinkPayload,
   ProductIngredientLinkPayload,
+  CatalogAllergen,
   ProductCategory,
   ProductIngredient,
   PublicProductSummary,
@@ -58,12 +60,16 @@ export type {
   StockOperacion,
   ProductStockPayload,
 } from './productos'
-export { crearPedido, validarPedido } from './pedidos'
+export { crearPedido, validarPedido, obtenerHistorial, avanzarEstado } from './pedidos'
 export type {
+  AvanzarEstadoPayload,
   CambioPrecio,
   CrearPedidoPayload,
   DireccionSnapshot,
+  EstadoPedidoCodigo,
+  HistorialEstadoPedido,
   PedidoCreateResponse,
+  PedidoEstadoResponse,
   PedidoItemPayload,
   PedidoItemResponse,
   ProblemaValidacion,

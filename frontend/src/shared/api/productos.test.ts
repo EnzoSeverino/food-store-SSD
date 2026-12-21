@@ -4,6 +4,7 @@ import { api } from './client'
 import {
   createProduct,
   deleteProduct,
+  getCatalogAllergens,
   getProduct,
   getProducts,
   replaceProductCategories,
@@ -44,6 +45,15 @@ describe('productos api', () => {
 
     expect(mockedApi.get).toHaveBeenCalledWith('/productos/1', { params: { incluir_eliminados: true } })
     expect(result.id).toBe(1)
+  })
+
+  it('gets public catalog allergen options from /productos/alergenos', async () => {
+    mockedApi.get.mockResolvedValueOnce({ data: [{ id: 7, nombre: 'Maní' }] } as never)
+
+    const result = await getCatalogAllergens()
+
+    expect(mockedApi.get).toHaveBeenCalledWith('/productos/alergenos')
+    expect(result).toEqual([{ id: 7, nombre: 'Maní' }])
   })
 
   it('creates, updates and deletes product', async () => {
