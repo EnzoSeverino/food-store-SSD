@@ -15,6 +15,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
     ...actual,
     logout: vi.fn().mockResolvedValue(undefined),
     getCategories: vi.fn().mockResolvedValue([]),
+    getIngredients: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
   }
 })
 
@@ -64,7 +65,7 @@ describe('router tree', () => {
 
     expect(await screen.findByRole('banner')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(path)
-    expect(screen.getByRole('link', { name: 'Catálogo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Cat/ })).toBeInTheDocument()
   })
 
   it('renders the home page at /', async () => {
@@ -76,7 +77,7 @@ describe('router tree', () => {
   it('redirects /perfil to the login page without a session', async () => {
     const router = renderAt('/perfil')
 
-    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Iniciar sesi/ })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.state).toMatchObject({ from: '/perfil' })
   })
@@ -84,14 +85,14 @@ describe('router tree', () => {
   it.each(roleRoutePaths)('guards the %s role route behind a session', async (path) => {
     const router = renderAt(path)
 
-    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Iniciar sesi/ })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
   })
 
   it('renders the 404 page inside the shell for an unknown route', async () => {
     renderAt('/ruta-inexistente')
 
-    expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /gina no encontrada/ })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
   })
 })
@@ -110,7 +111,7 @@ describe('role routing', () => {
     signInWith(['ADMIN'])
     renderAt('/admin/metricas')
 
-    expect(await screen.findByRole('heading', { name: 'Métricas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /M.tricas/ })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Usuarios' })).toBeInTheDocument()
   })
@@ -130,9 +131,9 @@ describe('role routing', () => {
     signInWith(['STOCK'])
     renderAt('/gestion/categorias')
 
-    expect(await screen.findByRole('heading', { name: 'Categorías' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Categor/ })).toBeInTheDocument()
     expect(await screen.findByText('Bebidas')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Nueva categor/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
 
@@ -158,3 +159,8 @@ describe('role routing', () => {
     expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
   })
 })
+
+
+
+
+

@@ -75,7 +75,7 @@ async def clean_tables(db_engine):
                     WHERE schemaname = 'public'
                       AND tablename IN (
                         'usuarios','roles','usuarios_roles',
-                        'refresh_tokens','estados_pedido','formas_pago','categorias'
+                        'refresh_tokens','estados_pedido','formas_pago','categorias','ingredientes'
                       )
                     """
                 ).fetchall()
@@ -87,7 +87,7 @@ async def clean_tables(db_engine):
                 for t in [
                     "usuarios_roles",
                     "refresh_tokens",
-                    "categorias",
+                    "ingredientes","categorias",
                     "usuarios",
                     "roles",
                     "estados_pedido",
@@ -98,3 +98,6 @@ async def clean_tables(db_engine):
             if joined:
                 await conn.exec_driver_sql(f"TRUNCATE {joined} RESTART IDENTITY CASCADE")
     yield
+
+
+

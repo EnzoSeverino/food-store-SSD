@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.modules.auth.router import router as auth_router
 from app.modules.categorias.router import router as categorias_router
+from app.modules.ingredientes.router import router as ingredientes_router
 from app.modules.users.router import router as users_router
 from app.shared.handlers import register_exception_handlers
 
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(auth_router)
     api_v1.include_router(users_router)
     api_v1.include_router(categorias_router)
+    api_v1.include_router(ingredientes_router)
     app.include_router(api_v1)
 
     def custom_openapi():
@@ -106,3 +108,4 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+

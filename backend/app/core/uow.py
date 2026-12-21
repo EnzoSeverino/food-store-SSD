@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session_factory
 from app.modules.categorias.model import Categoria
+from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.model import FormaPago
 from app.modules.pedidos.model import EstadoPedido
 from app.modules.refreshtokens.model import RefreshToken
@@ -24,6 +25,7 @@ class UnitOfWork:
         self.estados_pedido: BaseRepository[EstadoPedido]
         self.formas_pago: BaseRepository[FormaPago]
         self.categorias: BaseRepository[Categoria]
+        self.ingredientes: BaseRepository[Ingrediente]
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
@@ -34,6 +36,7 @@ class UnitOfWork:
         self.estados_pedido = BaseRepository(self.session, EstadoPedido)
         self.formas_pago = BaseRepository(self.session, FormaPago)
         self.categorias = BaseRepository(self.session, Categoria)
+        self.ingredientes = BaseRepository(self.session, Ingrediente)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:
@@ -56,3 +59,4 @@ class UnitOfWork:
         if self.session is None:
             raise RuntimeError("UnitOfWork session is not active")
         await self.session.rollback()
+

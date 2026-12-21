@@ -1,0 +1,138 @@
+﻿from __future__ import annotations
+
+import pytest
+
+from tests.modules.auth.helpers import seed_user
+from tests.modules.ingredientes.conftest import INGREDIENTS_BASE, auth_headers
+
+
+def problem_fields(body: dict) -> set[str]:
+    return {err["field"] for err in body.get("errors", [])}
+
+
+@pytest.mark.asyncio
+async def test_get_ingredientes_requires_auth_and_stock_or_admin_role(client):
+    no_auth = await client.get(INGREDIENTS_BASE)
+    assert no_auth.status_code == 401
+    assert no_auth.headers["content-type"].startswith("application/problem+json")
+
+    client_id = await seed_user(email="client@example.com", roles=("CLIENT",))
+    forbidden = await client.get(INGREDIENTS_BASE, headers=auth_headers(client_id, "client@example.com", ("CLIENT",)))
+    assert forbidden.status_code == 403
+    assert forbidden.headers["content-type"].startswith("application/problem+json")
+
+
+@pytest.mark.asyncio
+async def test_list_ingredientes_paginates_and_filters_by_allergen(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    r1 = await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": True})
+    r2 = await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Harina", "es_alergeno": False})
+    r3 = await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Huevo", "es_alergeno": True})
+    assert r1.status_code == 201
+    assert r2.status_code == 201
+    assert r3.status_code == 201
+
+    page = await client.get(INGREDIENTS_BASE, headers=headers, params={"skip": 0, "limit": 2})
+    assert page.status_code == 200
+    body = page.json()
+    assert body["total"] == 3
+    assert body["skip"] == 0
+    assert body["limit"] == 2
+    assert len(body["items"]) == 2
+    assert {item["nombre"] for item in body["items"]}.issubset({"Leche", "Harina", "Huevo"})
+
+    allergens = await client.get(INGREDIENTS_BASE, headers=headers, params={"es_alergeno": True})
+    assert allergens.status_code == 200
+    abody = allergens.json()
+    assert abody["total"] == 2
+    assert all(item["es_alergeno"] is True for item in abody["items"])
+    assert {item["nombre"] for item in abody["items"]} == {"Leche", "Huevo"}
+
+
+@pytest.mark.asyncio
+async def test_create_ingredient_rejects_duplicate_name_case_insensitive(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    first = await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": True})
+    assert first.status_code == 201
+
+    dup = await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": " leche ", "es_alergeno": False})
+    assert dup.status_code == 409
+    assert dup.headers["content-type"].startswith("application/problem+json")
+    assert dup.json()["status"] == 409
+
+
+@pytest.mark.asyncio
+async def test_create_ingredient_rejects_invalid_payload(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    missing_name = await client.post(INGREDIENTS_BASE, headers=headers, json={"es_alergeno": True})
+    assert missing_name.status_code == 400
+    body = missing_name.json()
+    assert body["status"] == 400
+    assert any("nombre" in f for f in problem_fields(body))
+
+    missing_flag = await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche"})
+    assert missing_flag.status_code == 400
+    body2 = missing_flag.json()
+    assert body2["status"] == 400
+    assert any("es_alergeno" in f for f in problem_fields(body2))
+
+
+@pytest.mark.asyncio
+async def test_update_ingredient_success_and_conflict_and_not_found(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    leche = (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": True})).json()
+    huevo = (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Huevo", "es_alergeno": True})).json()
+
+    updated = await client.put(
+        f"{INGREDIENTS_BASE}/{huevo['id']}",
+        headers=headers,
+        json={"nombre": "Huevo de gallina", "es_alergeno": False},
+    )
+    assert updated.status_code == 200
+    assert updated.json() == {"id": huevo["id"], "nombre": "Huevo de gallina", "es_alergeno": False}
+
+    conflict = await client.put(
+        f"{INGREDIENTS_BASE}/{huevo['id']}",
+        headers=headers,
+        json={"nombre": "LECHE", "es_alergeno": False},
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["status"] == 409
+
+    missing = await client.put(
+        f"{INGREDIENTS_BASE}/999999",
+        headers=headers,
+        json={"nombre": "X", "es_alergeno": False},
+    )
+    assert missing.status_code == 404
+    assert missing.headers["content-type"].startswith("application/problem+json")
+
+
+@pytest.mark.asyncio
+async def test_delete_ingredient_soft_deletes_and_hides_from_list(client):
+    admin_id = await seed_user(email="admin@example.com", roles=("ADMIN",))
+    headers = auth_headers(admin_id, "admin@example.com", ("ADMIN",))
+
+    created = (
+        await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": True})
+    ).json()
+
+    deleted = await client.delete(f"{INGREDIENTS_BASE}/{created['id']}", headers=headers)
+    assert deleted.status_code == 204
+
+    listed = await client.get(INGREDIENTS_BASE, headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()["items"] == []
+    assert listed.json()["total"] == 0
+
+    missing_delete = await client.delete(f"{INGREDIENTS_BASE}/{created['id']}", headers=headers)
+    assert missing_delete.status_code == 404
+

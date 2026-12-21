@@ -1,9 +1,10 @@
-import { createBrowserRouter, type RouteObject } from 'react-router-dom'
+﻿import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { CategoriasPage } from '@/pages/categorias'
+import { IngredientesPage } from '@/pages/ingredientes'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
@@ -22,6 +23,9 @@ const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil'])
 function routeElement(item: NavItem): RouteObject['element'] {
   if (item.path === '/gestion/categorias') {
     return <CategoriasPage />
+  }
+  if (item.path === '/gestion/ingredientes') {
+    return <IngredientesPage />
   }
 
   return (
@@ -79,3 +83,7 @@ export const routes: RouteObject[] = [
 export function createAppRouter() {
   return createBrowserRouter(routes)
 }
+
+
+
+

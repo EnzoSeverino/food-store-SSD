@@ -22,6 +22,8 @@ export type {
 } from './users'
 export { getCategories, createCategory, updateCategory, deleteCategory } from './categorias'
 export type { CategoryTreeNode, CategoryResponse, CategoryPayload } from './categorias'
+export { getIngredients, createIngredient, updateIngredient, deleteIngredient } from './ingredientes'
+export type { Ingredient, IngredientListResponse, IngredientPayload } from './ingredientes'
 export {
   ApiError,
   isApiError,
@@ -34,3 +36,4 @@ export type { FieldError, ProblemDetails } from './problems'
 export { ERROR_MESSAGES, errorMessageFor } from './error-messages'
 export type { ErrorMessage } from './error-messages'
 export { shouldToast, toastError } from './error-toast'
+
