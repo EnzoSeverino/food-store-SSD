@@ -50,6 +50,38 @@ async def get_current_user(
     return AuthenticatedUser(user=user, roles=roles)
 
 
+async def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> AuthenticatedUser | None:
+    if credentials is None or not credentials.credentials:
+        return None
+
+    token = credentials.credentials
+    try:
+        payload = decode_token(token)
+    except (ExpiredSignatureError, JWTError):
+        return None
+
+    sub = payload.get("sub")
+    if not sub:
+        return None
+    try:
+        user_id = int(sub)
+    except (TypeError, ValueError):
+        return None
+
+    async with UnitOfWork() as uow:
+        user = await uow.usuarios.get_by_id(user_id)
+        if user is None:
+            return None
+        result = await uow.session.execute(
+            select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)
+        )
+        roles = [row[0] for row in result.all()]
+
+    return AuthenticatedUser(user=user, roles=roles)
+
+
 def require_role(roles: list[str]) -> Callable:
     async def dependency(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
         user_roles = set(current_user.roles or [])

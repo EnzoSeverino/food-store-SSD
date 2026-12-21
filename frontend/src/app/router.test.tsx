@@ -16,6 +16,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
     logout: vi.fn().mockResolvedValue(undefined),
     getCategories: vi.fn().mockResolvedValue([]),
     getIngredients: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
+    getProducts: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 12 }),
   }
 })
 
@@ -71,7 +72,7 @@ describe('router tree', () => {
   it('renders the home page at /', async () => {
     renderAt('/')
 
-    expect(await screen.findByRole('heading', { name: 'Food Store' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
   })
 
   it('redirects /perfil to the login page without a session', async () => {

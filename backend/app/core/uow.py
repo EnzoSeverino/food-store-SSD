@@ -9,6 +9,8 @@ from app.modules.categorias.model import Categoria
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.model import FormaPago
 from app.modules.pedidos.model import EstadoPedido
+from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente
+from app.modules.productos.repository import ProductoRepository
 from app.modules.refreshtokens.model import RefreshToken
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from app.shared.repositories.base import BaseRepository
@@ -26,6 +28,9 @@ class UnitOfWork:
         self.formas_pago: BaseRepository[FormaPago]
         self.categorias: BaseRepository[Categoria]
         self.ingredientes: BaseRepository[Ingrediente]
+        self.productos: ProductoRepository
+        self.producto_categorias: BaseRepository[ProductoCategoria]
+        self.producto_ingredientes: BaseRepository[ProductoIngrediente]
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
@@ -37,6 +42,9 @@ class UnitOfWork:
         self.formas_pago = BaseRepository(self.session, FormaPago)
         self.categorias = BaseRepository(self.session, Categoria)
         self.ingredientes = BaseRepository(self.session, Ingrediente)
+        self.productos = ProductoRepository(self.session)
+        self.producto_categorias = BaseRepository(self.session, ProductoCategoria)
+        self.producto_ingredientes = BaseRepository(self.session, ProductoIngrediente)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:

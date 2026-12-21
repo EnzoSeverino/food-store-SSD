@@ -106,6 +106,52 @@ hash (8-72 UTF-8 bytes), and does not issue new tokens or revoke existing refres
 tokens therefore keep working until they expire. `GET /api/v1/users/me` returns the same profile
 shape as the existing `GET /api/v1/auth/me`; both endpoints are kept for clear module ownership.
 
+#### Product catalog and stock endpoints
+
+All routes are mounted under `/api/v1` by `app/modules/productos/router.py`. Public reads accept a
+missing, expired or invalid bearer token and treat it as anonymous; mutations require a valid bearer
+token with role `STOCK` or `ADMIN` (`401` without valid authentication, `403` for other roles).
+Request and response bodies are JSON; validation and domain errors use the RFC 7807 problem envelope
+(`application/problem+json`) and unknown request fields are rejected with `400`.
+
+| Method | Path | Access | Request | Success |
+|--------|------|--------|---------|---------|
+| `GET` | `/api/v1/productos` | Public | Query: `skip` (`>=0`, default `0`), `limit` (`1..100`, default `20`), `categoria`, `busqueda` (max 100 chars), `precio_min`, `precio_max` (non-negative, at most two decimals), `disponible`, `incluir_eliminados`, `excluir_alergenos` (comma-separated positive ingredient ids) | `200` with `{ items, total, skip, limit }` ordered by `nombre`, `id`; public items include `hay_stock` and never `stock_cantidad` |
+| `GET` | `/api/v1/productos/{producto_id}` | Public | Query: `incluir_eliminados` (management only) | `200` with product detail; public detail includes `hay_stock`, `categorias` and `ingredientes` (allergen flag) and never `stock_cantidad`; management detail includes `stock_cantidad` and `deleted_at` |
+| `POST` | `/api/v1/productos` | `STOCK`/`ADMIN` | `{ nombre, descripcion, imagen_url, precio_base, stock_cantidad?, disponible?, categorias?, ingredientes? }` | `201` with the management product detail |
+| `PUT` | `/api/v1/productos/{producto_id}` | `STOCK`/`ADMIN` | Same scalar fields plus optional `disponible`, `categorias`, `ingredientes`; `stock_cantidad` is rejected as an unknown field | `200` with the updated management product detail; `404` for missing or soft-deleted product |
+| `DELETE` | `/api/v1/productos/{producto_id}` | `STOCK`/`ADMIN` | — | `204` with no body; soft-deletes the product; `404` when missing or already deleted |
+| `PUT` | `/api/v1/productos/{producto_id}/categorias` | `STOCK`/`ADMIN` | `{ "categorias": [{ "categoria_id", "es_principal" }] }` (defaults to empty list) | `200` with the management product detail after atomic replacement |
+| `PUT` | `/api/v1/productos/{producto_id}/ingredientes` | `STOCK`/`ADMIN` | `{ "ingredientes": [{ "ingrediente_id", "es_removible" }] }` (defaults to empty list) | `200` with the management product detail after atomic replacement |
+| `PATCH` | `/api/v1/productos/{producto_id}/disponibilidad` | `STOCK`/`ADMIN` | `{ "disponible": boolean }` | `200` with the updated management product detail |
+| `PATCH` | `/api/v1/productos/{producto_id}/stock` | `STOCK`/`ADMIN` | `{ "cantidad": integer, "operacion"?: "incremento" \| "absoluto" }` (default `incremento`) | `200` with the management product detail including the new `stock_cantidad` |
+
+Public listing rules: anonymous and non-management callers only see products with `disponible = true`
+and `deleted_at IS NULL`, and `disponible=false` / `incluir_eliminados=true` cannot broaden that
+visibility. `categoria` matches the category and all its active descendants; an unknown or
+soft-deleted category returns `404`. `busqueda` is a case-insensitive literal substring match
+(`%`, `_` and `\` are escaped). `precio_min` greater than `precio_max` returns `400`. Malformed
+`excluir_alergenos` values return `400`. `STOCK`/`ADMIN` callers get management fields
+(`stock_cantidad`, `deleted_at`) and may include unavailable products via `disponible` and
+soft-deleted products via `incluir_eliminados=true`.
+
+Product write rules: `nombre` (max 150), `descripcion` (max 2000) and `imagen_url` (max 500) are
+required sanitized strings; `precio_base` must be greater than zero with at most two decimals;
+`stock_cantidad` defaults to `0` and must be a non-negative integer on creation; `disponible`
+defaults to `true`. `PUT` never changes `stock_cantidad` (stock changes only through the stock
+endpoint) and replaces `categorias`/`ingredientes` only when those fields are present. Category
+replacement rejects duplicate ids, unknown or soft-deleted categories, and more than one
+`es_principal` (`400`); a non-empty list with no principal marks the first entry as principal.
+Ingredient replacement rejects duplicate ids and new references to unknown or soft-deleted
+ingredients (`400`); a soft-deleted ingredient already associated with that product may be kept.
+Both replacement endpoints leave existing associations unchanged when validation fails.
+
+Stock rules: `incremento` adds the signed `cantidad` atomically; `absoluto` sets the stock and
+rejects negative quantities at schema level (`400`); a non-integer `cantidad` or unknown operation
+is `400`. An `incremento` whose result would be negative returns `409` and leaves stock unchanged
+(the conditional `UPDATE ... RETURNING` also prevents concurrent overdraw). Availability and stock
+operations return `404` for missing or soft-deleted products.
+
 ### 4. Frontend
 
 Requires Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (`.nvmrc` pins `24`).
@@ -206,21 +252,22 @@ tree lives in `frontend/src/app/router.tsx`:
 
 | Path | Access | Page slice | Status |
 |------|--------|------------|--------|
-| `/` | Public | `pages/home` | Home placeholder, catalog arrives in `08` |
+| `/` | Public | `pages/home` | Public catalog with search, category/price/allergen filters, skeletons, pagination |
+| `/productos/:id` | Public | `pages/producto-detalle` | Public product detail with categories, ingredients, allergen badges, and availability |
 | `/login` | Public | `pages/login` | Login form, redirects to the saved destination or the role home |
 | `/register` | Public | `pages/register` | Registration form, same post-session redirect |
 | `/perfil` | Authenticated | `pages/perfil` | Profile page (view/edit profile and change password), implemented in `05-user-profile` |
 | `/carrito` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mi Carrito, implemented in `10` |
 | `/pedidos` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Pedidos, implemented in `13` |
 | `/direcciones` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Direcciones, implemented in `09` |
-| `/gestion/productos` | `STOCK`, `ADMIN` | `pages/placeholder` | Productos, implemented in `08` |
-| `/gestion/categorias` | `STOCK`, `ADMIN` | `pages/placeholder` | Categorías, implemented in `06` |
+| `/gestion/productos` | `STOCK`, `ADMIN` | `pages/gestion-productos` | Product management: list/search, create/edit/delete, category and ingredient associations |
+| `/gestion/categorias` | `STOCK`, `ADMIN` | `pages/placeholder` | Categor?as, implemented in `06` |
 | `/gestion/ingredientes` | `STOCK`, `ADMIN` | `pages/placeholder` | Ingredientes, implemented in `07` |
-| `/gestion/stock` | `STOCK`, `ADMIN` | `pages/placeholder` | Stock, implemented in `08` |
+| `/gestion/stock` | `STOCK`, `ADMIN` | `pages/gestion-stock` | Stock management: quantity adjustments and availability toggle |
 | `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/placeholder` | Panel de Pedidos, implemented in `13` |
 | `/admin/usuarios` | `ADMIN` | `pages/placeholder` | Usuarios, implemented in `15` |
-| `/admin/metricas` | `ADMIN` | `pages/placeholder` | Métricas, implemented in `16` |
-| `/admin/configuracion` | `ADMIN` | `pages/placeholder` | Configuración, implemented in `17` |
+| `/admin/metricas` | `ADMIN` | `pages/placeholder` | M?tricas, implemented in `16` |
+| `/admin/configuracion` | `ADMIN` | `pages/placeholder` | Configuraci?n, implemented in `17` |
 | `*` | Public | `pages/not-found` | 404 rendered inside the shell |
 
 Without a session a private route redirects to `/login` with `state.from`; after signing in the app

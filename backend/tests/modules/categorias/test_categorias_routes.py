@@ -1,13 +1,40 @@
 ﻿from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 
+from app.core.uow import UnitOfWork
+from app.modules.categorias.model import utc_now
+from app.modules.productos.model import Producto, ProductoCategoria
 from tests.modules.auth.helpers import seed_user
 from tests.modules.categorias.conftest import CATEGORIES_BASE, auth_headers
 
 
 def problem_fields(body: dict) -> set[str]:
     return {err["field"] for err in body.get("errors", [])}
+
+
+async def create_product_linked_to_category(
+    db_session_factory,
+    categoria_id: int,
+    *,
+    deleted: bool = False,
+) -> int:
+    async with UnitOfWork(db_session_factory) as uow:
+        producto = Producto(
+            nombre="Producto asociado",
+            descripcion="Producto de prueba",
+            imagen_url="https://example.com/producto.png",
+            precio_base=Decimal("10.00"),
+        )
+        if deleted:
+            producto.deleted_at = utc_now()
+        created = await uow.productos.create(producto)
+        await uow.producto_categorias.create(
+            ProductoCategoria(producto_id=created.id, categoria_id=categoria_id, es_principal=True)
+        )
+        return created.id
 
 
 @pytest.mark.asyncio
@@ -129,25 +156,39 @@ async def test_delete_categoria_blocked_by_active_child_returns_409(client):
 
 
 @pytest.mark.asyncio
-async def test_delete_categoria_blocked_by_active_products_returns_409(client, monkeypatch):
+async def test_delete_categoria_blocked_by_active_associated_product_returns_409(client, db_session_factory):
     stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
     headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
 
     cat = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Con productos", "padre_id": None})).json()
-
-    async def fake_has_active_associated_products(self, categoria_id: int) -> bool:
-        return True
-
-    monkeypatch.setattr(
-        "app.modules.categorias.repository.CategoriaRepository.has_active_associated_products",
-        fake_has_active_associated_products,
-    )
+    await create_product_linked_to_category(db_session_factory, cat["id"])
 
     response = await client.delete(f"{CATEGORIES_BASE}/{cat['id']}", headers=headers)
 
     assert response.status_code == 409
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["status"] == 409
+
+    tree = (await client.get(CATEGORIES_BASE)).json()
+    assert [node["id"] for node in tree] == [cat["id"]]
+
+
+@pytest.mark.asyncio
+async def test_delete_categoria_allowed_when_only_soft_deleted_products_reference_it(client, db_session_factory):
+    admin_id = await seed_user(email="admin@example.com", roles=("ADMIN",))
+    headers = auth_headers(admin_id, "admin@example.com", ("ADMIN",))
+
+    cat = (
+        await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Solo eliminados", "padre_id": None})
+    ).json()
+    await create_product_linked_to_category(db_session_factory, cat["id"], deleted=True)
+
+    response = await client.delete(f"{CATEGORIES_BASE}/{cat['id']}", headers=headers)
+
+    assert response.status_code == 204
+
+    tree = (await client.get(CATEGORIES_BASE)).json()
+    assert tree == []
 
 
 @pytest.mark.asyncio

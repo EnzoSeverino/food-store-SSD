@@ -4,6 +4,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.categorias.model import Categoria
+from app.modules.productos.model import Producto, ProductoCategoria
 from app.shared.repositories.base import BaseRepository
 
 
@@ -34,12 +35,21 @@ class CategoriaRepository(BaseRepository[Categoria]):
         return result.scalar_one_or_none() is not None
 
     async def has_active_associated_products(self, categoria_id: int) -> bool:
-        """Return whether active products are associated with the category.
+        """Return whether non-deleted products are associated with the category.
 
-        Isolated seam for change 08: once the product-category relation exists,
-        replace this placeholder with a real pivot-table query.
+        Soft-deleted products do not block category deletion; unavailable products do.
         """
-        return False
+        stmt = (
+            select(ProductoCategoria.producto_id)
+            .join(Producto, Producto.id == ProductoCategoria.producto_id)
+            .where(
+                ProductoCategoria.categoria_id == categoria_id,
+                Producto.deleted_at.is_(None),
+            )
+            .limit(1)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none() is not None
 
     async def get_active_sibling_name_conflict(
         self,

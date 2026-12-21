@@ -25,6 +25,38 @@ export type { CategoryTreeNode, CategoryResponse, CategoryPayload } from './cate
 export { getIngredients, createIngredient, updateIngredient, deleteIngredient } from './ingredientes'
 export type { Ingredient, IngredientListResponse, IngredientPayload } from './ingredientes'
 export {
+  getProducts,
+  getProduct,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  replaceProductCategories,
+  replaceProductIngredients,
+  updateProductAvailability,
+  updateProductStock,
+} from './productos'
+export type {
+  ProductCategoryLinkPayload,
+  ProductIngredientLinkPayload,
+  ProductCategory,
+  ProductIngredient,
+  PublicProductSummary,
+  PublicProductDetail,
+  ManagementProductSummary,
+  ManagementProductDetail,
+  ProductListResponse,
+  PublicProductListResponse,
+  ManagementProductListResponse,
+  ProductListParams,
+  ProductCreatePayload,
+  ProductUpdatePayload,
+  ProductCategoriesReplacePayload,
+  ProductIngredientsReplacePayload,
+  ProductAvailabilityPayload,
+  StockOperacion,
+  ProductStockPayload,
+} from './productos'
+export {
   ApiError,
   isApiError,
   toApiError,
@@ -36,4 +68,3 @@ export type { FieldError, ProblemDetails } from './problems'
 export { ERROR_MESSAGES, errorMessageFor } from './error-messages'
 export type { ErrorMessage } from './error-messages'
 export { shouldToast, toastError } from './error-toast'
-

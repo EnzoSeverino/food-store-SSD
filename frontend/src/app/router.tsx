@@ -4,12 +4,15 @@ import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { CategoriasPage } from '@/pages/categorias'
+import { GestionProductosPage } from '@/pages/gestion-productos'
+import { GestionStockPage } from '@/pages/gestion-stock'
 import { IngredientesPage } from '@/pages/ingredientes'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
 import { PerfilPage } from '@/pages/perfil'
 import { PlaceholderPage } from '@/pages/placeholder'
+import { ProductoDetallePage } from '@/pages/producto-detalle'
 import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
 
@@ -26,6 +29,12 @@ function routeElement(item: NavItem): RouteObject['element'] {
   }
   if (item.path === '/gestion/ingredientes') {
     return <IngredientesPage />
+  }
+  if (item.path === '/gestion/productos') {
+    return <GestionProductosPage />
+  }
+  if (item.path === '/gestion/stock') {
+    return <GestionStockPage />
   }
 
   return (
@@ -69,6 +78,7 @@ export const routes: RouteObject[] = [
     element: <AppShellLayout />,
     children: [
       { path: '/', element: <HomePage /> },
+      { path: '/productos/:id', element: <ProductoDetallePage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       {
@@ -83,7 +93,3 @@ export const routes: RouteObject[] = [
 export function createAppRouter() {
   return createBrowserRouter(routes)
 }
-
-
-
-

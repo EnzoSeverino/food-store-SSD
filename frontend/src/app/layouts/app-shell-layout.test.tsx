@@ -16,7 +16,13 @@ import { resetStores } from '@/test/reset-stores'
 vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
 
-  return { ...actual, logout: vi.fn().mockResolvedValue(undefined) }
+  return {
+    ...actual,
+    logout: vi.fn().mockResolvedValue(undefined),
+    getCategories: vi.fn().mockResolvedValue([]),
+    getIngredients: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
+    getProducts: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 12 }),
+  }
 })
 
 import { logout as logoutRequest } from '@/shared/api'
@@ -100,7 +106,7 @@ describe('AppShellLayout', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
-    expect(await screen.findByRole('heading', { name: 'Food Store' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
@@ -113,7 +119,7 @@ describe('AppShellLayout', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
-    expect(await screen.findByRole('heading', { name: 'Food Store' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
