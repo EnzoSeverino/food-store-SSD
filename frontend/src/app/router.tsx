@@ -5,6 +5,7 @@ import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { CarritoPage } from '@/pages/carrito'
 import { CategoriasPage } from '@/pages/categorias'
+import { CheckoutPage } from '@/pages/checkout'
 import { DireccionesPage } from '@/pages/direcciones'
 import { GestionProductosPage } from '@/pages/gestion-productos'
 import { GestionStockPage } from '@/pages/gestion-stock'
@@ -91,6 +92,30 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/perfil', element: <PerfilPage /> },
           { path: '/direcciones', element: <DireccionesPage /> },
+          {
+            element: <RequireRole roles={['CLIENT', 'ADMIN']} />,
+            children: [
+              { path: '/checkout', element: <CheckoutPage /> },
+              {
+                path: '/pedidos/:pedidoId',
+                element: (
+                  <PlaceholderPage
+                    title="Detalle del pedido"
+                    description="El detalle del pedido llega con su feature."
+                  />
+                ),
+              },
+              {
+                path: '/pagar/:pedidoId',
+                element: (
+                  <PlaceholderPage
+                    title="Pagar pedido"
+                    description="El pago del pedido llega con su feature."
+                  />
+                ),
+              },
+            ],
+          },
           ...roleRouteGroups(),
         ],
       },

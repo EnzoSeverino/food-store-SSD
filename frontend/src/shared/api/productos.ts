@@ -46,6 +46,7 @@ export interface ManagementProductSummary {
   precio_base: number
   disponible: boolean
   stock_cantidad: number
+  hay_stock: boolean
   deleted_at: string | null
 }
 

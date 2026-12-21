@@ -16,7 +16,12 @@ SQLModel.metadata.naming_convention = NAMING_CONVENTION
 # Import all models so Alembic autogenerate sees them.
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol  # noqa: E402,F401
 from app.modules.refreshtokens.model import RefreshToken  # noqa: E402,F401
-from app.modules.pedidos.model import EstadoPedido  # noqa: E402,F401
+from app.modules.pedidos.model import (  # noqa: E402,F401
+    DetallePedido,
+    EstadoPedido,
+    HistorialEstadoPedido,
+    Pedido,
+)
 from app.modules.pagos.model import FormaPago  # noqa: E402,F401
 from app.modules.categorias.model import Categoria  # noqa: E402,F401
 from app.modules.ingredientes.model import Ingrediente  # noqa: E402,F401

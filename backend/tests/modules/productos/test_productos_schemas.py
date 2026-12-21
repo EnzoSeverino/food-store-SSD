@@ -166,6 +166,7 @@ def test_management_detail_includes_stock_and_deleted_at():
             "precio_base": Decimal("10.00"),
             "disponible": True,
             "stock_cantidad": 4,
+            "hay_stock": True,
             "deleted_at": None,
             "categorias": [],
             "ingredientes": [],
@@ -173,4 +174,5 @@ def test_management_detail_includes_stock_and_deleted_at():
     )
 
     assert detail.stock_cantidad == 4
+    assert detail.hay_stock is True
     assert detail.deleted_at is None

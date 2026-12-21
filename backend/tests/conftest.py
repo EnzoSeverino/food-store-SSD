@@ -75,7 +75,8 @@ async def _truncate_all(db_engine) -> None:
                       AND tablename IN (
                         'usuarios','roles','usuarios_roles',
                         'refresh_tokens','estados_pedido','formas_pago','categorias','ingredientes',
-                        'productos','producto_categorias','producto_ingredientes','direcciones'
+                        'productos','producto_categorias','producto_ingredientes','direcciones',
+                        'historial_estados_pedido','detalles_pedido','pedidos'
                       )
                     """
                 ).fetchall()
@@ -85,6 +86,9 @@ async def _truncate_all(db_engine) -> None:
             joined = ", ".join(
                 f'"{t}"'
                 for t in [
+                    "historial_estados_pedido",
+                    "detalles_pedido",
+                    "pedidos",
                     "usuarios_roles",
                     "refresh_tokens",
                     "direcciones",

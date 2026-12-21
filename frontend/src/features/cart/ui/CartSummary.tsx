@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { formatPrice } from '@/shared/lib'
+import { useUiStore } from '@/shared/stores/ui-store'
 import { Button } from '@/shared/ui'
 
 import { useCartItems, useCartTotal } from '../model/use-cart'
@@ -11,6 +12,7 @@ import { ClearCartDialog } from './ClearCartDialog'
 export function CartSummary() {
   const items = useCartItems()
   const total = useCartTotal()
+  const closeCartDrawer = useUiStore((state) => state.closeCartDrawer)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
 
   if (items.length === 0) {
@@ -41,9 +43,18 @@ export function CartSummary() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
         <p className="text-base font-semibold text-slate-900">Total: {formatPrice(total)}</p>
-        <Button type="button" variant="secondary" onClick={() => setClearDialogOpen(true)}>
-          Vaciar carrito
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => setClearDialogOpen(true)}>
+            Vaciar carrito
+          </Button>
+          <Link
+            to="/checkout"
+            onClick={closeCartDrawer}
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            Iniciar checkout
+          </Link>
+        </div>
       </div>
 
       <ClearCartDialog isOpen={clearDialogOpen} onClose={() => setClearDialogOpen(false)} />

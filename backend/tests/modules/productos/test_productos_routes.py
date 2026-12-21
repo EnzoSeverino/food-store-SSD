@@ -286,6 +286,39 @@ async def test_management_visibility_includes_unavailable_and_deleted_with_stock
 
 
 @pytest.mark.asyncio
+async def test_management_responses_include_hay_stock_for_catalog_and_detail(client):
+    _, headers = await seed_manager()
+    with_stock = await create_producto(
+        client, headers, nombre="Con stock", stock_cantidad=5, disponible=True
+    )
+    without_stock = await create_producto(
+        client, headers, nombre="Sin stock", stock_cantidad=0, disponible=True
+    )
+
+    listing = await client.get(PRODUCTS_BASE, headers=headers)
+    assert listing.status_code == 200
+    by_name = {item["nombre"]: item for item in listing.json()["items"]}
+    assert by_name["Con stock"]["hay_stock"] is True
+    assert by_name["Con stock"]["stock_cantidad"] == 5
+    assert by_name["Sin stock"]["hay_stock"] is False
+    assert by_name["Sin stock"]["stock_cantidad"] == 0
+
+    detail = await client.get(f"{PRODUCTS_BASE}/{with_stock['id']}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["hay_stock"] is True
+
+    empty_detail = await client.get(f"{PRODUCTS_BASE}/{without_stock['id']}", headers=headers)
+    assert empty_detail.status_code == 200
+    assert empty_detail.json()["hay_stock"] is False
+    assert empty_detail.json()["disponible"] is True
+
+    created = await create_producto(
+        client, headers, nombre="Recien creado", stock_cantidad=3
+    )
+    assert created["hay_stock"] is True
+
+
+@pytest.mark.asyncio
 async def test_non_management_cannot_broaden_visibility(client):
     _, stock_headers = await seed_manager()
     client_id = await seed_user(email="client@example.com", roles=("CLIENT",))

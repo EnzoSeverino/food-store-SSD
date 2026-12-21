@@ -101,6 +101,7 @@ class PublicProductDetail(PublicProductSummary):
 
 class ManagementProductSummary(ProductReadBase):
     stock_cantidad: int
+    hay_stock: bool
     deleted_at: datetime | None = None
 
 

@@ -86,4 +86,25 @@ describe('CartDrawer', () => {
       2,
     )
   })
+
+  it('closes the drawer from the Iniciar checkout link without changing the cart', async () => {
+    const actor = userEvent.setup()
+    useCartStore.getState().addItem(burger, 2)
+    renderDrawer()
+
+    act(() => {
+      useUiStore.getState().openCartDrawer()
+    })
+
+    const dialog = screen.getByRole('dialog', { name: 'Carrito de compras' })
+    const link = within(dialog).getByRole('link', { name: 'Iniciar checkout' })
+    expect(link).toHaveAttribute('href', '/checkout')
+
+    await actor.click(link)
+
+    expect(useUiStore.getState().cartDrawerOpen).toBe(false)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(useCartStore.getState().items).toHaveLength(1)
+    expect(useCartStore.getState().totalItems()).toBe(2)
+  })
 })

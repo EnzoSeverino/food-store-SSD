@@ -132,6 +132,7 @@ def _management_summary(producto: Producto) -> dict:
         "precio_base": producto.precio_base,
         "disponible": producto.disponible,
         "stock_cantidad": producto.stock_cantidad,
+        "hay_stock": producto.stock_cantidad > 0,
         "deleted_at": producto.deleted_at,
     }
 

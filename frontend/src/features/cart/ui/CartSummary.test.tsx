@@ -109,6 +109,28 @@ describe('CartSummary', () => {
     expect(useCartStore.getState().items).toHaveLength(1)
   })
 
+  it('shows an Iniciar checkout link that navigates without mutating the cart', async () => {
+    const actor = userEvent.setup()
+    useCartStore.getState().addItem(burger, 2)
+    useCartStore.getState().addItem(fries, 3)
+    const before = useCartStore.getState().items
+    renderSummary()
+
+    const link = screen.getByRole('link', { name: 'Iniciar checkout' })
+    expect(link).toHaveAttribute('href', '/checkout')
+
+    await actor.click(link)
+
+    expect(useCartStore.getState().items).toEqual(before)
+    expect(useCartStore.getState().totalItems()).toBe(5)
+  })
+
+  it('does not show the checkout link when the cart is empty', () => {
+    renderSummary()
+
+    expect(screen.queryByRole('link', { name: 'Iniciar checkout' })).not.toBeInTheDocument()
+  })
+
   it('clears the cart only after confirming the dialog', async () => {
     const actor = userEvent.setup()
     useCartStore.getState().addItem(burger, 1)

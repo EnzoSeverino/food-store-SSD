@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
+
+from pydantic import Field, field_serializer
+
+from app.shared.schemas import BaseSchema, SanitizedStr, StrictIntField
+
+
+def money(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def serialize_money(value: Decimal) -> float:
+    return float(money(value))
+
+
+class ItemPedidoRequest(BaseSchema):
+    producto_id: StrictIntField = Field(gt=0)
+    cantidad: StrictIntField = Field(ge=1)
+    exclusiones: list[StrictIntField] = Field(default_factory=list)
+    nota: SanitizedStr | None = Field(default=None, max_length=200)
+    precio_unitario: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+
+
+class CrearPedidoRequest(BaseSchema):
+    direccion_id: StrictIntField = Field(gt=0)
+    forma_pago_codigo: SanitizedStr = Field(min_length=1, max_length=30)
+    notas: SanitizedStr | None = Field(default=None, max_length=500)
+    items: list[ItemPedidoRequest] = Field(min_length=1, max_length=100)
+
+
+class DireccionSnapshot(BaseSchema):
+    direccion_id: int
+    calle: str
+    numero: str
+    piso_departamento: str | None = None
+    ciudad: str
+    codigo_postal: str
+
+
+class DetallePedidoRead(BaseSchema):
+    producto_id: int
+    nombre_snapshot: str
+    precio_snapshot: Decimal
+    cantidad: int
+    personalizacion: list[int] = Field(default_factory=list)
+    nota: str | None = None
+    subtotal: Decimal
+
+    @field_serializer("precio_snapshot", "subtotal")
+    def serialize_decimals(self, value: Decimal) -> float:
+        return serialize_money(value)
+
+
+class PedidoCreateResponse(BaseSchema):
+    id: int
+    estado_codigo: str
+    forma_pago_codigo: str
+    subtotal: Decimal
+    costo_envio: Decimal
+    total: Decimal
+    notas: str | None = None
+    direccion_snapshot: DireccionSnapshot
+    items: list[DetallePedidoRead]
+    created_at: datetime
+
+    @field_serializer("subtotal", "costo_envio", "total")
+    def serialize_decimals(self, value: Decimal) -> float:
+        return serialize_money(value)
+
+
+class ValidarItemRequest(BaseSchema):
+    producto_id: StrictIntField = Field(gt=0)
+    cantidad: StrictIntField = Field(ge=1)
+    exclusiones: list[StrictIntField] = Field(default_factory=list)
+    precio_unitario: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+
+
+class ValidarPedidoRequest(BaseSchema):
+    items: list[ValidarItemRequest] = Field(min_length=1, max_length=100)
+
+
+class ProblemaValidacion(BaseSchema):
+    producto_id: int
+    nombre: str | None = None
+    codigo: Literal["no_encontrado", "eliminado", "no_disponible", "stock_insuficiente"]
+    cantidad_solicitada: int
+    stock_disponible: int | None = None
+
+
+class CambioPrecio(BaseSchema):
+    producto_id: int
+    nombre: str
+    precio_carrito: Decimal
+    precio_actual: Decimal
+
+    @field_serializer("precio_carrito", "precio_actual")
+    def serialize_decimals(self, value: Decimal) -> float:
+        return serialize_money(value)
+
+
+class ValidacionPedidoResponse(BaseSchema):
+    valido: bool
+    cambios_precio: list[CambioPrecio]
+    problemas: list[ProblemaValidacion]
+    subtotal: Decimal
+    costo_envio: Decimal
+    total: Decimal
+
+    @field_serializer("subtotal", "costo_envio", "total")
+    def serialize_decimals(self, value: Decimal) -> float:
+        return serialize_money(value)

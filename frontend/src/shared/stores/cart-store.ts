@@ -35,6 +35,11 @@ export interface CartState {
     cantidad: number,
     personalizacion?: CartCustomization | null,
   ) => void
+  updateLinePrice: (
+    productoId: number,
+    personalizacion: CartCustomization | null | undefined,
+    precio: number,
+  ) => void
   clearCart: () => void
   totalItems: () => number
   totalPrice: () => number
@@ -151,6 +156,22 @@ export const useCartStore = create<CartState>()(
         set({
           items: get().items.map((item) =>
             lineKeyOf(item) === key ? { ...item, cantidad: nextQuantity } : item,
+          ),
+        })
+      },
+      updateLinePrice: (productoId, personalizacion, precio) => {
+        const key = cartLineKey(productoId, personalizacion)
+        const items = get().items
+
+        if (!items.some((item) => lineKeyOf(item) === key)) {
+          return
+        }
+
+        set({
+          items: items.map((item) =>
+            lineKeyOf(item) === key
+              ? { ...item, producto: { ...item.producto, precio } }
+              : item,
           ),
         })
       },

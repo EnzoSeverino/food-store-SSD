@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { useAddresses } from '@/features/addresses'
+import {
+  AddressStep,
+  DEFAULT_FORMA_PAGO,
+  OrderConfirmation,
+  PaymentStep,
+  SummaryStep,
+  buildCrearPedidoPayload,
+  buildValidarPedidoPayload,
+  useCrearPedido,
+  useValidarPedido,
+  type FormaPagoCodigo,
+} from '@/features/checkout'
+import {
+  errorMessageFor,
+  isApiError,
+  type PedidoCreateResponse,
+} from '@/shared/api'
+import { useCartStore } from '@/shared/stores/cart-store'
+
+type CheckoutStep = 'direccion' | 'pago' | 'resumen' | 'confirmacion'
+
+export function CheckoutPage() {
+  const navigate = useNavigate()
+  const items = useCartStore((state) => state.items)
+  const clearCart = useCartStore((state) => state.clearCart)
+  const removeItem = useCartStore((state) => state.removeItem)
+  const updateLinePrice = useCartStore((state) => state.updateLinePrice)
+
+  const { data: addresses } = useAddresses()
+  const validarMutation = useValidarPedido()
+  const crearMutation = useCrearPedido()
+  const { mutate: runValidar } = validarMutation
+
+  const [paso, setPaso] = useState<CheckoutStep>('direccion')
+  const [direccionId, setDireccionId] = useState<number | null>(null)
+  const [formaPago, setFormaPago] = useState<FormaPagoCodigo>(DEFAULT_FORMA_PAGO)
+  const [notas, setNotas] = useState('')
+  const [pedido, setPedido] = useState<PedidoCreateResponse | null>(null)
+  const [createError, setCreateError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (paso !== 'resumen' || items.length === 0) {
+      return
+    }
+
+    runValidar(buildValidarPedidoPayload(items))
+  }, [paso, items, runValidar])
+
+  const address = addresses?.find((entry) => entry.id === direccionId) ?? null
+
+  if (!pedido && items.length === 0) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-10">
+        <h1 className="text-2xl font-semibold text-slate-900">Finalizar compra</h1>
+        <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
+          <p className="font-medium text-slate-900">Tu carrito está vacío.</p>
+          <p className="mt-1 text-sm">Agregá productos del catálogo para iniciar un pedido.</p>
+          <Link
+            to="/"
+            className="mt-4 inline-block text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+          >
+            Ir al catálogo
+          </Link>
+        </div>
+      </section>
+    )
+  }
+
+  if (pedido && paso === 'confirmacion') {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-10">
+        <h1 className="text-2xl font-semibold text-slate-900">Finalizar compra</h1>
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <OrderConfirmation pedido={pedido} />
+        </div>
+      </section>
+    )
+  }
+
+  const handleRemoveProduct = (productoId: number) => {
+    setCreateError(null)
+    removeItem(productoId)
+  }
+
+  const handleAcceptPriceChanges = () => {
+    const cambios = validarMutation.data?.cambios_precio ?? []
+
+    for (const cambio of cambios) {
+      for (const item of items) {
+        if (item.productoId === cambio.producto_id) {
+          updateLinePrice(item.productoId, item.personalizacion, cambio.precio_actual)
+        }
+      }
+    }
+
+    setCreateError(null)
+  }
+
+  const handleConfirm = async () => {
+    if (direccionId === null) {
+      setCreateError('Elegí una dirección de entrega.')
+      return
+    }
+
+    setCreateError(null)
+
+    try {
+      const created = await crearMutation.mutateAsync(
+        buildCrearPedidoPayload({ items, direccionId, formaPago, notas }),
+      )
+      clearCart()
+      setPedido(created)
+      setPaso('confirmacion')
+    } catch (error) {
+      if (isApiError(error)) {
+        setCreateError(errorMessageFor(error).message)
+
+        if (error.status === 409) {
+          runValidar(buildValidarPedidoPayload(items))
+        }
+      } else {
+        setCreateError('No se pudo crear el pedido. Intentá de nuevo.')
+      }
+    }
+  }
+
+  const validationErrorMessage = validarMutation.error
+    ? isApiError(validarMutation.error)
+      ? errorMessageFor(validarMutation.error).message
+      : validarMutation.error.message
+    : null
+
+  return (
+    <section className="mx-auto max-w-3xl px-4 py-10">
+      <h1 className="text-2xl font-semibold text-slate-900">Finalizar compra</h1>
+      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        {paso === 'direccion' ? (
+          <AddressStep
+            selectedId={direccionId}
+            onSelect={setDireccionId}
+            onContinue={() => setPaso('pago')}
+          />
+        ) : null}
+
+        {paso === 'pago' ? (
+          <PaymentStep
+            value={formaPago}
+            onChange={setFormaPago}
+            onBack={() => setPaso('direccion')}
+            onContinue={() => setPaso('resumen')}
+          />
+        ) : null}
+
+        {paso === 'resumen' ? (
+          <SummaryStep
+            address={address}
+            formaPago={formaPago}
+            items={items}
+            notas={notas}
+            onNotasChange={setNotas}
+            validation={validarMutation.data ?? null}
+            isValidating={validarMutation.isPending}
+            isCreating={crearMutation.isPending}
+            errorMessage={createError ?? validationErrorMessage}
+            onBack={() => setPaso('pago')}
+            onConfirm={handleConfirm}
+            onRemoveProduct={handleRemoveProduct}
+            onAcceptPriceChanges={handleAcceptPriceChanges}
+            onReturnToCart={() => navigate('/carrito')}
+          />
+        ) : null}
+      </div>
+    </section>
+  )
+}

@@ -11,6 +11,11 @@ from app.modules.direcciones.repository import DireccionRepository
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.model import FormaPago
 from app.modules.pedidos.model import EstadoPedido
+from app.modules.pedidos.repository import (
+    DetallePedidoRepository,
+    HistorialEstadoPedidoRepository,
+    PedidoRepository,
+)
 from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente
 from app.modules.productos.repository import ProductoRepository
 from app.modules.refreshtokens.model import RefreshToken
@@ -34,6 +39,9 @@ class UnitOfWork:
         self.producto_categorias: BaseRepository[ProductoCategoria]
         self.producto_ingredientes: BaseRepository[ProductoIngrediente]
         self.direcciones: DireccionRepository
+        self.pedidos: PedidoRepository
+        self.detalles_pedido: DetallePedidoRepository
+        self.historial_estados_pedido: HistorialEstadoPedidoRepository
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
@@ -49,6 +57,9 @@ class UnitOfWork:
         self.producto_categorias = BaseRepository(self.session, ProductoCategoria)
         self.producto_ingredientes = BaseRepository(self.session, ProductoIngrediente)
         self.direcciones = DireccionRepository(self.session)
+        self.pedidos = PedidoRepository(self.session)
+        self.detalles_pedido = DetallePedidoRepository(self.session)
+        self.historial_estados_pedido = HistorialEstadoPedidoRepository(self.session)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:

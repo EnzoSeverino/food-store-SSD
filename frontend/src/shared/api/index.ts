@@ -58,6 +58,19 @@ export type {
   StockOperacion,
   ProductStockPayload,
 } from './productos'
+export { crearPedido, validarPedido } from './pedidos'
+export type {
+  CambioPrecio,
+  CrearPedidoPayload,
+  DireccionSnapshot,
+  PedidoCreateResponse,
+  PedidoItemPayload,
+  PedidoItemResponse,
+  ProblemaValidacion,
+  ValidacionPedidoResponse,
+  ValidarItemPayload,
+  ValidarPedidoPayload,
+} from './pedidos'
 export {
   ApiError,
   isApiError,

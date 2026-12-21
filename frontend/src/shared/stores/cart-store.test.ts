@@ -168,6 +168,39 @@ describe('cartStore', () => {
     })
   })
 
+  it('updates the price of one matching line without touching another line of the same product', () => {
+    useCartStore.getState().addItem(burger, 2, { exclusiones: [5] })
+    useCartStore.getState().addItem(burger, 3)
+    const before = useCartStore.getState().items
+    const target = before[0]
+
+    useCartStore.getState().updateLinePrice(burger.id, { exclusiones: [5] }, 15.75)
+
+    const after = useCartStore.getState().items
+    expect(after).toHaveLength(2)
+    expect(after[0].producto.precio).toBe(15.75)
+    expect(after[0].productoId).toBe(target.productoId)
+    expect(after[0].cantidad).toBe(2)
+    expect(after[0].producto.nombre).toBe('Hamburguesa')
+    expect(after[0].producto.imagenUrl).toBe('/burger.png')
+    expect(after[0].personalizacion).toEqual({ exclusiones: [5] })
+    expect(after[1].producto.precio).toBe(12.5)
+    expect(after[1].cantidad).toBe(3)
+    expect(after[1].personalizacion).toBeNull()
+    expect(persistedItems()).toEqual(after)
+  })
+
+  it('does nothing when updating the price of an absent line', () => {
+    useCartStore.getState().addItem(burger, 2)
+    const before = useCartStore.getState().items
+
+    useCartStore.getState().updateLinePrice(burger.id, { exclusiones: [9] }, 99)
+    useCartStore.getState().updateLinePrice(999, null, 99)
+
+    expect(useCartStore.getState().items).toEqual(before)
+    expect(useCartStore.getState().totalPrice()).toBe(25)
+  })
+
   it('keeps its items through the logout of the auth store', () => {
     useCartStore.getState().addItem(burger, 2)
     useAuthStore.getState().login(

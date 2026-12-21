@@ -475,3 +475,35 @@ async def test_list_product_ingredients_returns_allergen_and_removable_flags(db_
             "es_removible": False,
         }
     ]
+
+
+@pytest.mark.asyncio
+async def test_lock_by_ids_returns_matching_rows_including_deleted_in_id_order(db_session_factory, seeded_catalog):
+    ids = [seeded_catalog["eliminado"].id, seeded_catalog["pan"].id, seeded_catalog["agua"].id]
+
+    async with UnitOfWork(db_session_factory) as uow:
+        locked = await uow.productos.lock_by_ids(ids)
+        missing = await uow.productos.lock_by_ids([999_999])
+        empty = await uow.productos.lock_by_ids([])
+
+    assert [producto.id for producto in locked] == sorted(ids)
+    assert {producto.nombre for producto in locked} == {"Agua Mineral", "Pan", "Eliminado"}
+    assert missing == []
+    assert empty == []
+
+
+@pytest.mark.asyncio
+async def test_removable_ingredient_ids_for_only_includes_removable_associations(db_session_factory, seeded_catalog):
+    async with UnitOfWork(db_session_factory) as uow:
+        mapping = await uow.productos.removable_ingredient_ids_for(
+            [seeded_catalog["agua"].id, seeded_catalog["coca"].id, seeded_catalog["pan"].id, 999_999]
+        )
+        empty = await uow.productos.removable_ingredient_ids_for([])
+
+    assert mapping == {
+        seeded_catalog["coca"].id: {seeded_catalog["leche"].id},
+        seeded_catalog["pan"].id: {seeded_catalog["mani"].id},
+    }
+    # Agua only has a non-removable association, so it is absent from the map.
+    assert seeded_catalog["agua"].id not in mapping
+    assert empty == {}

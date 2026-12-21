@@ -217,6 +217,30 @@ class ProductoRepository(BaseRepository[Producto]):
         result = await self.session.execute(stmt, execution_options={"populate_existing": True})
         return result.scalars().one_or_none()
 
+    async def lock_by_ids(self, producto_ids: Sequence[int]) -> list[Producto]:
+        """Lock products (including soft-deleted rows) in id order to avoid deadlocks."""
+        ids = sorted({int(producto_id) for producto_id in producto_ids})
+        if not ids:
+            return []
+        stmt = select(Producto).where(Producto.id.in_(ids)).order_by(Producto.id).with_for_update()
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def removable_ingredient_ids_for(self, producto_ids: Sequence[int]) -> dict[int, set[int]]:
+        """Map each product id to its removable ingredient ids."""
+        ids = sorted({int(producto_id) for producto_id in producto_ids})
+        if not ids:
+            return {}
+        stmt = select(ProductoIngrediente.producto_id, ProductoIngrediente.ingrediente_id).where(
+            ProductoIngrediente.producto_id.in_(ids),
+            ProductoIngrediente.es_removible.is_(True),
+        )
+        result = await self.session.execute(stmt)
+        mapping: dict[int, set[int]] = {}
+        for producto_id, ingrediente_id in result.all():
+            mapping.setdefault(producto_id, set()).add(ingrediente_id)
+        return mapping
+
     async def set_absolute_stock(self, producto_id: int, cantidad: int) -> Producto | None:
         """Atomically set the stock of an active product; negative values never match a row."""
         stmt = (
