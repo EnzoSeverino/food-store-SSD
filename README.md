@@ -106,6 +106,40 @@ hash (8-72 UTF-8 bytes), and does not issue new tokens or revoke existing refres
 tokens therefore keep working until they expire. `GET /api/v1/users/me` returns the same profile
 shape as the existing `GET /api/v1/auth/me`; both endpoints are kept for clear module ownership.
 
+#### Admin users endpoints
+
+All routes are mounted under `/api/v1` by `app/modules/admin/router.py` and require a valid Bearer
+access token with the `ADMIN` role resolved from current database assignments (`401` without a valid
+token, `403` for `CLIENT`, `STOCK` or `PEDIDOS`, with no changes). Unknown body fields are rejected
+with `400` (`application/problem+json` with `errors`).
+
+| Method | Path | Request | Success | Errors |
+|--------|------|---------|---------|--------|
+| `GET` | `/api/v1/admin/usuarios` | Query: `skip` (`>=0`, default `0`), `limit` (`1..100`, default `20`), `busqueda` (max 100 chars, case-insensitive match on `nombre`, `apellido` or `email`), `rol` (`ADMIN`/`STOCK`/`PEDIDOS`/`CLIENT`) | `200` with `{ items, total, skip, limit }` ordered newest first (`created_at`, `id` descending); each item has `id`, `nombre`, `apellido`, `email`, `roles`, `activo`, `created_at` | `400` with `query.*` field errors for invalid `rol`, `limit` or `skip`; `401`/`403` |
+| `PUT` | `/api/v1/admin/usuarios/{id}` | `{ nombre, apellido, email, roles }` (`nombre`/`apellido` sanitized strings of 2-80 chars, `email` normalized to lowercase, `roles` 1-4 unique values from the four roles) | `200` with the updated user | `400` for invalid/empty roles, unknown roles or unknown fields such as `activo`/`password_hash`; `404` for missing or soft-deleted user; `409` for duplicate email (including soft-deleted users) or when the edit would remove `ADMIN` from the last active administrator |
+| `PATCH` | `/api/v1/admin/usuarios/{id}/estado` | `{ activo }` (strict boolean; strings/numbers rejected) | `200` with the updated user | `400` for missing/non-boolean `activo` or unknown fields; `404` for missing or soft-deleted user; `409` when deactivating the last active administrator |
+
+Rules:
+
+- Listings include active and deactivated users and exclude soft-deleted ones. The `rol` filter
+  matches users holding that role without duplicating rows.
+- Editing replaces `nombre`, `apellido`, `email` and `roles` atomically. Role assignments are
+  diffed: existing unchanged rows are preserved (keeping their original `asignado_por_id`), new
+  assignments record the acting administrator in `asignado_por_id`, and no duplicate rows are created.
+- Every successful `PUT` revokes all active refresh tokens of the edited user in the same
+  transaction, so the next refresh returns `401` and the next login issues tokens with the updated
+  roles. Authorization reads roles from the database on every request.
+- Deactivation (`{"activo": false}`) revokes all active refresh tokens and blocks future logins;
+  reactivation (`{"activo": true}`) re-enables login without restoring revoked tokens. Deactivation
+  never deletes the user or alters historical orders.
+- An active administrator is a non-soft-deleted user with `activo = true` and the `ADMIN` role. Any
+  edit that removes `ADMIN` or deactivation that would leave no active administrator returns `409`
+  with detail `At least one active ADMIN must remain.` and leaves roles, state and tokens unchanged;
+  active-admin rows are locked during the check to serialize concurrent changes.
+- Deactivated accounts attempting `POST /api/v1/auth/login` with the correct password receive `403`
+  with detail `Cuenta desactivada` and no tokens; a wrong password still returns the shared `401`
+  invalid-credentials error.
+
 #### Product catalog and stock endpoints
 
 All routes are mounted under `/api/v1` by `app/modules/productos/router.py`. Public reads accept a
@@ -298,7 +332,7 @@ tree lives in `frontend/src/app/router.tsx`:
 |------|--------|------------|--------|
 | `/` | Public | `pages/home` | Public catalog with search, category/price/allergen filters, skeletons, pagination |
 | `/productos/:id` | Public | `pages/producto-detalle` | Public product detail with categories, ingredients, allergen badges, and availability |
-| `/login` | Public | `pages/login` | Login form, redirects to the saved destination or the role home |
+| `/login` | Public | `pages/login` | Login form with distinct deactivated-account message on `403`, redirects to the saved destination or the role home |
 | `/register` | Public | `pages/register` | Registration form, same post-session redirect |
 | `/perfil` | Authenticated | `pages/perfil` | Profile page (view/edit profile and change password), implemented in `05-user-profile` |
 | `/carrito` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mi Carrito, implemented in `10` |
@@ -311,7 +345,7 @@ tree lives in `frontend/src/app/router.tsx`:
 | `/gestion/ingredientes` | `STOCK`, `ADMIN` | `pages/placeholder` | Ingredientes, implemented in `07` |
 | `/gestion/stock` | `STOCK`, `ADMIN` | `pages/gestion-stock` | Stock management: quantity adjustments and availability toggle |
 | `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/placeholder` | Panel de Pedidos, implemented in `13` |
-| `/admin/usuarios` | `ADMIN` | `pages/placeholder` | Usuarios, implemented in `15` |
+| `/admin/usuarios` | `ADMIN` | `pages/admin-usuarios` | Admin users panel: list with search/filter/pagination, edit data and roles, activate/deactivate accounts |
 | `/admin/metricas` | `ADMIN` | `pages/placeholder` | M?tricas, implemented in `16` |
 | `/admin/configuracion` | `ADMIN` | `pages/placeholder` | Configuraci?n, implemented in `17` |
 | `*` | Public | `pages/not-found` | 404 rendered inside the shell |

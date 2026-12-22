@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
-import { INVALID_CREDENTIALS_MESSAGE } from '@/features/auth'
+import { ACCOUNT_DISABLED_MESSAGE, INVALID_CREDENTIALS_MESSAGE } from '@/features/auth'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
 import { LoginPage } from './LoginPage'
@@ -150,5 +150,28 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(INVALID_CREDENTIALS_MESSAGE)
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(useAuthStore.getState().user).toBeNull()
+  })
+
+  it('shows the deactivated-account message on 403 and stores no session', async () => {
+    const actor = userEvent.setup()
+    mockedLogin.mockRejectedValue(
+      new ApiError({
+        status: 403,
+        type: 'urn:foodstore:error:forbidden',
+        title: 'Forbidden',
+        detail: 'Cuenta desactivada',
+      }),
+    )
+    renderPage()
+
+    await submitValidCredentials(actor)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(ACCOUNT_DISABLED_MESSAGE)
+    expect(screen.getByRole('alert')).not.toHaveTextContent(INVALID_CREDENTIALS_MESSAGE)
+    expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(useAuthStore.getState().user).toBeNull()
+    expect(useAuthStore.getState().accessToken).toBeNull()
+    expect(useAuthStore.getState().refreshToken).toBeNull()
+    expect(mockedMe).not.toHaveBeenCalled()
   })
 })

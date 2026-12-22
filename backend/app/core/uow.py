@@ -5,6 +5,7 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session_factory
+from app.modules.admin.repository import AdminUsuarioRepository
 from app.modules.categorias.model import Categoria
 from app.modules.direcciones.model import DireccionEntrega
 from app.modules.direcciones.repository import DireccionRepository
@@ -29,6 +30,7 @@ class UnitOfWork:
         self._session_factory = session_factory or get_async_session_factory()
         self.session: AsyncSession | None = None
         self.usuarios: BaseRepository[Usuario]
+        self.admin_usuarios: AdminUsuarioRepository
         self.roles: BaseRepository[Rol]
         self.usuarios_roles: BaseRepository[UsuarioRol]
         self.refresh_tokens: BaseRepository[RefreshToken]
@@ -48,6 +50,7 @@ class UnitOfWork:
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
         self.usuarios = BaseRepository(self.session, Usuario)
+        self.admin_usuarios = AdminUsuarioRepository(self.session)
         self.roles = BaseRepository(self.session, Rol)
         self.usuarios_roles = BaseRepository(self.session, UsuarioRol)
         self.refresh_tokens = BaseRepository(self.session, RefreshToken)

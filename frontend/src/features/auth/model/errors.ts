@@ -6,6 +6,7 @@ export interface AuthErrorView {
 }
 
 export const INVALID_CREDENTIALS_MESSAGE = 'Email o contraseña incorrectos.'
+export const ACCOUNT_DISABLED_MESSAGE = 'Cuenta desactivada. Contactá a un administrador.'
 export const EMAIL_TAKEN_MESSAGE = 'Ya existe una cuenta con ese email.'
 export const RATE_LIMIT_MESSAGE = 'Demasiados intentos. Esperá unos minutos y volvé a intentar.'
 export const UNEXPECTED_AUTH_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
@@ -34,6 +35,10 @@ export function mapAuthError(error: unknown): AuthErrorView {
   if (error.status === 401) {
     // Never reveal whether the email exists.
     return { form: INVALID_CREDENTIALS_MESSAGE, fields: {} }
+  }
+
+  if (error.status === 403) {
+    return { form: ACCOUNT_DISABLED_MESSAGE, fields: {} }
   }
 
   if (error.status === 409) {

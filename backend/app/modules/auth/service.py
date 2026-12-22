@@ -13,7 +13,7 @@ from app.modules.auth.schemas import RegisterRequest, TokenResponse, UserRespons
 from app.modules.refreshtokens.service import issue_refresh_token
 from app.modules.usuarios.model import Usuario, UsuarioRol
 from app.shared.auth import AuthenticatedUser
-from app.shared.errors import ConflictError, UnauthorizedError
+from app.shared.errors import ConflictError, ForbiddenError, UnauthorizedError
 
 
 CLIENT_ROLE = "CLIENT"
@@ -73,6 +73,9 @@ async def authenticate_user(uow: UnitOfWork, *, email: str, password: str) -> Au
 
     if not verify_password(password, user.password_hash):
         raise UnauthorizedError(INVALID_CREDENTIALS_DETAIL)
+
+    if not user.activo:
+        raise ForbiddenError("Cuenta desactivada")
 
     roles = await get_user_roles(uow, user.id)
     return AuthenticatedUser(user=user, roles=roles)

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
 
 import { LoginForm } from './LoginForm'
-import { INVALID_CREDENTIALS_MESSAGE } from '../model/errors'
+import { ACCOUNT_DISABLED_MESSAGE, INVALID_CREDENTIALS_MESSAGE } from '../model/errors'
 
 function apiError(status: number, overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) {
   return new ApiError({
@@ -76,6 +76,15 @@ describe('LoginForm', () => {
     render(<LoginForm onSubmit={vi.fn()} error={apiError(401)} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(INVALID_CREDENTIALS_MESSAGE)
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText('Contraseña')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('shows the deactivated-account message on 403 instead of invalid credentials', () => {
+    render(<LoginForm onSubmit={vi.fn()} error={apiError(403)} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(ACCOUNT_DISABLED_MESSAGE)
+    expect(screen.getByRole('alert')).not.toHaveTextContent(INVALID_CREDENTIALS_MESSAGE)
     expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid')
     expect(screen.getByLabelText('Contraseña')).not.toHaveAttribute('aria-invalid')
   })

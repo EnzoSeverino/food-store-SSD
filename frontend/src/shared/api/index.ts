@@ -20,6 +20,13 @@ export type {
   ProfileUserResponse,
   UpdateProfilePayload,
 } from './users'
+export { getAdminUsers, updateAdminUser, setAdminUserStatus } from './usuarios-admin'
+export type {
+  AdminUser,
+  AdminUserListParams,
+  AdminUserListResponse,
+  UpdateAdminUserPayload,
+} from './usuarios-admin'
 export { getMyAddresses, createAddress, updateAddress, deleteAddress, setPrincipalAddress } from './addresses'
 export type { Address, AddressPayload } from './addresses'
 export { getCategories, createCategory, updateCategory, deleteCategory } from './categorias'

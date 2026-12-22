@@ -3,6 +3,7 @@ export type { LoginFormProps, LoginValues } from './ui/LoginForm'
 export { RegisterForm } from './ui/RegisterForm'
 export type { RegisterFormProps, RegisterValues } from './ui/RegisterForm'
 export {
+  ACCOUNT_DISABLED_MESSAGE,
   EMAIL_TAKEN_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
   RATE_LIMIT_MESSAGE,

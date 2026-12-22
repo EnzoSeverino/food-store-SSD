@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api'
 
 import {
+  ACCOUNT_DISABLED_MESSAGE,
   EMAIL_TAKEN_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
   RATE_LIMIT_MESSAGE,
@@ -39,6 +40,18 @@ describe('mapAuthError', () => {
       form: INVALID_CREDENTIALS_MESSAGE,
       fields: {},
     })
+  })
+
+  it('uses the deactivated-account message for 403', () => {
+    expect(
+      mapAuthError(
+        apiError(403, {
+          detail: 'Cuenta desactivada',
+          errors: [{ field: 'body.email', message: 'x' }],
+        }),
+      ),
+    ).toEqual({ form: ACCOUNT_DISABLED_MESSAGE, fields: {} })
+    expect(ACCOUNT_DISABLED_MESSAGE).not.toBe(INVALID_CREDENTIALS_MESSAGE)
   })
 
   it('uses the conflict message for 409', () => {

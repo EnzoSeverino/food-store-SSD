@@ -14,7 +14,7 @@ from app.modules.auth.service import (
     register_user,
 )
 from app.modules.usuarios.model import Rol, Usuario
-from app.shared.errors import ConflictError, UnauthorizedError
+from app.shared.errors import ConflictError, ForbiddenError, UnauthorizedError
 
 
 def _set_env(monkeypatch, database_url: str) -> None:
@@ -112,6 +112,44 @@ async def test_login_returns_the_user_and_its_current_roles(monkeypatch, setting
 
     assert authenticated.user.id == user.id
     assert authenticated.roles == [CLIENT_ROLE]
+
+
+@pytest.mark.asyncio
+async def test_login_rejects_a_deactivated_account_after_password_verification(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+    await _seed_role()
+
+    async with UnitOfWork() as uow:
+        user, _ = await register_user(uow, _register_request())
+    async with UnitOfWork() as uow:
+        stored = await uow.usuarios.get_by_id(user.id)
+        await uow.usuarios.update(stored, {"activo": False})
+
+    async with UnitOfWork() as uow:
+        with pytest.raises(ForbiddenError) as excinfo:
+            await authenticate_user(uow, email="ada@example.com", password="Secret123")
+
+    assert excinfo.value.status == 403
+    assert excinfo.value.detail == "Cuenta desactivada"
+
+
+@pytest.mark.asyncio
+async def test_wrong_password_on_deactivated_account_stays_unauthorized(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+    await _seed_role()
+
+    async with UnitOfWork() as uow:
+        user, _ = await register_user(uow, _register_request())
+    async with UnitOfWork() as uow:
+        stored = await uow.usuarios.get_by_id(user.id)
+        await uow.usuarios.update(stored, {"activo": False})
+
+    async with UnitOfWork() as uow:
+        with pytest.raises(UnauthorizedError) as excinfo:
+            await authenticate_user(uow, email="ada@example.com", password="Wrong123")
+
+    assert excinfo.value.status == 401
+    assert excinfo.value.detail == auth_service.INVALID_CREDENTIALS_DETAIL
 
 
 @pytest.mark.asyncio

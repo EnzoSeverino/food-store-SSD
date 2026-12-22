@@ -19,6 +19,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
     getIngredients: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
     getProducts: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 12 }),
     getPedidos: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
+    getAdminUsers: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
     getPedido: vi.fn().mockResolvedValue({
       id: 15,
       estado_codigo: 'EN_PREP',
@@ -164,6 +165,29 @@ describe('role routing', () => {
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Usuarios' })).toBeInTheDocument()
   })
+
+  it('renders the admin users page for ADMIN without the placeholder', async () => {
+    signInWith(['ADMIN'])
+    renderAt('/admin/usuarios')
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(await screen.findByText('No hay usuarios para mostrar.')).toBeInTheDocument()
+    expect(
+      screen.queryByText('La sección Usuarios llega con su feature.'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+  })
+
+  it.each(['CLIENT', 'STOCK', 'PEDIDOS'] as const)(
+    'denies %s access to /admin/usuarios with a 403 page',
+    async (role) => {
+      signInWith([role])
+      renderAt('/admin/usuarios')
+
+      expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Usuarios' })).not.toBeInTheDocument()
+    },
+  )
 
   it('lets ADMIN into a stock route', async () => {
     signInWith(['ADMIN'])
