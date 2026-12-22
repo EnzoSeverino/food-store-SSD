@@ -134,6 +134,7 @@ function buildDetail(estado: 'CONFIRMADO' | 'EN_PREP'): PedidoDetailResponse {
     subtotal: 2500,
     costo_envio: 50,
     total: 2550,
+    pago: null,
     created_at: '2026-12-21T12:00:00Z',
     updated_at: '2026-12-21T12:02:00Z',
   }
@@ -141,6 +142,26 @@ function buildDetail(estado: 'CONFIRMADO' | 'EN_PREP'): PedidoDetailResponse {
 
 const confirmedDetail = buildDetail('CONFIRMADO')
 const enPrepDetail = buildDetail('EN_PREP')
+
+type PagoDetail = NonNullable<PedidoDetailResponse['pago']>
+
+function buildPayment(
+  status: PagoDetail['mp_status'],
+  overrides: Partial<PagoDetail> = {},
+): PagoDetail {
+  return {
+    id: 3,
+    pedido_id: 15,
+    mp_payment_id: 'ORD-123',
+    mp_status: status,
+    mp_status_detail: null,
+    external_reference: '15',
+    monto: 2550,
+    created_at: '2026-12-21T12:00:00Z',
+    updated_at: '2026-12-21T12:01:00Z',
+    ...overrides,
+  }
+}
 
 const updatedListResponse: PedidoListResponse = {
   ...listResponse,
@@ -521,5 +542,57 @@ describe('GestionPedidosPage', () => {
     await waitFor(() => expect(mockedGetPedidos).toHaveBeenCalledTimes(2))
     expect(mockedGetPedido).toHaveBeenCalledTimes(2)
     expect(mockedObtenerHistorial).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the latest payment status in the management detail without a pay action', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...confirmedDetail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: buildPayment('rejected', { mp_status_detail: 'cc_rejected_other_reason' }),
+    })
+    const actor = userEvent.setup()
+    renderPage()
+
+    await selectOrder15(actor)
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const region = screen.getByRole('region', { name: 'Detalle del pedido seleccionado' })
+    const paymentSection = within(region).getByRole('region', { name: 'Estado del pago' })
+    expect(within(paymentSection).getByText('Rechazado')).toBeInTheDocument()
+    expect(within(paymentSection).getByText('cc_rejected_other_reason')).toBeInTheDocument()
+    expect(within(paymentSection).getByText(price(2550))).toBeInTheDocument()
+    expect(paymentSection.querySelector('time')).toHaveAttribute(
+      'dateTime',
+      '2026-12-21T12:01:00Z',
+    )
+    expect(within(paymentSection).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows the approved payment state in the management detail', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...confirmedDetail,
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: buildPayment('approved', { mp_status_detail: 'accredited' }),
+    })
+    const actor = userEvent.setup()
+    renderPage()
+
+    await selectOrder15(actor)
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const paymentSection = screen.getByRole('region', { name: 'Estado del pago' })
+    expect(within(paymentSection).getByText('Aprobado')).toBeInTheDocument()
+    expect(within(paymentSection).getByText(price(2550))).toBeInTheDocument()
+    expect(within(paymentSection).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows no card action for non-MercadoPago management details', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+
+    await selectOrder15(actor)
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const paymentSection = screen.getByRole('region', { name: 'Estado del pago' })
+    expect(within(paymentSection).getByText('Todavía no hay intentos de pago.')).toBeInTheDocument()
+    expect(within(paymentSection).queryByRole('link')).not.toBeInTheDocument()
   })
 })

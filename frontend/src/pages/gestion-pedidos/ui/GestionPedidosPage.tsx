@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 
 import { OrderHistoryTimeline, OrderStateActions, useOrderHistory } from '@/features/order-fsm'
+import { PaymentStatusSection } from '@/features/payments'
 import {
   PedidoDetailView,
   PedidoEstadoBadge,
@@ -259,6 +260,11 @@ export function GestionPedidosPage() {
           {!detailQuery.isLoading && !detailQuery.isError && detailQuery.data ? (
             <>
               <PedidoDetailView detail={detailQuery.data} showClient />
+              <PaymentStatusSection
+                pedido={detailQuery.data}
+                pago={detailQuery.data.pago}
+                showAction={false}
+              />
               <OrderStateActions
                 pedidoId={selectedPedidoId}
                 estadoActual={detailQuery.data.estado_codigo}

@@ -49,9 +49,22 @@ vi.mock('@/shared/api', async (importOriginal) => {
       subtotal: 2500,
       costo_envio: 50,
       total: 2550,
+      pago: null,
       created_at: '2026-12-21T12:00:00Z',
       updated_at: '2026-12-21T12:05:00Z',
     }),
+    getPago: vi.fn().mockResolvedValue({
+      id: 1,
+      pedido_id: 15,
+      mp_payment_id: 'ORD-123',
+      mp_status: 'approved',
+      mp_status_detail: 'accredited',
+      external_reference: '15',
+      monto: 2550,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:01:00Z',
+    }),
+    crearPago: vi.fn(),
   }
 })
 
@@ -287,6 +300,59 @@ describe('role routing', () => {
     renderAt('/perfil')
 
     expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
+  })
+
+  it.each(['/pagar/15', '/pagar/15/resultado'])(
+    'redirects %s to the login page without a session',
+    async (path) => {
+      const router = renderAt(path)
+
+      expect(await screen.findByRole('heading', { name: /Iniciar sesi/ })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/login')
+    },
+  )
+
+  it.each(['CLIENT', 'ADMIN'] as const)(
+    'renders the payment page for %s at /pagar/15 without the placeholder',
+    async (role) => {
+      signInWith([role])
+      renderAt('/pagar/15')
+
+      expect(await screen.findByRole('heading', { name: 'Pagar pedido #15' })).toBeInTheDocument()
+      expect(
+        screen.queryByText('El pago del pedido llega con su feature.'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['CLIENT', 'ADMIN'] as const)(
+    'renders the payment result page for %s at /pagar/15/resultado',
+    async (role) => {
+      signInWith([role])
+      renderAt('/pagar/15/resultado')
+
+      expect(
+        await screen.findByRole('heading', { name: 'Resultado del pago' }),
+      ).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Pago aprobado' })).toBeInTheDocument()
+      expect(
+        screen.queryByText('El pago del pedido llega con su feature.'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    ['STOCK', '/pagar/15'],
+    ['STOCK', '/pagar/15/resultado'],
+    ['PEDIDOS', '/pagar/15'],
+    ['PEDIDOS', '/pagar/15/resultado'],
+  ] as const)('denies %s access to %s with a 403 page', async (role, path) => {
+    signInWith([role])
+    renderAt(path)
+
+    expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
   })
 })
 

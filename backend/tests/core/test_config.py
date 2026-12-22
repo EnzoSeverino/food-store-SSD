@@ -36,3 +36,28 @@ def test_cors_origins_accepts_json_array_string():
 def test_short_secret_key_fails():
     with pytest.raises(ValidationError):
         Settings(**_base(SECRET_KEY="short"))
+
+
+def test_mercadopago_settings_default_empty():
+    settings = Settings(_env_file=None, **_base())
+
+    assert settings.MP_ACCESS_TOKEN == ""
+    assert settings.MP_PUBLIC_KEY == ""
+    assert settings.MP_WEBHOOK_SECRET == ""
+    assert settings.MP_NOTIFICATION_URL == ""
+
+
+def test_mercadopago_settings_accept_values():
+    settings = Settings(
+        **_base(
+            MP_ACCESS_TOKEN="TEST-access",
+            MP_PUBLIC_KEY="TEST-public",
+            MP_WEBHOOK_SECRET="secret-123",
+            MP_NOTIFICATION_URL="https://example.com/api/v1/pagos/webhook",
+        )
+    )
+
+    assert settings.MP_ACCESS_TOKEN == "TEST-access"
+    assert settings.MP_PUBLIC_KEY == "TEST-public"
+    assert settings.MP_WEBHOOK_SECRET == "secret-123"
+    assert settings.MP_NOTIFICATION_URL == "https://example.com/api/v1/pagos/webhook"

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field, field_serializer, field_validator
 
+from app.modules.pagos.schemas import PagoRead
 from app.shared.schemas import BaseSchema, SanitizedStr, StrictIntField
 
 
@@ -169,6 +170,7 @@ class PedidoDetailResponse(BaseSchema):
     subtotal: Decimal
     costo_envio: Decimal
     total: Decimal
+    pago: PagoRead | None = None
     created_at: datetime
     updated_at: datetime
 

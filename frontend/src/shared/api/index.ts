@@ -100,6 +100,8 @@ export {
   UNEXPECTED_ERROR_TYPE,
 } from './problems'
 export type { FieldError, ProblemDetails } from './problems'
+export { crearPago, getPago } from './pagos'
+export type { CrearPagoPayload, PagoResponse, PagoStatus } from './pagos'
 export { ERROR_MESSAGES, errorMessageFor } from './error-messages'
 export type { ErrorMessage } from './error-messages'
 export { shouldToast, toastError } from './error-toast'

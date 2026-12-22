@@ -81,3 +81,10 @@ class RateLimitError(AppError):
     title = "Too Many Requests"
     type_slug = "rate-limit"
     detail = "Rate limit exceeded."
+
+
+class BadGatewayError(AppError):
+    status = 502
+    title = "Bad Gateway"
+    type_slug = "bad-gateway"
+    detail = "The upstream payment service failed."

@@ -14,6 +14,7 @@ import { IngredientesPage } from '@/pages/ingredientes'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
+import { PagoResultadoPage, PagarPage } from '@/pages/pagar'
 import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
 import { PerfilPage } from '@/pages/perfil'
 import { PlaceholderPage } from '@/pages/placeholder'
@@ -105,15 +106,8 @@ export const routes: RouteObject[] = [
             children: [
               { path: '/checkout', element: <CheckoutPage /> },
               { path: '/pedidos/:pedidoId', element: <PedidoDetallePage /> },
-              {
-                path: '/pagar/:pedidoId',
-                element: (
-                  <PlaceholderPage
-                    title="Pagar pedido"
-                    description="El pago del pedido llega con su feature."
-                  />
-                ),
-              },
+              { path: '/pagar/:pedidoId', element: <PagarPage /> },
+              { path: '/pagar/:pedidoId/resultado', element: <PagoResultadoPage /> },
             ],
           },
           ...roleRouteGroups(),

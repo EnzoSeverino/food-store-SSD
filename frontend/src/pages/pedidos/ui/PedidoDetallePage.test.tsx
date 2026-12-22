@@ -90,8 +90,29 @@ const detail: PedidoDetailResponse = {
   subtotal: 2500,
   costo_envio: 50,
   total: 2550,
+  pago: null,
   created_at: '2026-12-21T12:00:00Z',
   updated_at: '2026-12-21T12:02:00Z',
+}
+
+type PagoDetail = NonNullable<PedidoDetailResponse['pago']>
+
+function buildPayment(
+  status: PagoDetail['mp_status'],
+  overrides: Partial<PagoDetail> = {},
+): PagoDetail {
+  return {
+    id: 3,
+    pedido_id: 15,
+    mp_payment_id: 'ORD-123',
+    mp_status: status,
+    mp_status_detail: null,
+    external_reference: '15',
+    monto: 2550,
+    created_at: '2026-12-21T12:00:00Z',
+    updated_at: '2026-12-21T12:01:00Z',
+    ...overrides,
+  }
 }
 
 function renderAt(path = '/pedidos/15') {
@@ -205,4 +226,72 @@ describe('PedidoDetallePage', () => {
       expect(mockedGetPedido).not.toHaveBeenCalled()
     },
   )
+
+  it('shows payment status, amount, date and retry link after a rejected attempt', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: buildPayment('rejected', { mp_status_detail: 'cc_rejected_other_reason' }),
+    })
+    renderAt()
+
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const section = screen.getByRole('region', { name: 'Estado del pago' })
+    expect(within(section).getByText('Rechazado')).toBeInTheDocument()
+    expect(within(section).getByText('cc_rejected_other_reason')).toBeInTheDocument()
+    expect(within(section).getByText(price(2550))).toBeInTheDocument()
+    expect(section.querySelector('time')).toHaveAttribute('dateTime', '2026-12-21T12:01:00Z')
+    expect(within(section).getByRole('link', { name: 'Reintentar pago' })).toHaveAttribute(
+      'href',
+      '/pagar/15',
+    )
+  })
+
+  it('shows "Pagar ahora" for a pending MercadoPago order without attempts', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: null,
+    })
+    renderAt()
+
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const section = screen.getByRole('region', { name: 'Estado del pago' })
+    expect(within(section).getByRole('link', { name: 'Pagar ahora' })).toHaveAttribute(
+      'href',
+      '/pagar/15',
+    )
+  })
+
+  it('shows the approved payment state without a pay action', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'CONFIRMADO',
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: buildPayment('approved', { mp_status_detail: 'accredited' }),
+    })
+    renderAt()
+
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const section = screen.getByRole('region', { name: 'Estado del pago' })
+    expect(within(section).getByText('Aprobado')).toBeInTheDocument()
+    expect(within(section).getByText(price(2550))).toBeInTheDocument()
+    expect(within(section).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows no card action for non-MercadoPago orders', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    renderAt()
+
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    const section = screen.getByRole('region', { name: 'Estado del pago' })
+    expect(within(section).queryByRole('link')).not.toBeInTheDocument()
+  })
 })

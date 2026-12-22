@@ -111,6 +111,7 @@ const orderDetail: PedidoDetailResponse = {
   subtotal: 25,
   costo_envio: 50,
   total: 75,
+  pago: null,
   notas: 'Tocar timbre',
   direccion_snapshot: {
     direccion_id: 2,
@@ -398,7 +399,7 @@ describe('Checkout wizard flow', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Ir a pagar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Pagar pedido' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Pagar pedido #42' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/pagar/42')
     expect(usePaymentStore.getState().pedidoId).toBe(42)
     expect(usePaymentStore.getState().checkoutStep).toBe('preference')

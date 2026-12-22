@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { OrderHistoryTimeline } from '@/features/order-fsm'
 import { PedidoDetailView, usePedidoDetail } from '@/features/order-visibility'
+import { PaymentStatusSection } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
 import { Skeleton } from '@/shared/ui'
 
@@ -84,6 +85,9 @@ export function PedidoDetallePage() {
       <h1 className="mt-4 text-2xl font-semibold text-slate-900">Detalle del pedido</h1>
       <div className="mt-6">
         <PedidoDetailView detail={data} />
+      </div>
+      <div className="mt-6">
+        <PaymentStatusSection pedido={data} pago={data.pago} />
       </div>
       <div className="mt-8">
         <h3 className="mb-3 text-sm font-semibold text-slate-800">Historial de estados</h3>

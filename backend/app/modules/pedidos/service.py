@@ -15,6 +15,7 @@ from app.modules.pedidos.fsm import (
 )
 from app.modules.pedidos.model import DetallePedido, HistorialEstadoPedido, Pedido
 from app.modules.pedidos.schemas import CrearPedidoRequest, ItemPedidoRequest, ValidarItemRequest, money
+from app.modules.pagos.schemas import serialize_pago
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto
 from app.shared.auth import AuthenticatedUser
@@ -478,6 +479,7 @@ async def obtener_pedido(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUs
         }
 
     historial = await _serializar_historial(uow, pedido_id)
+    pago = await uow.pagos.get_latest_by_pedido(pedido_id)
     return {
         "id": pedido.id,
         "estado_codigo": pedido.estado_codigo,
@@ -490,6 +492,7 @@ async def obtener_pedido(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUs
         "subtotal": subtotal,
         "costo_envio": pedido.costo_envio,
         "total": pedido.total,
+        "pago": serialize_pago(pago) if pago is not None else None,
         "created_at": pedido.created_at,
         "updated_at": pedido.updated_at,
     }

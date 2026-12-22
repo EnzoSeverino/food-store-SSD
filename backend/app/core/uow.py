@@ -10,6 +10,7 @@ from app.modules.direcciones.model import DireccionEntrega
 from app.modules.direcciones.repository import DireccionRepository
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.model import FormaPago
+from app.modules.pagos.repository import PagoRepository
 from app.modules.pedidos.model import EstadoPedido
 from app.modules.pedidos.repository import (
     DetallePedidoRepository,
@@ -42,6 +43,7 @@ class UnitOfWork:
         self.pedidos: PedidoRepository
         self.detalles_pedido: DetallePedidoRepository
         self.historial_estados_pedido: HistorialEstadoPedidoRepository
+        self.pagos: PagoRepository
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
@@ -60,6 +62,7 @@ class UnitOfWork:
         self.pedidos = PedidoRepository(self.session)
         self.detalles_pedido = DetallePedidoRepository(self.session)
         self.historial_estados_pedido = HistorialEstadoPedidoRepository(self.session)
+        self.pagos = PagoRepository(self.session)
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> None:

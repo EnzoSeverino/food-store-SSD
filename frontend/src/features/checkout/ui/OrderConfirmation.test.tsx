@@ -46,6 +46,7 @@ const pedidoDetail: PedidoDetailResponse = {
   subtotal: 2500,
   costo_envio: 50,
   total: 2550,
+  pago: null,
   notas: 'Sin picante',
   direccion_snapshot: {
     direccion_id: 3,

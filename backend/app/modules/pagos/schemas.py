@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Literal
+
+from pydantic import Field, field_serializer
+
+from app.modules.pagos.model import Pago
+from app.shared.schemas import BaseSchema, StrictIntField
+
+PagoStatus = Literal["pending", "in_process", "approved", "rejected", "cancelled"]
+
+
+def serialize_monto(value: Decimal) -> float:
+    return float(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+class CrearPagoRequest(BaseSchema):
+    pedido_id: StrictIntField = Field(gt=0)
+    card_token: str = Field(min_length=1, max_length=512)
+    payment_method_id: str = Field(min_length=1, max_length=50)
+    installments: StrictIntField = Field(default=1, ge=1, le=36)
+    issuer_id: str | None = Field(default=None, max_length=50)
+
+
+class PagoRead(BaseSchema):
+    id: int
+    pedido_id: int
+    mp_payment_id: str | None
+    mp_status: PagoStatus
+    mp_status_detail: str | None
+    external_reference: str
+    monto: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("monto")
+    def serialize_monto(self, value: Decimal) -> float:
+        return serialize_monto(value)
+
+
+PagoResponse = PagoRead
+
+
+def serialize_pago(pago: Pago) -> dict[str, Any]:
+    return {
+        "id": pago.id,
+        "pedido_id": pago.pedido_id,
+        "mp_payment_id": pago.mp_payment_id,
+        "mp_status": pago.mp_status,
+        "mp_status_detail": pago.mp_status_detail,
+        "external_reference": pago.external_reference,
+        "monto": pago.monto,
+        "created_at": pago.created_at,
+        "updated_at": pago.updated_at,
+    }

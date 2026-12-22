@@ -43,6 +43,7 @@ const detail: PedidoDetailResponse = {
   subtotal: 2500,
   costo_envio: 50,
   total: 2550,
+  pago: null,
   created_at: '2026-12-21T12:00:00Z',
   updated_at: '2026-12-21T12:05:00Z',
 }

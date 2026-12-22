@@ -30,6 +30,7 @@ DETAIL_FIELDS = {
     "subtotal",
     "costo_envio",
     "total",
+    "pago",
     "created_at",
     "updated_at",
 }
@@ -133,7 +134,7 @@ async def test_owner_client_reads_full_order_detail(client):
     assert body["historial"][0]["estado_desde"] is None
     assert body["historial"][0]["estado_nuevo"] == "PENDIENTE"
     assert body["historial"][0]["actor"] == "Ada Lovelace"
-    assert not {"pago", "pagos", "estado_pago", "payment_status"} & set(body)
+    assert body["pago"] is None
 
 
 @pytest.mark.asyncio

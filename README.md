@@ -152,6 +152,48 @@ is `400`. An `incremento` whose result would be negative returns `409` and leave
 (the conditional `UPDATE ... RETURNING` also prevents concurrent overdraw). Availability and stock
 operations return `404` for missing or soft-deleted products.
 
+#### Payments (MercadoPago) endpoints
+
+Payments are mounted under `/api/v1/pagos` by `app/modules/pagos/router.py`. The backend uses the
+MercadoPago Checkout API (Orders API) through the `mercadopago` Python SDK and the frontend renders
+the `@mercadopago/sdk-react` CardPayment brick. Only browser-generated card tokens cross our API:
+raw card data (`card_number`, `cvv`, `expiration`, etc.) and client-supplied `idempotency_key` are
+rejected as unknown fields with `400`.
+
+| Method | Path | Access | Request | Success |
+|--------|------|--------|---------|---------|
+| `POST` | `/api/v1/pagos/crear` | `CLIENT`/`ADMIN` owner of the order | `{ pedido_id, card_token, payment_method_id, installments?, issuer_id? }` | `201` with the payment attempt (`id`, `pedido_id`, `mp_payment_id`, `mp_status`, `mp_status_detail`, `external_reference`, `monto`, `created_at`, `updated_at`) |
+| `POST` | `/api/v1/pagos/webhook` | Public (MercadoPago signature) | Headers `x-signature`, `x-request-id`; query `data.id`; optional JSON `{ type, data: { id } }` | `200 { "status": "ok" }` immediately, processing runs asynchronously |
+| `GET` | `/api/v1/pagos/{pedido_id}` | Owner `CLIENT`, `PEDIDOS`, `ADMIN` | - | `200` with the latest payment attempt |
+
+`POST /api/v1/pagos/crear` requires a `PENDIENTE` order whose payment method is `MERCADOPAGO`:
+`409` for non-pending orders or an already active attempt, `400` for other payment methods, `403`
+for other owners, `404` for unknown orders, `502` when MercadoPago fails (the attempt is recorded as
+`rejected` with `gateway_error`) and `503` when `MP_ACCESS_TOKEN` is not configured. Each attempt
+gets a server-generated UUID `idempotency_key` sent to MercadoPago as `x-idempotency-key`; at most
+one `pending`/`in_process` attempt may exist per order. An `approved` result confirms the order
+through the `SISTEMA` FSM path (`PENDIENTE -> CONFIRMADO`, stock decrement and history row);
+`pending`, `in_process`, `rejected` and `cancelled` leave it `PENDIENTE`. Retrying after
+`rejected`/`cancelled` creates a new attempt and preserves the previous attempt.
+
+The webhook validates the MercadoPago signature with `MP_WEBHOOK_SECRET` (invalid/missing signature
+returns `401`, an empty secret returns `503`) and never trusts the notification payload: it queries
+the real order through MercadoPago before updating the matching attempt. Duplicate or concurrent
+notifications confirm the order (and decrement stock) once, unknown resources are acknowledged
+without changes, and an approved payment targeting a non-pending/cancelled order records `approved`
+without changing the order.
+
+`GET /api/v1/pedidos/{id}` includes a `pago` field with the latest payment attempt summary or `null`
+when the order has no attempts; the existing detail fields and authorization rules are unchanged.
+
+Sandbox card flow: configure the MercadoPago Sandbox credentials, open a `PENDIENTE` `MERCADOPAGO`
+order at `/pagar/:pedidoId`, complete the CardPayment brick with a MercadoPago test card (the brick
+tokenizes the card in the browser) and submit. The app navigates to `/pagar/:pedidoId/resultado`,
+which reads the canonical payment status and polls every 3 seconds while `pending`/`in_process`:
+`approved` shows success with the updated order state, `rejected` shows `mp_status_detail` with a
+retry link, and `cancelled` offers retry. Retrying returns to `/pagar/:pedidoId` without creating a
+new attempt until the client submits the form again.
+
 ### 4. Frontend
 
 Requires Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (`.nvmrc` pins `24`).
@@ -178,8 +220,10 @@ taken (`strictPort`).
 | `npm run test:watch` | Run the test suite in watch mode |
 
 `VITE_API_BASE_URL` is required and must be an absolute `http`/`https` URL that already includes the
-`/api/v1` prefix. `VITE_MERCADOPAGO_PUBLIC_KEY` is optional. If the API base URL is missing or
-invalid, the app renders a configuration error screen instead of mounting the router.
+`/api/v1` prefix. `VITE_MERCADOPAGO_PUBLIC_KEY` is optional for the rest of the app but is required
+to render the card payment brick; when it is missing or whitespace, `/pagar/:pedidoId` shows an
+explicit configuration message instead of the brick. If the API base URL is missing or invalid, the
+app renders a configuration error screen instead of mounting the router.
 
 ### Frontend HTTP client
 
@@ -259,6 +303,8 @@ tree lives in `frontend/src/app/router.tsx`:
 | `/perfil` | Authenticated | `pages/perfil` | Profile page (view/edit profile and change password), implemented in `05-user-profile` |
 | `/carrito` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mi Carrito, implemented in `10` |
 | `/pedidos` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Pedidos, implemented in `13` |
+| `/pagar/:pedidoId` | `CLIENT`, `ADMIN` | `pages/pagar` | MercadoPago card payment page with the `@mercadopago/sdk-react` CardPayment brick |
+| `/pagar/:pedidoId/resultado` | `CLIENT`, `ADMIN` | `pages/pagar` | Payment result page with canonical status polling and retry navigation |
 | `/direcciones` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Direcciones, implemented in `09` |
 | `/gestion/productos` | `STOCK`, `ADMIN` | `pages/gestion-productos` | Product management: list/search, create/edit/delete, category and ingredient associations |
 | `/gestion/categorias` | `STOCK`, `ADMIN` | `pages/placeholder` | Categor?as, implemented in `06` |
@@ -314,8 +360,11 @@ DATABASE_URL=postgresql://user:password@localhost:5432/foodstore
 SECRET_KEY=replace-with-a-random-secret-key-at-least-64-characters-long-0000000
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 REFRESH_TOKEN_EXPIRE_DAYS=7
+# MercadoPago Checkout API (Orders API) credentials and webhook configuration
 MP_ACCESS_TOKEN=TEST-your-mercadopago-access-token
 MP_PUBLIC_KEY=TEST-your-mercadopago-public-key
+MP_WEBHOOK_SECRET=your-mercadopago-webhook-secret
+MP_NOTIFICATION_URL=
 # CORS_ORIGINS accepts comma-separated values or a JSON array.
 CORS_ORIGINS=http://localhost:5173
 
@@ -331,6 +380,12 @@ Create `frontend/.env` from `frontend/.env.example`:
 VITE_API_BASE_URL=http://localhost:8000/api/v1
 VITE_MERCADOPAGO_PUBLIC_KEY=TEST-xxx
 ```
+
+MercadoPago variables: `MP_ACCESS_TOKEN` authenticates backend Orders API calls, `MP_PUBLIC_KEY`
+is the sandbox public key kept for backend configuration parity, `MP_WEBHOOK_SECRET` validates
+webhook signatures (required for the webhook), `MP_NOTIFICATION_URL` is optional and sent as the
+order `notification_url` when set, and `VITE_MERCADOPAGO_PUBLIC_KEY` is the browser public key used
+by the CardPayment brick.
 
 ---
 

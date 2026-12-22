@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     MP_ACCESS_TOKEN: str = ""
     MP_PUBLIC_KEY: str = ""
+    MP_WEBHOOK_SECRET: str = ""
+    MP_NOTIFICATION_URL: str = ""
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
     ADMIN_EMAIL: str = ""

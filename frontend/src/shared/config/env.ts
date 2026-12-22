@@ -56,3 +56,12 @@ export function loadEnv(): EnvResult {
     VITE_MERCADOPAGO_PUBLIC_KEY: import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY,
   })
 }
+
+export function getMpPublicKey(): string | null {
+  const result = loadEnv()
+  if (!result.ok) {
+    return null
+  }
+  const key = result.env.mpPublicKey?.trim()
+  return key ? key : null
+}

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { parseEnv } from '@/shared/config/env'
+import { getMpPublicKey, parseEnv } from '@/shared/config/env'
 
 const baseUrl = 'http://localhost:8000/api/v1'
 
@@ -68,5 +68,36 @@ describe('parseEnv', () => {
     if (result.ok) {
       expect(result.env.mpPublicKey).toBe('TEST-123')
     }
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('getMpPublicKey', () => {
+  it('returns the trimmed public key when configured', () => {
+    vi.stubEnv('VITE_API_BASE_URL', baseUrl)
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', ' TEST-abc ')
+
+    expect(getMpPublicKey()).toBe('TEST-abc')
+  })
+
+  it('returns null when the public key is missing or whitespace', () => {
+    vi.stubEnv('VITE_API_BASE_URL', baseUrl)
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', '')
+
+    expect(getMpPublicKey()).toBeNull()
+
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', '   ')
+
+    expect(getMpPublicKey()).toBeNull()
+  })
+
+  it('returns null when the environment is invalid', () => {
+    vi.stubEnv('VITE_API_BASE_URL', '')
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'TEST-abc')
+
+    expect(getMpPublicKey()).toBeNull()
   })
 })

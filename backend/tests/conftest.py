@@ -76,7 +76,7 @@ async def _truncate_all(db_engine) -> None:
                         'usuarios','roles','usuarios_roles',
                         'refresh_tokens','estados_pedido','formas_pago','categorias','ingredientes',
                         'productos','producto_categorias','producto_ingredientes','direcciones',
-                        'historial_estados_pedido','detalles_pedido','pedidos'
+                        'historial_estados_pedido','detalles_pedido','pagos','pedidos'
                       )
                     """
                 ).fetchall()
@@ -88,6 +88,7 @@ async def _truncate_all(db_engine) -> None:
                 for t in [
                     "historial_estados_pedido",
                     "detalles_pedido",
+                    "pagos",
                     "pedidos",
                     "usuarios_roles",
                     "refresh_tokens",

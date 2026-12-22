@@ -170,6 +170,7 @@ describe('pedidos api', () => {
       subtotal: 2500,
       costo_envio: 50,
       total: 2550,
+      pago: null,
       created_at: '2026-12-21T12:00:00Z',
       updated_at: '2026-12-21T12:05:00Z',
     }
@@ -179,6 +180,49 @@ describe('pedidos api', () => {
 
     expect(mockedApi.get).toHaveBeenCalledWith('/pedidos/15')
     expect(result).toEqual(detail)
+    expect(result.pago).toBeNull()
+  })
+
+  it('gets an order detail including its latest payment attempt', async () => {
+    const payment = {
+      id: 3,
+      pedido_id: 15,
+      mp_payment_id: 'ORD-123',
+      mp_status: 'approved' as const,
+      mp_status_detail: 'accredited',
+      external_reference: '15',
+      monto: 2550,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:01:00Z',
+    }
+    const detail = {
+      id: 15,
+      estado_codigo: 'CONFIRMADO',
+      forma_pago_codigo: 'MERCADOPAGO',
+      notas: null,
+      direccion_snapshot: {
+        direccion_id: 4,
+        calle: 'Av. Siempre Viva',
+        numero: '742',
+        piso_departamento: null,
+        ciudad: 'Springfield',
+        codigo_postal: '1234',
+      },
+      cliente: { id: 7, nombre: 'Ada', apellido: 'Lovelace', email: 'ada@example.com' },
+      items: [],
+      historial: [],
+      subtotal: 2500,
+      costo_envio: 50,
+      total: 2550,
+      pago: payment,
+      created_at: '2026-12-21T12:00:00Z',
+      updated_at: '2026-12-21T12:05:00Z',
+    }
+    mockedApi.get.mockResolvedValueOnce({ data: detail } as never)
+
+    const result = await getPedido(15)
+
+    expect(result.pago).toEqual(payment)
   })
 
   it('gets an order history from /pedidos/{id}/historial', async () => {

@@ -1,4 +1,5 @@
 import { api } from './client'
+import type { PagoResponse } from './pagos'
 
 export interface PedidoItemPayload {
   producto_id: number
@@ -167,6 +168,7 @@ export interface PedidoDetailResponse {
   subtotal: number
   costo_envio: number
   total: number
+  pago: PagoResponse | null
   created_at: string
   updated_at: string
 }
