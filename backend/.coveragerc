@@ -1,0 +1,12 @@
+# Coverage measurement for the delivery gate (see README "Testing").
+# Omissions are entry points executed as standalone commands rather than
+# importable application logic: the uvicorn dev entry and the seed module,
+# both verified behaviorally by tests/test_migrations.py.
+[run]
+source = app
+omit =
+    app/server.py
+    app/db/seed.py
+
+[report]
+show_missing = true

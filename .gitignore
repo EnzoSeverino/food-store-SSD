@@ -9,6 +9,8 @@ env/
 dist/
 .pytest_cache/
 .mypy_cache/
+.coverage
+coverage.json
 
 # Variables de entorno — NUNCA subir al repo
 .env

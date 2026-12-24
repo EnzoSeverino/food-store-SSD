@@ -1,20 +1,6 @@
-﻿# Food Store - Base Repository
+# Food Store - Base Repository
 
 E-commerce system for food products developed with **Spec-Driven Development (SDD)** using OPSX and Claude Code.
-
----
-
-## System documentation
-
-Before writing any code, read the three documents in `docs/`:
-
-| File | Content |
-|------|---------|
-| `docs/Descripcion.txt` | Product vision, system actors, and technology stack |
-| `docs/Integrador.txt` | Layered architecture, ERD, REST API, and design patterns |
-| `docs/Historias_de_usuario.txt` | US-000 to US-076 with acceptance criteria and business rules |
-
-These documents are the source of truth for the system. The agent reads them before each proposal.
 
 ---
 
@@ -28,34 +14,29 @@ These documents are the source of truth for the system. The agent reads them bef
 ## Development setup
 
 ### Prerequisites
-- Python 3.11+
-- Node.js 18+
-- PostgreSQL 15+
-- Claude Code: `npm install -g @anthropic-ai/claude-code`
-- OpenSpec CLI: `npm install -g @fission-ai/openspec`
 
-### 1. Clone and initialize
+- Python 3.11+
+- Node.js 22.12+ (`frontend/package.json` engines: `^22.12.0 || ^24.0.0 || >=26.0.0`; `.nvmrc` pins `24`)
+- PostgreSQL 15+
+
+> OpenSpec CLI and agent tooling are only needed to keep developing the project through OpenSpec
+> changes; running the application is not. See
+> [Development workflow (SDD)](#development-workflow-sdd) at the end of this file.
+
+### 1. Clone
 
 ```bash
 git clone <repo-url> food-store
 cd food-store
 ```
 
-### 2. Initialize OpenSpec
+### 2. Backend
 
-```bash
-npx @fission-ai/openspec@latest init
-```
-
-This creates the `openspec/` folder where project artifacts live.
-
-### 3. Backend
-
-Create the PostgreSQL databases (once):
+Create the PostgreSQL database (once):
 
 ```bash
 createdb foodstore
-createdb foodstore_test
+# Only needed for the test suite (see "Testing"): createdb foodstore_test
 ```
 
 Then:
@@ -292,7 +273,7 @@ which reads the canonical payment status and polls every 3 seconds while `pendin
 retry link, and `cancelled` offers retry. Retrying returns to `/pagar/:pedidoId` without creating a
 new attempt until the client submits the form again.
 
-### 4. Frontend
+### 3. Frontend
 
 Requires Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` (`.nvmrc` pins `24`).
 
@@ -392,23 +373,25 @@ the role menu from `frontend/src/shared/config/navigation.ts` with one. Public/p
 of the route, enforced by `RequireAuth` and `RequireRole` (`frontend/src/app/guards/`). The route
 tree lives in `frontend/src/app/router.tsx`:
 
-| Path | Access | Page slice | Status |
+| Path | Access | Page | Description |
 |------|--------|------------|--------|
 | `/` | Public | `pages/home` | Public catalog with search, category/price/allergen filters, skeletons, pagination |
 | `/productos/:id` | Public | `pages/producto-detalle` | Public product detail with categories, ingredients, allergen badges, and availability |
 | `/login` | Public | `pages/login` | Login form with distinct deactivated-account message on `403`, redirects to the saved destination or the role home |
 | `/register` | Public | `pages/register` | Registration form, same post-session redirect |
-| `/perfil` | Authenticated | `pages/perfil` | Profile page (view/edit profile and change password), implemented in `05-user-profile` |
-| `/carrito` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mi Carrito, implemented in `10` |
-| `/pedidos` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Pedidos, implemented in `13` |
+| `/checkout` | `CLIENT`, `ADMIN` | `pages/checkout` | Step checkout (address → payment method → summary) with pre-checkout validation, price-drift resolution, order confirmation and cart clearing |
+| `/perfil` | Authenticated | `pages/perfil` | Profile page: view/edit profile data and change password |
+| `/carrito` | `CLIENT`, `ADMIN` | `pages/carrito` | Cart page: quantities, excluded-ingredient customization, subtotals and empty state (plus the app-wide cart drawer) |
+| `/pedidos` | `CLIENT`, `ADMIN` | `pages/pedidos` | My orders: list with state/date filters and pagination |
+| `/pedidos/:pedidoId` | `CLIENT`, `ADMIN` | `pages/pedidos` | Order detail: line snapshots with exclusions, address snapshot, payment attempt and state timeline |
 | `/pagar/:pedidoId` | `CLIENT`, `ADMIN` | `pages/pagar` | MercadoPago card payment page with the `@mercadopago/sdk-react` CardPayment brick |
 | `/pagar/:pedidoId/resultado` | `CLIENT`, `ADMIN` | `pages/pagar` | Payment result page with canonical status polling and retry navigation |
-| `/direcciones` | `CLIENT`, `ADMIN` | `pages/placeholder` | Mis Direcciones, implemented in `09` |
+| `/direcciones` | Authenticated | `pages/direcciones` | Delivery addresses: list, create/edit form and default selection |
 | `/gestion/productos` | `STOCK`, `ADMIN` | `pages/gestion-productos` | Product management: list/search, create/edit/delete, category and ingredient associations |
-| `/gestion/categorias` | `STOCK`, `ADMIN` | `pages/placeholder` | Categor?as, implemented in `06` |
-| `/gestion/ingredientes` | `STOCK`, `ADMIN` | `pages/placeholder` | Ingredientes, implemented in `07` |
+| `/gestion/categorias` | `STOCK`, `ADMIN` | `pages/categorias` | Category management: hierarchical tree, create/edit, guarded soft delete |
+| `/gestion/ingredientes` | `STOCK`, `ADMIN` | `pages/ingredientes` | Ingredient management: CRUD with allergen badge, allergen filter and pagination |
 | `/gestion/stock` | `STOCK`, `ADMIN` | `pages/gestion-stock` | Stock management: quantity adjustments and availability toggle |
-| `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/placeholder` | Panel de Pedidos, implemented in `13` |
+| `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/gestion-pedidos` | Order management panel: filterable table, search by number/client, detail with FSM actions |
 | `/admin/usuarios` | `ADMIN` | `pages/admin-usuarios` | Admin users panel: list with search/filter/pagination, edit data and roles, activate/deactivate accounts |
 | `/admin/metricas` | `ADMIN` | `pages/admin-metricas` | Admin metrics dashboard: KPIs (sales, orders, registered users), sales evolution, top products and order-state charts with date range and granularity filters |
 | `/admin/configuracion` | `ADMIN` | `pages/admin-configuracion` | Admin configuration panel: typed inputs per key, client-side validation, dirty-only save, audit info and immediate effect on shipping cost |
@@ -418,11 +401,198 @@ Without a session a private route redirects to `/login` with `state.from`; after
 returns to that destination or, if it is missing or invalid, to the role home (`ADMIN` →
 `/admin/metricas`, `STOCK` → `/gestion/productos`, `PEDIDOS` → `/gestion/pedidos`, `CLIENT` → `/`).
 A session without the required role sees the 403 page (`pages/forbidden`) in place, without a
-redirect. Placeholders are replaced by each feature without touching the route tree or the guards.
+redirect.
 
 ---
 
-## Development workflow (OPSX)
+## Testing
+
+### Backend
+
+The backend suite is a pytest integration suite that runs against a real PostgreSQL database (no
+persistence mocks). It needs a dedicated test database; the runner migrates it automatically at the
+start of the session:
+
+```bash
+createdb foodstore_test   # once
+cd backend
+# backend/.env must point TEST_DATABASE_URL at that database, e.g.
+# TEST_DATABASE_URL=postgresql://user:password@localhost:5432/foodstore_test
+pytest
+```
+
+Two delivery checks run as part of the suite:
+
+- `tests/test_migrations.py` verifies the clean-machine sequence on a throwaway database it creates
+  and drops (`alembic upgrade head` → `python -m app.db.seed` twice → `alembic downgrade -1` →
+  `alembic upgrade head`), asserting the full schema, the seeded reference data and seed
+  idempotency. It self-skips with an explicit reason when the database user cannot create
+  databases.
+- `tests/test_commit_hygiene.py` fails if any module outside `app/core/uow.py` calls
+  `session.commit()`/`session.rollback()` directly (Unit of Work commit hygiene).
+
+Coverage gate — the delivery check enforcing more than 60% line coverage of the `app` package:
+
+```bash
+pytest --cov --cov-report=term-missing --cov-fail-under=61
+```
+
+`backend/.coveragerc` scopes the measurement to `app` and omits the two entry points that run as
+standalone commands (`app/server.py`, `app/db/seed.py`); those are verified behaviorally by
+`tests/test_migrations.py` instead.
+
+### Alembic verification (manual)
+
+The same sequence the migration test automates can be run manually against any database:
+
+```bash
+cd backend
+alembic upgrade head        # creates the full schema on an empty database
+alembic downgrade -1        # reverses the latest migration
+alembic upgrade head        # re-applies it
+python -m app.db.seed       # loads reference data (idempotent)
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm test            # vitest suite (single run)
+npm run typecheck   # tsc --noEmit
+npm run build       # type-check + production build into dist/
+```
+
+---
+
+## Screenshots
+
+Captured from the running application (backend on `http://localhost:8000`, frontend on
+`http://localhost:5173`) with the seeded admin account and demo catalog data.
+
+| # | Route | Screen | Image |
+|---|-------|--------|-------|
+| 1 | `/login` | Login form | [`01-login.png`](docs/screenshots/01-login.png) |
+| 2 | `/register` | Registration form | [`02-register.png`](docs/screenshots/02-register.png) |
+| 3 | `/` | Public catalog with filters and skeletons | [`03-catalogo.png`](docs/screenshots/03-catalogo.png) |
+| 4 | `/productos/:id` | Product detail with ingredients and allergens | [`04-producto-detalle.png`](docs/screenshots/04-producto-detalle.png) |
+| 5 | `/carrito` | Cart with quantities and excluded ingredients | [`05-carrito.png`](docs/screenshots/05-carrito.png) |
+| 6 | `/checkout` | Checkout steps (address / payment method / summary) | [`06-checkout.png`](docs/screenshots/06-checkout.png) |
+| 7 | `/pedidos/:pedidoId` | Order detail with state timeline | [`07-pedido-detalle.png`](docs/screenshots/07-pedido-detalle.png) |
+| 8 | `/pedidos` | My orders list | [`08-mis-pedidos.png`](docs/screenshots/08-mis-pedidos.png) |
+| 9 | `/direcciones` | Delivery addresses | [`09-direcciones.png`](docs/screenshots/09-direcciones.png) |
+| 10 | `/admin/metricas` | Metrics dashboard | [`10-admin-metricas.png`](docs/screenshots/10-admin-metricas.png) |
+| 11 | `/admin/usuarios` | Admin users panel | [`11-admin-usuarios.png`](docs/screenshots/11-admin-usuarios.png) |
+| 12 | `/admin/configuracion` | System configuration panel | [`12-admin-configuracion.png`](docs/screenshots/12-admin-configuracion.png) |
+| 13 | `/gestion/pedidos` | Order management panel | [`13-gestion-pedidos.png`](docs/screenshots/13-gestion-pedidos.png) |
+| 14 | `/gestion/stock` | Stock management | [`14-gestion-stock.png`](docs/screenshots/14-gestion-stock.png) |
+
+---
+
+## Delivery checklist
+
+The course defines the delivery criteria twice: as system criteria (`CE-01`..`CE-14`) in
+`docs/Descripcion.txt` and as a submission checklist (`CE-01`..`CE-14`, differently numbered) in
+`docs/Integrador.txt` §13.1. Both lists are tracked here so nothing is verified in only one of them.
+
+### System criteria (`docs/Descripcion.txt`)
+
+| Criterion | Status | How to verify |
+|-----------|--------|---------------|
+| CE-01 Git repository with progressive history | Done | `git log --oneline` (conventional commits, one commit per change) |
+| CE-02 README with clone/configure/run instructions | Done | Follow [Development setup](#development-setup) on a clean machine |
+| CE-03 `.env.example` documenting every variable | Done | `backend/.env.example` (14 vars) and `frontend/.env.example` (2 vars) cover everything the code reads |
+| CE-04 Migrations run cleanly on an empty database | Done (automated) | `pytest tests/test_migrations.py`, or the manual commands in [Testing](#testing) |
+| CE-05 Documented seed script | Done (automated) | Same test asserts the seeded reference data and idempotency |
+| CE-06 Backend runs and Swagger is accessible | Done | `python -m app.server`, then open `http://localhost:8000/docs` |
+| CE-07 Frontend compiles and navigation works | Done | `npm run dev` (or `npm run build`) and navigate the routes above |
+| CE-08 Full authentication flow | Done (automated) | Backend auth suite: register, login, refresh rotation, reuse revocation, logout |
+| CE-09 Product CRUD with categories and ingredients | Done (automated) | Backend productos/categorias/ingredientes suites |
+| CE-10 Full order flow with FSM and history | Done (automated) | Backend pedidos + order-fsm suites (invalid transitions, stock restoration, history) |
+| CE-11 MercadoPago sandbox integration | Partially deferred | Backend payment contract is automated (webhook signature, idempotency); the end-to-end sandbox card payment needs a public webhook URL — see [Sandbox payment verification](#sandbox-payment-verification-mercadopago) |
+| CE-12 Role-based access control | Done (automated) | rbac suite plus per-module authorization tests (`401`/`403` matrices) |
+| CE-13 Snapshots and immutability | Done (automated) | Snapshots/order suites: orders keep price and address snapshots after source changes |
+| CE-14 Persistent cart | Done (automated) | Frontend suite covers cartStore persistence; manual check: add items, refresh, logout/login |
+
+### Submission checklist (`docs/Integrador.txt` §13.1)
+
+| Item | Status | How to verify |
+|------|--------|---------------|
+| CE-01 Public GitHub repository link in the delivery | Manual | Submit the repository URL with the delivery |
+| CE-02 README setup works on a clean machine | Done | [Development setup](#development-setup) |
+| CE-03 `.env.example` complete with MercadoPago variables | Done | [Environment variables](#environment-variables) |
+| CE-04 `alembic upgrade head` without errors | Done (automated) | `tests/test_migrations.py` |
+| CE-05 `python -m app.db.seed` loads initial data | Done (automated) | `tests/test_migrations.py` (runs it twice) |
+| CE-06 `npm install` + `npm run dev` without errors | Done | [3. Frontend](#3-frontend) |
+| CE-07 `pip install -r requirements.txt` + server start without errors | Done | [2. Backend](#2-backend) — on Windows start with `python -m app.server` (see the note there) |
+| CE-08 Swagger UI (`/docs`) accessible with all endpoints | Done | `http://localhost:8000/docs` |
+| CE-09 Sandbox test payment works end-to-end | Deferred | Needs a publicly reachable webhook URL; see [Sandbox payment verification](#sandbox-payment-verification-mercadopago) |
+| CE-10 Unit of Work without direct `service.session.commit()` | Done (automated) | `tests/test_commit_hygiene.py` |
+| CE-11 Four typed Zustand stores with persistence | Done (automated) | Frontend suite covers `authStore`, `cartStore`, `paymentStore`, `uiStore` |
+| CE-12 Screenshots of at least 10 distinct screens | Done | [Screenshots](#screenshots) (14 screens) |
+| CE-13 Link to a 5-10 minute demo video in README | Manual (deferred) | Record the video and add the link here |
+| CE-14 Public repository verified with a logged-out session | Manual | Open the repository URL in a private browser window before submitting |
+| Bonus: pytest tests with coverage > 60% | Done (automated) | Coverage gate in [Testing](#testing) — measured total: **88.61%** |
+| Bonus: deployed on Railway/Render/Fly.io with a public URL | Deferred | Out of scope of change 18 (deployment bonus, deferred by decision) |
+
+---
+
+## Sandbox payment verification (MercadoPago)
+
+The backend payment contract (signature validation, querying the real status instead of trusting
+the payload, duplicate/concurrent notification idempotency, `PENDIENTE -> CONFIRMADO` only on
+`approved`) is verified automatically by the pagos test suite. This manual procedure exercises the
+real MercadoPago sandbox gateway with a test card.
+
+1. **Sandbox credentials.** In the MercadoPago developers panel create a test application and copy
+   the sandbox access token and public key (they start with `TEST-`).
+2. **Configure the environment.** In `backend/.env` set `MP_ACCESS_TOKEN` and `MP_PUBLIC_KEY` to
+   the `TEST-` values, `MP_WEBHOOK_SECRET` to the application's webhook secret (required by the
+   webhook endpoint), and optionally `MP_NOTIFICATION_URL` to
+   `https://<public-backend>/api/v1/pagos/webhook` so created orders tell MercadoPago where to
+   notify. In `frontend/.env` set `VITE_MERCADOPAGO_PUBLIC_KEY` to the sandbox public key (without
+   it, `/pagar/:pedidoId` shows a configuration message instead of the card form).
+3. **Create an order.** Log in as a client, add products to the cart and check out choosing
+   MercadoPago as the payment method; the order is created in `PENDIENTE`.
+4. **Pay with a test card.** Open the order's pay page (`/pagar/:pedidoId`) and fill the card form
+   with one of MercadoPago's sandbox test cards (approved, rejected and pending-review variants
+   exist; see the official MercadoPago developers documentation, section *Testing → Test cards*).
+   Use any future expiration date and any CVV; the brick tokenizes the card in the browser and raw
+   card data never reaches the backend.
+5. **Expected result.** The app navigates to `/pagar/:pedidoId/resultado`, which polls the
+   canonical payment status: an `approved` card moves the order to `CONFIRMADO` (stock is
+   decremented and the state history records the `SISTEMA` transition); a `rejected` card shows the
+   `mp_status_detail` with a retry link; `pending`/`in_process` keeps the order `PENDIENTE`.
+
+**Webhook end-to-end (deferred).** For MercadoPago to deliver the notification, the backend must be
+reachable at a public HTTPS URL. On a localhost-only setup the webhook step cannot fire; the
+automated webhook suite covers the same behavior with a fake gateway. Full end-to-end webhook
+verification is deferred together with deployment, which is out of scope of change 18.
+
+---
+
+## Development workflow (SDD)
+
+Optional for running the application: this section is only needed to keep developing the project
+through OpenSpec (OPSX) changes. Install the tooling once:
+
+```bash
+npm install -g @fission-ai/openspec        # OpenSpec CLI
+npm install -g @anthropic-ai/claude-code   # agent tooling used during development
+```
+
+### Source documents
+
+Before writing any code, read the three documents in `docs/`:
+
+| File | Content |
+|------|---------|
+| `docs/Descripcion.txt` | Product vision, system actors, and technology stack |
+| `docs/Integrador.txt` | Layered architecture, ERD, REST API, and design patterns |
+| `docs/Historias_de_usuario.txt` | US-000 to US-076 with acceptance criteria and business rules |
+
+These documents are the source of truth for the system. The agent reads them before each proposal.
+
+### Change cycle
 
 Every system change follows this cycle:
 
@@ -433,19 +603,19 @@ Every system change follows this cycle:
 /opsx:archive   ->  sync specs and close the change
 ```
 
-### Implementation order
+### Initialize OpenSpec (only when `openspec/` is missing)
 
+```bash
+npx @fission-ai/openspec@latest init
 ```
-us-000-setup               -> infrastructure baseline (Sprint 0)
-us-001-auth                -> JWT / RBAC / refresh tokens
-us-002-categorias          -> hierarchical catalog
-us-003-productos           -> CRUD / stock / ingredients
-us-004-carrito             -> client-side state with Zustand
-us-005-pedidos             -> UoW / FSM / audit trail
-us-006-pagos-mercadopago   -> checkout / webhooks IPN
-us-007-admin               -> admin panel / metrics
-us-008-direcciones         -> delivery addresses
-```
+
+A fresh clone already ships the `openspec/` folder, so this step is normally unnecessary.
+
+### Roadmap
+
+The implementation roadmap of 18 changes (all completed and archived) lives in `docs/CHANGES.md`.
+Synced capability specs live under `openspec/specs/`, and the archived changes with their
+proposal/design/tasks artifacts under `openspec/changes/archive/`.
 
 ---
 

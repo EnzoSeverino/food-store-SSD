@@ -1,0 +1,190 @@
+"""CE-04/CE-05 verification: the migration chain and seed run on a clean database.
+
+Provisions a throwaway database (derived from ``TEST_DATABASE_URL``), then
+exercises the exact clean-machine sequence an evaluator would run:
+``alembic upgrade head`` -> ``python -m app.db.seed`` (twice, idempotency) ->
+``alembic downgrade -1`` -> ``alembic upgrade head``. The throwaway database
+is dropped afterwards. The test self-skips when the configured database user
+cannot create databases.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import psycopg
+import pytest
+from app.core.config import Settings
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+CHECK_DATABASE = "foodstore_migration_check"
+MAINTENANCE_DATABASE = "postgres"
+
+# Mirrors the table set cleaned by tests/conftest.py (DELETE_ORDER): the full
+# schema created by the eight Alembic revisions, head being `configuracion`.
+EXPECTED_TABLES = {
+    "historial_estados_pedido",
+    "detalles_pedido",
+    "pagos",
+    "configuracion",
+    "pedidos",
+    "usuarios_roles",
+    "refresh_tokens",
+    "direcciones",
+    "producto_ingredientes",
+    "producto_categorias",
+    "productos",
+    "ingredientes",
+    "categorias",
+    "usuarios",
+    "roles",
+    "estados_pedido",
+    "formas_pago",
+}
+
+SEED_ADMIN_EMAIL = "admin-check@foodstore.local"
+SEED_ADMIN_PASSWORD = "Admin1234!"
+SEED_ADMIN_NOMBRE = "Admin Check"
+
+EXPECTED_REFERENCE_COUNTS = (4, 6, 3, 1)
+
+
+def _plain_dsn(url: str) -> str:
+    return url.replace("postgresql+psycopg://", "postgresql://")
+
+
+def _with_database(dsn: str, database: str) -> str:
+    prefix, _, tail = dsn.rpartition("/")
+    query = ""
+    if "?" in tail:
+        tail, _, query_string = tail.partition("?")
+        query = f"?{query_string}"
+    assert tail, f"TEST_DATABASE_URL has no database segment: {dsn!r}"
+    return f"{prefix}/{database}{query}"
+
+
+def _run_subprocess(command: list[str], env: dict[str, str]) -> None:
+    result = subprocess.run(
+        command,
+        cwd=BACKEND_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, (
+        f"`{' '.join(command)}` failed with exit code {result.returncode}:\n"
+        f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+
+
+def _subprocess_env(settings: Settings, check_dsn: str) -> dict[str, str]:
+    env = os.environ.copy()
+    env["DATABASE_URL"] = check_dsn
+    env["SECRET_KEY"] = settings.SECRET_KEY
+    env["ADMIN_EMAIL"] = SEED_ADMIN_EMAIL
+    env["ADMIN_PASSWORD"] = SEED_ADMIN_PASSWORD
+    env["ADMIN_NOMBRE"] = SEED_ADMIN_NOMBRE
+    return env
+
+
+async def _execute(maintenance_dsn: str, statements: tuple[str, ...]) -> None:
+    async with await psycopg.AsyncConnection.connect(maintenance_dsn, autocommit=True) as conn:
+        async with conn.cursor() as cursor:
+            for statement in statements:
+                await cursor.execute(statement)
+
+
+async def _provision_check_database(maintenance_dsn: str) -> None:
+    await _execute(
+        maintenance_dsn,
+        (
+            f'DROP DATABASE IF EXISTS "{CHECK_DATABASE}" WITH (FORCE)',
+            f'CREATE DATABASE "{CHECK_DATABASE}"',
+        ),
+    )
+
+
+async def _drop_check_database(maintenance_dsn: str) -> None:
+    await _execute(maintenance_dsn, (f'DROP DATABASE IF EXISTS "{CHECK_DATABASE}" WITH (FORCE)',))
+
+
+async def _public_tables(check_dsn: str) -> set[str]:
+    async with await psycopg.AsyncConnection.connect(check_dsn, autocommit=True) as conn:
+        async with conn.cursor() as cursor:
+            await cursor.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+            )
+            rows = await cursor.fetchall()
+    return {row[0] for row in rows}
+
+
+async def _reference_counts(check_dsn: str) -> tuple[int, int, int, int]:
+    async with await psycopg.AsyncConnection.connect(check_dsn, autocommit=True) as conn:
+        async with conn.cursor() as cursor:
+            await cursor.execute(
+                """
+                SELECT
+                  (SELECT COUNT(*) FROM roles) AS roles,
+                  (SELECT COUNT(*) FROM estados_pedido) AS estados,
+                  (SELECT COUNT(*) FROM formas_pago) AS formas_pago,
+                  (SELECT COUNT(*) FROM usuarios u
+                     JOIN usuarios_roles ur ON ur.usuario_id = u.id
+                    WHERE u.email = %s AND ur.rol_codigo = 'ADMIN') AS admin
+                """,
+                (SEED_ADMIN_EMAIL,),
+            )
+            row = await cursor.fetchone()
+    assert row is not None
+    return (row[0], row[1], row[2], row[3])
+
+
+async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Settings) -> None:
+    if not settings.TEST_DATABASE_URL:
+        pytest.skip("TEST_DATABASE_URL is not configured")
+
+    base_dsn = _plain_dsn(settings.TEST_DATABASE_URL)
+    maintenance_dsn = _with_database(base_dsn, MAINTENANCE_DATABASE)
+    check_dsn = _with_database(base_dsn, CHECK_DATABASE)
+
+    try:
+        await _provision_check_database(maintenance_dsn)
+    except (psycopg.OperationalError, psycopg.ProgrammingError) as exc:
+        pytest.skip(f"cannot provision throwaway database {CHECK_DATABASE!r}: {exc}")
+
+    env = _subprocess_env(settings, check_dsn)
+    drop_error: BaseException | None = None
+    try:
+        # 1. All migrations apply cleanly on an empty database (CE-04).
+        _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == EXPECTED_TABLES
+
+        # 2. The seed populates reference data on the clean base (CE-05)...
+        _run_subprocess([sys.executable, "-m", "app.db.seed"], env)
+        first_counts = await _reference_counts(check_dsn)
+        assert first_counts == EXPECTED_REFERENCE_COUNTS
+
+        # ...and running it again changes nothing (idempotency).
+        _run_subprocess([sys.executable, "-m", "app.db.seed"], env)
+        second_counts = await _reference_counts(check_dsn)
+        assert second_counts == first_counts
+
+        # 3. The latest migration reverses (downgrade -1) and re-applies.
+        _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "-1"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == EXPECTED_TABLES - {"configuracion"}
+
+        _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == EXPECTED_TABLES
+    finally:
+        try:
+            await _drop_check_database(maintenance_dsn)
+        except Exception as exc:  # noqa: BLE001 - best-effort cleanup
+            drop_error = exc
+    if drop_error is not None:
+        raise drop_error
