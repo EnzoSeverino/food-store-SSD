@@ -61,8 +61,17 @@ def _build_tree(rows: list[dict]) -> list[dict]:
     return roots
 
 
-async def _get_active_category_or_404(repo: CategoriaRepository, categoria_id: int) -> Categoria:
-    category = await repo.get_by_id_active(categoria_id)
+async def _get_active_category_or_404(
+    repo: CategoriaRepository,
+    categoria_id: int,
+    *,
+    for_update: bool = False,
+) -> Categoria:
+    category = (
+        await repo.get_by_id_active_for_update(categoria_id)
+        if for_update
+        else await repo.get_by_id_active(categoria_id)
+    )
     if category is None:
         raise NotFoundError("Category not found.")
     return category
@@ -121,6 +130,8 @@ async def list_category_tree(uow: UnitOfWork) -> list[dict]:
 async def create_category(uow: UnitOfWork, *, nombre: str, padre_id: int | None = None) -> dict:
     repo = _repo(uow)
     normalized_nombre = _normalize_nombre(nombre)
+    if padre_id is not None:
+        await repo.lock_hierarchy()
     await _validate_parent(repo, parent_id=padre_id)
     await _ensure_unique_name(repo, nombre=normalized_nombre, padre_id=padre_id)
 
@@ -145,7 +156,8 @@ async def update_category(
     padre_id: int | None = None,
 ) -> dict:
     repo = _repo(uow)
-    category = await _get_active_category_or_404(repo, categoria_id)
+    await repo.lock_hierarchy()
+    category = await _get_active_category_or_404(repo, categoria_id, for_update=True)
     normalized_nombre = _normalize_nombre(nombre)
     await _validate_parent(repo, parent_id=padre_id, current_category_id=categoria_id)
     await _ensure_unique_name(
@@ -169,7 +181,8 @@ async def update_category(
 
 async def delete_category(uow: UnitOfWork, *, categoria_id: int) -> None:
     repo = _repo(uow)
-    category = await _get_active_category_or_404(repo, categoria_id)
+    await repo.lock_hierarchy()
+    category = await _get_active_category_or_404(repo, categoria_id, for_update=True)
 
     if await repo.has_active_children(categoria_id):
         raise ConflictError("Category has active child categories; reassign or remove them first.")

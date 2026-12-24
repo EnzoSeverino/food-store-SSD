@@ -326,3 +326,16 @@ async def test_list_rejects_invalid_query_params(client, params):
     assert body["status"] == 400
     assert isinstance(body["errors"], list)
     assert body["errors"]
+
+
+@pytest.mark.asyncio
+async def test_list_accepts_date_max_and_rejects_int64_overflow_id(client):
+    await seed_catalogs()
+    owner_id, owner_email = await _seed_user(prefix="edge")
+    headers = auth_headers(owner_id, owner_email, roles=("CLIENT",))
+
+    ok = await client.get(PEDIDOS_BASE, params={"hasta": "9999-12-31"}, headers=headers)
+    assert ok.status_code == 200
+
+    bad = await client.get(f"{PEDIDOS_BASE}/9223372036854775808", headers=headers)
+    assert bad.status_code == 400

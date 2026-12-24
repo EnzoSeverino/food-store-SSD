@@ -2,7 +2,7 @@
 
 import json
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -16,6 +16,8 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
+    ENVIRONMENT: Literal["development", "test", "staging", "production"] = "development"
+    ENABLE_DOCS: bool | None = None
     DATABASE_URL: str
     SECRET_KEY: str
     BCRYPT_ROUNDS: int = Field(default=12, ge=4, le=31)
@@ -23,6 +25,9 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     JWT_ISSUER: str = "food-store-api"
     JWT_AUDIENCE: str = "food-store-client"
+    RATE_LIMIT_STORAGE_URI: str = "memory://"
+    RATE_LIMIT_DEFAULT: str = "200/minute"
+    TRUSTED_PROXIES: Annotated[list[str], NoDecode] = []
     MP_ACCESS_TOKEN: str = ""
     MP_PUBLIC_KEY: str = ""
     MP_WEBHOOK_SECRET: str = ""
@@ -34,9 +39,22 @@ class Settings(BaseSettings):
     ADMIN_NOMBRE: str = ""
     TEST_DATABASE_URL: str = ""
 
-    @field_validator("CORS_ORIGINS", mode="before")
+    @property
+    def docs_enabled(self) -> bool:
+        if self.ENABLE_DOCS is not None:
+            return self.ENABLE_DOCS
+        return self.ENVIRONMENT != "production"
+
+    @field_validator("ENVIRONMENT", mode="before")
     @classmethod
-    def parse_cors_origins(cls, value: Any) -> list[str]:
+    def normalize_environment(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("CORS_ORIGINS", "TRUSTED_PROXIES", mode="before")
+    @classmethod
+    def parse_string_list(cls, value: Any, info) -> list[str]:
         if value is None or value == "":
             return []
         if isinstance(value, list):
@@ -48,10 +66,10 @@ class Settings(BaseSettings):
             if raw.startswith("["):
                 parsed = json.loads(raw)
                 if not isinstance(parsed, list):
-                    raise ValueError("CORS_ORIGINS JSON value must be a list")
+                    raise ValueError(f"{info.field_name} JSON value must be a list")
                 return [str(item).strip() for item in parsed if str(item).strip()]
             return [part.strip() for part in raw.split(",") if part.strip()]
-        raise ValueError("CORS_ORIGINS must be a list, JSON array, or comma-separated string")
+        raise ValueError(f"{info.field_name} must be a list, JSON array, or comma-separated string")
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

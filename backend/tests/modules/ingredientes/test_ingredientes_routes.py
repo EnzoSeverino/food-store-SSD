@@ -136,3 +136,21 @@ async def test_delete_ingredient_soft_deletes_and_hides_from_list(client):
     missing_delete = await client.delete(f"{INGREDIENTS_BASE}/{created['id']}", headers=headers)
     assert missing_delete.status_code == 404
 
+
+@pytest.mark.asyncio
+async def test_ingrediente_name_with_sql_wildcards_does_not_collide(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    assert (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Harina", "es_alergeno": True})).status_code == 201
+    assert (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "%", "es_alergeno": False})).status_code == 201
+    assert (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Har_na", "es_alergeno": False})).status_code == 201
+
+
+@pytest.mark.asyncio
+async def test_ingrediente_id_over_int64_returns_400(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+    resp = await client.delete(f"{INGREDIENTS_BASE}/9223372036854775808", headers=headers)
+    assert resp.status_code == 400
+

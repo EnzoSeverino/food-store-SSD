@@ -245,3 +245,66 @@ async def test_put_categoria_updates_name_and_parent(client):
             ],
         },
     ]
+
+
+@pytest.mark.asyncio
+async def test_categoria_name_with_sql_wildcards_does_not_collide(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    bebidas = await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Bebidas", "padre_id": None})
+    percent = await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "%", "padre_id": None})
+    underscore = await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "Beb_das", "padre_id": None})
+
+    assert bebidas.status_code == 201
+    assert percent.status_code == 201
+    assert underscore.status_code == 201
+
+
+@pytest.mark.asyncio
+async def test_categoria_id_over_int64_returns_400(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+    too_big = 9_223_372_036_854_775_808
+
+    resp = await client.delete(f"{CATEGORIES_BASE}/{too_big}", headers=headers)
+    assert resp.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_concurrent_category_moves_cannot_create_cycle(client, monkeypatch):
+    import asyncio
+    from app.modules.categorias.repository import CategoriaRepository
+
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    cat_a = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "A", "padre_id": None})).json()
+    cat_b = (await client.post(CATEGORIES_BASE, headers=headers, json={"nombre": "B", "padre_id": None})).json()
+
+    barrier = asyncio.Barrier(2)
+    orig_lock = CategoriaRepository.lock_hierarchy
+
+    async def sync_lock(self) -> None:
+        await asyncio.wait_for(barrier.wait(), timeout=5.0)
+        await orig_lock(self)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(CategoriaRepository, "lock_hierarchy", sync_lock)
+        res_a, res_b = await asyncio.gather(
+            client.put(
+                f"{CATEGORIES_BASE}/{cat_a['id']}",
+                headers=headers,
+                json={"nombre": "A", "padre_id": cat_b["id"]},
+            ),
+            client.put(
+                f"{CATEGORIES_BASE}/{cat_b['id']}",
+                headers=headers,
+                json={"nombre": "B", "padre_id": cat_a["id"]},
+            ),
+        )
+
+    assert sorted([res_a.status_code, res_b.status_code]) == [200, 400]
+    tree = (await client.get(CATEGORIES_BASE)).json()
+    assert len(tree) == 1
+    assert len(tree[0]["subcategories"]) == 1

@@ -186,3 +186,56 @@ async def test_create_rejects_invalid_payload_and_ignores_client_user_id(client)
     body = extra.json()
     fields = {e["field"] for e in body.get("errors", [])}
     assert "body.usuario_id" in fields
+
+
+@pytest.mark.asyncio
+async def test_concurrent_first_addresses_both_succeed_with_single_principal(client):
+    import asyncio
+
+    email = _email("concurrent")
+    user_id = await seed_user(email=email)
+    headers = auth_headers(user_id, email)
+
+    r1, r2 = await asyncio.gather(
+        client.post(DIRECCIONES_BASE, headers=headers, json=address_payload(calle="Uno")),
+        client.post(DIRECCIONES_BASE, headers=headers, json=address_payload(calle="Dos")),
+    )
+
+    assert sorted([r1.status_code, r2.status_code]) == [201, 201]
+    listed = (await client.get(DIRECCIONES_BASE, headers=headers)).json()
+    assert len(listed) == 2
+    assert sum(1 for a in listed if a["es_principal"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_concurrent_set_principal_and_delete_never_500(client):
+    import asyncio
+
+    email = _email("race-del")
+    user_id = await seed_user(email=email)
+    headers = auth_headers(user_id, email)
+
+    first = (await client.post(DIRECCIONES_BASE, headers=headers, json=address_payload(calle="Uno"))).json()
+    second = (await client.post(DIRECCIONES_BASE, headers=headers, json=address_payload(calle="Dos"))).json()
+
+    r_del, r_prin = await asyncio.gather(
+        client.delete(f"{DIRECCIONES_BASE}/{second['id']}", headers=headers),
+        client.patch(f"{DIRECCIONES_BASE}/{second['id']}/principal", headers=headers),
+    )
+
+    assert r_del.status_code == 204
+    assert r_prin.status_code in {200, 404}
+    listed = (await client.get(DIRECCIONES_BASE, headers=headers)).json()
+    assert len(listed) == 1
+    assert listed[0]["id"] == first["id"]
+
+
+@pytest.mark.asyncio
+async def test_direccion_id_over_int64_returns_400(client):
+    email = _email("bigid")
+    user_id = await seed_user(email=email)
+    resp = await client.delete(
+        f"{DIRECCIONES_BASE}/9223372036854775808",
+        headers=auth_headers(user_id, email),
+    )
+    assert resp.status_code == 400

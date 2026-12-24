@@ -52,7 +52,7 @@ def _utc_range_conditions(
     if desde is not None:
         start = datetime.combine(desde, time.min, tzinfo=timezone.utc)
         conditions.append(column >= start)
-    if hasta is not None:
+    if hasta is not None and hasta < date.max:
         end_exclusive = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=timezone.utc)
         conditions.append(column < end_exclusive)
     return conditions

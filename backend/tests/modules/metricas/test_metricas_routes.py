@@ -598,3 +598,18 @@ async def test_productos_top_accepts_boundary_top_values(client, top):
 
     assert response.status_code == 200
     assert response.json()["top"] == int(top)
+
+
+@pytest.mark.asyncio
+async def test_metricas_resumen_accepts_date_max_without_overflow(client):
+    await seed_catalogs()
+    admin_id, admin_email = await _admin()
+
+    response = await client.get(
+        f"{METRICAS_BASE}/resumen",
+        params={"hasta": "9999-12-31"},
+        headers=auth_headers(admin_id, admin_email),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["hasta"] == "9999-12-31"

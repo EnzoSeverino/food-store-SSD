@@ -344,3 +344,37 @@ async def test_admin_put_updates_multiple_keys_and_preserves_unchanged_audit(cli
         "mensaje_sistema": "Promo de verano",
         "zona_entrega": "Rosario",
     }
+
+
+@pytest.mark.asyncio
+async def test_admin_put_sanitizes_html_and_control_chars_preserving_ampersand(client):
+    _, headers = await _admin()
+
+    response = await client.put(
+        CONFIG_BASE,
+        headers=headers,
+        json={
+            "items": [
+                {"clave": "mensaje_sistema", "valor": "<b>Promo</b>\x00 Mac & Cheese\u202e!"},
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    mensaje = _items_by_key(response.json())["mensaje_sistema"]["valor"]
+    assert mensaje == "Promo Mac & Cheese!"
+    assert await _stored_rows() == {"mensaje_sistema": "Promo Mac & Cheese!"}
+
+
+@pytest.mark.asyncio
+async def test_admin_put_rejects_non_ascii_decimal_digits(client):
+    _, headers = await _admin()
+
+    response = await client.put(
+        CONFIG_BASE,
+        headers=headers,
+        json={"items": [{"clave": "costo_envio", "valor": "٥٠.٢٥"}]},
+    )
+
+    assert response.status_code == 400
+    assert _error_fields(response.json()) == ["items.0.valor"]

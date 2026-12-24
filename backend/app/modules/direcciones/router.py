@@ -1,8 +1,9 @@
 ﻿from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Path, Response, status
 
 from app.core.uow import UnitOfWork
+from app.shared.schemas import INT64_MAX
 from app.modules.direcciones.schemas import AddressCreateRequest, AddressResponse, AddressUpdateRequest
 from app.modules.direcciones.service import (
     create_address,
@@ -37,8 +38,8 @@ async def post_address(
 
 @router.put("/{direccion_id}", response_model=AddressResponse)
 async def put_address(
-    direccion_id: int,
     body: AddressUpdateRequest,
+    direccion_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> AddressResponse:
     async with UnitOfWork() as uow:
@@ -47,7 +48,7 @@ async def put_address(
 
 @router.delete("/{direccion_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_address(
-    direccion_id: int,
+    direccion_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Response:
     async with UnitOfWork() as uow:
@@ -57,7 +58,7 @@ async def remove_address(
 
 @router.patch("/{direccion_id}/principal", response_model=AddressResponse)
 async def patch_address_principal(
-    direccion_id: int,
+    direccion_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> AddressResponse:
     async with UnitOfWork() as uow:

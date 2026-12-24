@@ -4,14 +4,24 @@ from datetime import datetime
 
 from pydantic import EmailStr, Field, field_validator
 
-from app.shared.schemas import BaseSchema, PasswordStr
+from app.shared.schemas import BaseSchema, PasswordStr, SanitizedStr
 
 
 class RegisterRequest(BaseSchema):
-    nombre: str = Field(min_length=2, max_length=80)
-    apellido: str = Field(min_length=2, max_length=80)
+    nombre: SanitizedStr = Field(min_length=2, max_length=80)
+    apellido: SanitizedStr = Field(min_length=2, max_length=80)
     email: EmailStr
     password: PasswordStr
+
+    @field_validator("nombre", "apellido", mode="after")
+    @classmethod
+    def validate_sanitized_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("String should have at least 2 characters")
+        if len(cleaned) > 80:
+            raise ValueError("String should have at most 80 characters")
+        return cleaned
 
     @field_validator("email", mode="after")
     @classmethod

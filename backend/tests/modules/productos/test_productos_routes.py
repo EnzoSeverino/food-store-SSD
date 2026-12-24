@@ -975,3 +975,67 @@ async def test_admin_role_can_mutate(client):
     )
     assert updated.status_code == 200
     assert updated.json()["nombre"] == "Admin Updated"
+
+
+@pytest.mark.asyncio
+async def test_producto_preserves_ampersand_and_rejects_unsafe_imagen_url(client):
+    _, headers = await seed_manager()
+
+    bad = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(imagen_url="javascript:alert(1)"),
+    )
+    assert bad.status_code == 400
+
+    bad_data = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(imagen_url="data:image/svg+xml,<svg/>"),
+    )
+    assert bad_data.status_code == 400
+
+    ok = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(
+            nombre="Mac & Cheese",
+            descripcion="<b>Cremoso</b> & casero",
+            imagen_url="https://example.com/mac.png?w=800&q=80",
+        ),
+    )
+    assert ok.status_code == 201
+    body = ok.json()
+    assert body["nombre"] == "Mac & Cheese"
+    assert body["descripcion"] == "Cremoso & casero"
+    assert body["imagen_url"] == "https://example.com/mac.png?w=800&q=80"
+
+
+@pytest.mark.asyncio
+async def test_productos_edge_case_query_and_path_bounds_return_400(client):
+    _, headers = await seed_manager()
+
+    superscript = await client.get(PRODUCTS_BASE, params={"excluir_alergenos": "²"})
+    assert superscript.status_code == 400
+
+    overflow_allergen = await client.get(
+        PRODUCTS_BASE,
+        params={"excluir_alergenos": "9223372036854775808"},
+    )
+    assert overflow_allergen.status_code == 400
+
+    too_many_allergens = await client.get(
+        PRODUCTS_BASE,
+        params={"excluir_alergenos": ",".join(str(i) for i in range(1, 52))},
+    )
+    assert too_many_allergens.status_code == 400
+
+    big_id = await client.get(f"{PRODUCTS_BASE}/9223372036854775808")
+    assert big_id.status_code == 400
+
+    big_stock = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(stock_cantidad=2_147_483_648),
+    )
+    assert big_stock.status_code == 400

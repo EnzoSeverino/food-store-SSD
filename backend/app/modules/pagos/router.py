@@ -3,10 +3,11 @@ from __future__ import annotations
 import inspect
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, status
 
 from app.core.config import get_settings
 from app.core.uow import UnitOfWork
+from app.shared.schemas import INT64_MAX
 from app.modules.pagos.gateway import (
     MercadoPagoGateway,
     MercadoPagoNotConfiguredError,
@@ -115,7 +116,7 @@ async def post_webhook(request: Request, background_tasks: BackgroundTasks) -> d
 
 @router.get("/{pedido_id}", response_model=PagoRead)
 async def get_pago(
-    pedido_id: int,
+    pedido_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> PagoRead:
     async with UnitOfWork() as uow:

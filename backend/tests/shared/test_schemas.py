@@ -36,6 +36,47 @@ def test_control_chars_removed():
     assert sanitize_text("ab\x00cd") == "abcd"
 
 
+def test_sanitize_text_preserves_ampersand_without_decoding_tags():
+    assert sanitize_text("Mac & Cheese") == "Mac & Cheese"
+    assert sanitize_text("<b>Mac</b> & Cheese") == "Mac & Cheese"
+    assert "<script>" not in sanitize_text("&lt;script&gt;alert(1)&lt;/script&gt;")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://example.com/img.png",
+        "https://cdn.example.com/img.jpg?w=800&q=80",
+    ],
+)
+def test_validate_http_url_accepts_http_and_https_preserving_query_params(url):
+    from app.shared.sanitize import validate_http_url
+
+    assert validate_http_url(url) == url
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "",
+        "   ",
+        "javascript:alert(1)",
+        "data:image/svg+xml,<svg/>",
+        "ftp://example.com/a.jpg",
+        "/relative/img.png",
+        "https://example.com/a b.png",
+        "https://example.com/a\x00b.png",
+        "https://",
+        "https://example.com/" + "a" * 500,
+    ],
+)
+def test_validate_http_url_rejects_unsafe_or_malformed_urls(bad_url):
+    from app.shared.sanitize import validate_http_url
+
+    with pytest.raises(ValueError):
+        validate_http_url(bad_url)
+
+
 def test_password_preserves_spaces():
     m = CredIn.model_validate({"password": "  clave  "})
     assert m.password == "  clave  "

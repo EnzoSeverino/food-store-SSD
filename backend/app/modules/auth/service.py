@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.security import (
     access_token_expires_in,
@@ -50,14 +51,17 @@ async def register_user(uow: UnitOfWork, data: RegisterRequest) -> tuple[Usuario
     if existing is not None:
         raise ConflictError("Email already registered")
 
-    user = await uow.usuarios.create(
-        Usuario(
-            nombre=data.nombre,
-            apellido=data.apellido,
-            email=data.email,
-            password_hash=hash_password(data.password),
+    try:
+        user = await uow.usuarios.create(
+            Usuario(
+                nombre=data.nombre,
+                apellido=data.apellido,
+                email=data.email,
+                password_hash=hash_password(data.password),
+            )
         )
-    )
+    except IntegrityError as exc:
+        raise ConflictError("Email already registered") from exc
     await uow.usuarios_roles.create(UsuarioRol(usuario_id=user.id, rol_codigo=CLIENT_ROLE))
     return user, [CLIENT_ROLE]
 

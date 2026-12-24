@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from decimal import Decimal
 
-from sqlalchemy import delete, func, literal, select, update
+from sqlalchemy import any_, delete, func, literal, not_, select, update
+from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -27,17 +28,24 @@ class ProductoRepository(BaseRepository[Producto]):
         return await self.get_by_id(producto_id, incluir_eliminados=False)
 
     def _category_subtree(self, categoria_id: int):
-        """Recursive CTE over active categories rooted at categoria_id."""
+        """Recursive CTE over active categories rooted at categoria_id with cycle guard."""
         subtree = (
-            select(Categoria.id.label("id"))
+            select(
+                Categoria.id.label("id"),
+                array([Categoria.id]).label("path"),
+            )
             .where(Categoria.id == categoria_id, Categoria.deleted_at.is_(None))
             .cte(name="categoria_subtree", recursive=True)
         )
         child = aliased(Categoria)
         return subtree.union_all(
-            select(child.id).where(
+            select(
+                child.id,
+                func.array_append(subtree.c.path, child.id),
+            ).where(
                 child.padre_id == subtree.c.id,
                 child.deleted_at.is_(None),
+                not_(child.id == any_(subtree.c.path)),
             )
         )
 

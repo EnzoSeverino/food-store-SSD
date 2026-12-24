@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 
@@ -10,7 +11,11 @@ from app.modules.ingredientes.repository import IngredienteRepository
 from app.modules.productos.model import Producto
 from app.modules.productos.repository import ProductoRepository
 from app.shared.errors import ConflictError, InputValidationError, NotFoundError
-from app.shared.sanitize import sanitize_text
+from app.shared.sanitize import sanitize_text, validate_http_url
+from app.shared.schemas import INT32_MAX, INT32_MIN, INT64_MAX
+
+_ASCII_DIGITS_RE = re.compile(r"^[0-9]+$")
+MAX_EXCLUIR_ALERGENOS = 50
 
 
 def _repo(uow: UnitOfWork) -> ProductoRepository:
@@ -83,11 +88,24 @@ def _normalize_price_bound(value: Decimal | None, *, field: str) -> Decimal | No
     return bound
 
 
-def _validate_stock_cantidad(cantidad: int) -> None:
-    if isinstance(cantidad, bool) or not isinstance(cantidad, int) or cantidad < 0:
+def _normalize_imagen_url(value: str) -> str:
+    try:
+        return validate_http_url(value, max_length=500)
+    except ValueError as exc:
         raise InputValidationError(
-            "Stock quantity must be a non-negative integer.",
-            errors=[{"field": "stock_cantidad", "message": "Stock quantity must be a non-negative integer."}],
+            str(exc),
+            errors=[{"field": "imagen_url", "message": str(exc)}],
+        ) from exc
+
+
+def _validate_stock_cantidad(cantidad: int) -> None:
+    if isinstance(cantidad, bool) or not isinstance(cantidad, int) or cantidad < 0 or cantidad > INT32_MAX:
+        raise InputValidationError(
+            f"Stock quantity must be an integer between 0 and {INT32_MAX}.",
+            errors=[{
+                "field": "stock_cantidad",
+                "message": f"Stock quantity must be an integer between 0 and {INT32_MAX}.",
+            }],
         )
 
 
@@ -95,10 +113,19 @@ def parse_excluir_alergenos(raw: str | None) -> list[int]:
     """Parse a comma-separated list of positive ingredient ids for allergen exclusion."""
     if raw is None or not raw.strip():
         return []
+    parts = raw.split(",")
+    if len(parts) > MAX_EXCLUIR_ALERGENOS:
+        raise InputValidationError(
+            f"excluir_alergenos must contain at most {MAX_EXCLUIR_ALERGENOS} identifiers.",
+            errors=[{
+                "field": "excluir_alergenos",
+                "message": f"excluir_alergenos must contain at most {MAX_EXCLUIR_ALERGENOS} identifiers.",
+            }],
+        )
     parsed: list[int] = []
-    for part in raw.split(","):
+    for part in parts:
         value = part.strip()
-        if not value or not value.isdigit():
+        if not value or not _ASCII_DIGITS_RE.fullmatch(value):
             raise InputValidationError(
                 "excluir_alergenos must be a comma-separated list of positive integers.",
                 errors=[{
@@ -107,12 +134,12 @@ def parse_excluir_alergenos(raw: str | None) -> list[int]:
                 }],
             )
         numero = int(value)
-        if numero <= 0:
+        if numero <= 0 or numero > INT64_MAX:
             raise InputValidationError(
-                "excluir_alergenos must contain positive integers.",
+                "excluir_alergenos must contain positive 64-bit integers.",
                 errors=[{
                     "field": "excluir_alergenos",
-                    "message": "excluir_alergenos must contain positive integers.",
+                    "message": "excluir_alergenos must contain positive 64-bit integers.",
                 }],
             )
         parsed.append(numero)
@@ -344,7 +371,7 @@ async def create_product(
     repo = _repo(uow)
     clean_nombre = _normalize_text(nombre, field="nombre", max_length=150)
     clean_descripcion = _normalize_text(descripcion, field="descripcion", max_length=2000)
-    clean_imagen_url = _normalize_text(imagen_url, field="imagen_url", max_length=500)
+    clean_imagen_url = _normalize_imagen_url(imagen_url)
     clean_precio = _normalize_precio(precio_base)
     _validate_stock_cantidad(stock_cantidad)
 
@@ -364,10 +391,13 @@ async def create_product(
     except IntegrityError as exc:
         raise ConflictError("Product could not be created due to a constraint conflict.") from exc
 
-    if cat_entries:
-        await repo.replace_categories(created.id, cat_entries)
-    if ing_entries:
-        await repo.replace_ingredients(created.id, ing_entries)
+    try:
+        if cat_entries:
+            await repo.replace_categories(created.id, cat_entries)
+        if ing_entries:
+            await repo.replace_ingredients(created.id, ing_entries)
+    except IntegrityError as exc:
+        raise ConflictError("Product relations could not be updated due to a constraint conflict.") from exc
     return await _management_detail(repo, created)
 
 
@@ -387,7 +417,7 @@ async def update_product(
     producto = await _get_active_product_or_404(repo, producto_id)
     clean_nombre = _normalize_text(nombre, field="nombre", max_length=150)
     clean_descripcion = _normalize_text(descripcion, field="descripcion", max_length=2000)
-    clean_imagen_url = _normalize_text(imagen_url, field="imagen_url", max_length=500)
+    clean_imagen_url = _normalize_imagen_url(imagen_url)
     clean_precio = _normalize_precio(precio_base)
 
     cat_entries = None
@@ -410,10 +440,13 @@ async def update_product(
     except IntegrityError as exc:
         raise ConflictError("Product could not be updated due to a constraint conflict.") from exc
 
-    if cat_entries is not None:
-        await repo.replace_categories(producto_id, cat_entries)
-    if ing_entries is not None:
-        await repo.replace_ingredients(producto_id, ing_entries)
+    try:
+        if cat_entries is not None:
+            await repo.replace_categories(producto_id, cat_entries)
+        if ing_entries is not None:
+            await repo.replace_ingredients(producto_id, ing_entries)
+    except IntegrityError as exc:
+        raise ConflictError("Product relations could not be updated due to a constraint conflict.") from exc
     return await _management_detail(repo, updated)
 
 
@@ -432,7 +465,10 @@ async def replace_product_categories(
     repo = _repo(uow)
     producto = await _get_active_product_or_404(repo, producto_id)
     entries = await _validate_category_entries(uow, categorias)
-    await repo.replace_categories(producto_id, entries)
+    try:
+        await repo.replace_categories(producto_id, entries)
+    except IntegrityError as exc:
+        raise ConflictError("Product categories could not be updated due to a constraint conflict.") from exc
     return await _management_detail(repo, producto)
 
 
@@ -445,7 +481,10 @@ async def replace_product_ingredients(
     repo = _repo(uow)
     producto = await _get_active_product_or_404(repo, producto_id)
     entries = await _validate_ingredient_entries(uow, repo, producto_id, ingredientes)
-    await repo.replace_ingredients(producto_id, entries)
+    try:
+        await repo.replace_ingredients(producto_id, entries)
+    except IntegrityError as exc:
+        raise ConflictError("Product ingredients could not be updated due to a constraint conflict.") from exc
     return await _management_detail(repo, producto)
 
 
@@ -469,6 +508,11 @@ async def adjust_product_stock(
         raise InputValidationError(
             "Stock quantity must be an integer.",
             errors=[{"field": "cantidad", "message": "Stock quantity must be an integer."}],
+        )
+    if cantidad < INT32_MIN or cantidad > INT32_MAX:
+        raise InputValidationError(
+            f"Stock quantity must be between {INT32_MIN} and {INT32_MAX}.",
+            errors=[{"field": "cantidad", "message": f"Stock quantity must be between {INT32_MIN} and {INT32_MAX}."}],
         )
     if operacion == "absoluto":
         if cantidad < 0:

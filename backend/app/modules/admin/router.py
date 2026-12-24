@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.uow import UnitOfWork
+from app.shared.schemas import INT64_MAX
 from app.modules.admin.schemas import (
     ActualizarUsuarioAdminRequest,
     CambiarEstadoUsuarioRequest,
@@ -47,8 +48,8 @@ async def get_usuarios(
 
 @router.put("/usuarios/{usuario_id}", response_model=UsuarioAdminRead)
 async def put_usuario(
-    usuario_id: int,
     body: ActualizarUsuarioAdminRequest,
+    usuario_id: int = Path(gt=0, le=INT64_MAX),
     actor: AuthenticatedUser = Depends(require_role(ADMIN_ROLES)),
 ) -> UsuarioAdminRead:
     async with UnitOfWork() as uow:
@@ -57,8 +58,8 @@ async def put_usuario(
 
 @router.patch("/usuarios/{usuario_id}/estado", response_model=UsuarioAdminRead)
 async def patch_usuario_estado(
-    usuario_id: int,
     body: CambiarEstadoUsuarioRequest,
+    usuario_id: int = Path(gt=0, le=INT64_MAX),
     actor: AuthenticatedUser = Depends(require_role(ADMIN_ROLES)),
 ) -> UsuarioAdminRead:
     async with UnitOfWork() as uow:

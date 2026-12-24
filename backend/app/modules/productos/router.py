@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.core.uow import UnitOfWork
+from app.shared.schemas import INT64_MAX
 from app.modules.productos.schemas import (
     ManagementProductDetail,
     ManagementProductListResponse,
@@ -49,7 +50,7 @@ def _is_management(current_user: AuthenticatedUser | None) -> bool:
 async def get_productos(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
-    categoria: int | None = Query(default=None),
+    categoria: int | None = Query(default=None, gt=0, le=INT64_MAX),
     busqueda: str | None = Query(default=None, max_length=100),
     precio_min: Decimal | None = Query(default=None, ge=0, max_digits=10, decimal_places=2),
     precio_max: Decimal | None = Query(default=None, ge=0, max_digits=10, decimal_places=2),
@@ -83,7 +84,7 @@ async def get_productos_alergenos() -> list[PublicAllergenResponse]:
 
 @router.get("/{producto_id}", response_model=PublicProductDetail | ManagementProductDetail)
 async def get_producto(
-    producto_id: int,
+    producto_id: int = Path(gt=0, le=INT64_MAX),
     incluir_eliminados: bool = Query(default=False),
     current_user: AuthenticatedUser | None = Depends(get_optional_current_user),
 ) -> PublicProductDetail | ManagementProductDetail:
@@ -123,7 +124,10 @@ async def post_producto(body: ProductCreateRequest) -> ManagementProductDetail:
     response_model=ManagementProductDetail,
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
-async def put_producto(producto_id: int, body: ProductUpdateRequest) -> ManagementProductDetail:
+async def put_producto(
+    body: ProductUpdateRequest,
+    producto_id: int = Path(gt=0, le=INT64_MAX),
+) -> ManagementProductDetail:
     async with UnitOfWork() as uow:
         return await update_product(
             uow,
@@ -151,7 +155,7 @@ async def put_producto(producto_id: int, body: ProductUpdateRequest) -> Manageme
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
-async def remove_producto(producto_id: int) -> Response:
+async def remove_producto(producto_id: int = Path(gt=0, le=INT64_MAX)) -> Response:
     async with UnitOfWork() as uow:
         await delete_product(uow, producto_id=producto_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -163,8 +167,8 @@ async def remove_producto(producto_id: int) -> Response:
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
 async def put_producto_categorias(
-    producto_id: int,
     body: ProductCategoriesReplaceRequest,
+    producto_id: int = Path(gt=0, le=INT64_MAX),
 ) -> ManagementProductDetail:
     async with UnitOfWork() as uow:
         return await replace_product_categories(
@@ -180,8 +184,8 @@ async def put_producto_categorias(
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
 async def put_producto_ingredientes(
-    producto_id: int,
     body: ProductIngredientsReplaceRequest,
+    producto_id: int = Path(gt=0, le=INT64_MAX),
 ) -> ManagementProductDetail:
     async with UnitOfWork() as uow:
         return await replace_product_ingredients(
@@ -197,8 +201,8 @@ async def put_producto_ingredientes(
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
 async def patch_producto_disponibilidad(
-    producto_id: int,
     body: ProductAvailabilityRequest,
+    producto_id: int = Path(gt=0, le=INT64_MAX),
 ) -> ManagementProductDetail:
     async with UnitOfWork() as uow:
         return await set_product_availability(
@@ -214,8 +218,8 @@ async def patch_producto_disponibilidad(
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
 async def patch_producto_stock(
-    producto_id: int,
     body: ProductStockRequest,
+    producto_id: int = Path(gt=0, le=INT64_MAX),
 ) -> ManagementProductDetail:
     async with UnitOfWork() as uow:
         return await adjust_product_stock(

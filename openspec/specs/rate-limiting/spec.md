@@ -50,6 +50,10 @@ El endpoint `POST /api/v1/users/me/password` SHALL aceptar como máximo 5 petici
 
 Una respuesta `429` SHALL usar el envelope de error estǭndar e incluir la cabecera `Retry-After` con los segundos de espera recomendados para esa ventana. El `type` MUST identificar el error de l��mite de tasa.
 
+### Requirement: Límite global y backend configurable
+
+La API SHALL aplicar un límite global por defecto (`RATE_LIMIT_DEFAULT`, valor por defecto `200/minute`) y permitir configurar el almacenamiento (`RATE_LIMIT_STORAGE_URI`, por defecto `memory://`, compatible con `redis://`). Detrás de proxies declarados en `TRUSTED_PROXIES`, la IP del cliente SHALL resolverse desde `X-Forwarded-For` de derecha a izquierda ignorando proxies confiables; cuando la IP de origen no pertenece a `TRUSTED_PROXIES`, `X-Forwarded-For` MUST ignorarse.
+
 #### Scenario: Cabecera de reintento
 - **WHEN** se supera cualquier l��mite de autenticaci��n
 - **THEN** la respuesta incluye `Retry-After` con un valor entero de segundos mayor que cero

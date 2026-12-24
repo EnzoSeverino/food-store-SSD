@@ -1,8 +1,9 @@
 ﻿from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Path, Response, status
 
 from app.core.uow import UnitOfWork
+from app.shared.schemas import INT64_MAX
 from app.modules.categorias.schemas import (
     CategoryCreateRequest,
     CategoryResponse,
@@ -45,7 +46,10 @@ async def post_category(body: CategoryCreateRequest) -> CategoryResponse:
     response_model=CategoryResponse,
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
-async def put_category(categoria_id: int, body: CategoryUpdateRequest) -> CategoryResponse:
+async def put_category(
+    body: CategoryUpdateRequest,
+    categoria_id: int = Path(gt=0, le=INT64_MAX),
+) -> CategoryResponse:
     async with UnitOfWork() as uow:
         return await update_category(
             uow,
@@ -60,7 +64,7 @@ async def put_category(categoria_id: int, body: CategoryUpdateRequest) -> Catego
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
-async def remove_category(categoria_id: int) -> Response:
+async def remove_category(categoria_id: int = Path(gt=0, le=INT64_MAX)) -> Response:
     async with UnitOfWork() as uow:
         await delete_category(uow, categoria_id=categoria_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

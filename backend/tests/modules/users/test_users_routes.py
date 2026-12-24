@@ -302,3 +302,19 @@ async def test_patch_me_keeps_refresh_tokens_when_email_is_unchanged(client):
         json={"refresh_token": tokens["refresh_token"]},
     )
     assert refreshed.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_patch_me_sanitizes_html_and_control_chars(client):
+    user_id = await seed_user(email="san@example.com")
+
+    response = await client.patch(
+        f"{USERS_BASE}/me",
+        headers=auth_headers(user_id, "san@example.com"),
+        json={"nombre": "<i>Ada</i>\x00", "apellido": "Lovelace & Co\u202e", "email": "san@example.com"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["nombre"] == "Ada"
+    assert body["apellido"] == "Lovelace & Co"

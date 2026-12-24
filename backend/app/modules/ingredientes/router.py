@@ -1,8 +1,9 @@
 ﻿from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.core.uow import UnitOfWork
+from app.shared.schemas import INT64_MAX
 from app.modules.ingredientes.schemas import (
     IngredientCreateRequest,
     IngredientListResponse,
@@ -53,7 +54,10 @@ async def post_ingredient(body: IngredientCreateRequest) -> IngredientResponse:
     response_model=IngredientResponse,
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
-async def put_ingredient(ingrediente_id: int, body: IngredientUpdateRequest) -> IngredientResponse:
+async def put_ingredient(
+    body: IngredientUpdateRequest,
+    ingrediente_id: int = Path(gt=0, le=INT64_MAX),
+) -> IngredientResponse:
     async with UnitOfWork() as uow:
         return await update_ingredient(
             uow,
@@ -68,7 +72,7 @@ async def put_ingredient(ingrediente_id: int, body: IngredientUpdateRequest) -> 
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
 )
-async def remove_ingredient(ingrediente_id: int) -> Response:
+async def remove_ingredient(ingrediente_id: int = Path(gt=0, le=INT64_MAX)) -> Response:
     async with UnitOfWork() as uow:
         await delete_ingredient(uow, ingrediente_id=ingrediente_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

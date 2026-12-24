@@ -6,25 +6,33 @@ from typing import Literal
 
 from pydantic import Field, field_serializer, field_validator
 
-from app.shared.schemas import BaseSchema, SanitizedStr, StrictIntField
+from app.shared.schemas import (
+    BaseSchema,
+    HttpUrlStr,
+    INT32_MAX,
+    INT32_MIN,
+    INT64_MAX,
+    SanitizedStr,
+    StrictIntField,
+)
 
 
 class ProductCategoryLink(BaseSchema):
-    categoria_id: int = Field(gt=0)
+    categoria_id: int = Field(gt=0, le=INT64_MAX)
     es_principal: bool = False
 
 
 class ProductIngredientLink(BaseSchema):
-    ingrediente_id: int = Field(gt=0)
+    ingrediente_id: int = Field(gt=0, le=INT64_MAX)
     es_removible: bool = True
 
 
 class ProductCreateRequest(BaseSchema):
     nombre: SanitizedStr = Field(min_length=1, max_length=150)
     descripcion: SanitizedStr = Field(min_length=1, max_length=2000)
-    imagen_url: SanitizedStr = Field(min_length=1, max_length=500)
+    imagen_url: HttpUrlStr = Field(min_length=1, max_length=500)
     precio_base: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
-    stock_cantidad: StrictIntField = Field(default=0, ge=0)
+    stock_cantidad: StrictIntField = Field(default=0, ge=0, le=INT32_MAX)
     disponible: bool = True
     categorias: list[ProductCategoryLink] = Field(default_factory=list)
     ingredientes: list[ProductIngredientLink] = Field(default_factory=list)
@@ -33,7 +41,7 @@ class ProductCreateRequest(BaseSchema):
 class ProductUpdateRequest(BaseSchema):
     nombre: SanitizedStr = Field(min_length=1, max_length=150)
     descripcion: SanitizedStr = Field(min_length=1, max_length=2000)
-    imagen_url: SanitizedStr = Field(min_length=1, max_length=500)
+    imagen_url: HttpUrlStr = Field(min_length=1, max_length=500)
     precio_base: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     disponible: bool | None = None
     categorias: list[ProductCategoryLink] | None = None
@@ -54,7 +62,7 @@ class ProductAvailabilityRequest(BaseSchema):
 
 class ProductStockRequest(BaseSchema):
     operacion: Literal["incremento", "absoluto"] = "incremento"
-    cantidad: StrictIntField
+    cantidad: StrictIntField = Field(ge=INT32_MIN, le=INT32_MAX)
 
     @field_validator("cantidad")
     @classmethod

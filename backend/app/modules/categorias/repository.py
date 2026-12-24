@@ -1,19 +1,35 @@
 ﻿from __future__ import annotations
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.categorias.model import Categoria
 from app.modules.productos.model import Producto, ProductoCategoria
 from app.shared.repositories.base import BaseRepository
 
+_CATEGORY_HIERARCHY_LOCK_KEY = 4_815_162_343
+
 
 class CategoriaRepository(BaseRepository[Categoria]):
     def __init__(self, session: AsyncSession):
         super().__init__(session, Categoria)
 
+    async def lock_hierarchy(self) -> None:
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(_CATEGORY_HIERARCHY_LOCK_KEY))
+        )
+
     async def get_by_id_active(self, categoria_id: int) -> Categoria | None:
         return await self.get_by_id(categoria_id, incluir_eliminados=False)
+
+    async def get_by_id_active_for_update(self, categoria_id: int) -> Categoria | None:
+        stmt = (
+            select(Categoria)
+            .where(Categoria.id == categoria_id, Categoria.deleted_at.is_(None))
+            .with_for_update()
+        )
+        result = await self.session.execute(stmt)
+        return result.scalars().first()
 
     async def list_active_children(self, categoria_id: int) -> list[Categoria]:
         stmt = (
@@ -60,7 +76,7 @@ class CategoriaRepository(BaseRepository[Categoria]):
     ) -> Categoria | None:
         stmt = select(Categoria).where(
             Categoria.deleted_at.is_(None),
-            Categoria.nombre.ilike(nombre),
+            func.lower(Categoria.nombre) == nombre.lower(),
         )
         if padre_id is None:
             stmt = stmt.where(Categoria.padre_id.is_(None))
@@ -76,14 +92,14 @@ class CategoriaRepository(BaseRepository[Categoria]):
         sql = text(
             """
             WITH RECURSIVE subtree AS (
-                SELECT id, padre_id
+                SELECT id, padre_id, ARRAY[id] AS path
                 FROM categorias
                 WHERE id = :ancestor_id AND deleted_at IS NULL
                 UNION ALL
-                SELECT c.id, c.padre_id
+                SELECT c.id, c.padre_id, s.path || c.id
                 FROM categorias c
                 INNER JOIN subtree s ON c.padre_id = s.id
-                WHERE c.deleted_at IS NULL
+                WHERE c.deleted_at IS NULL AND NOT (c.id = ANY(s.path))
             )
             SELECT 1 FROM subtree WHERE id = :candidate_id LIMIT 1
             """
@@ -107,7 +123,7 @@ class CategoriaRepository(BaseRepository[Categoria]):
                 SELECT c.id, c.nombre, c.padre_id, t.path || c.id
                 FROM categorias c
                 INNER JOIN tree t ON c.padre_id = t.id
-                WHERE c.deleted_at IS NULL
+                WHERE c.deleted_at IS NULL AND NOT (c.id = ANY(t.path))
             )
             SELECT id, nombre, padre_id
             FROM tree

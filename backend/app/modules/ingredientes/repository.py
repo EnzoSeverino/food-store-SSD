@@ -1,6 +1,6 @@
 ﻿from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ingredientes.model import Ingrediente
@@ -52,7 +52,7 @@ class IngredienteRepository(BaseRepository[Ingrediente]):
     ) -> Ingrediente | None:
         stmt = select(Ingrediente).where(
             Ingrediente.deleted_at.is_(None),
-            Ingrediente.nombre.ilike(nombre),
+            func.lower(Ingrediente.nombre) == nombre.lower(),
         )
         if exclude_id is not None:
             stmt = stmt.where(Ingrediente.id != exclude_id)

@@ -82,3 +82,24 @@ def test_bcrypt_rounds_rejects_out_of_range_values():
         Settings(_env_file=None, **_base(BCRYPT_ROUNDS=3))
     with pytest.raises(ValidationError):
         Settings(_env_file=None, **_base(BCRYPT_ROUNDS=32))
+
+
+def test_environment_docs_and_rate_limit_defaults(monkeypatch):
+    for var in ("ENVIRONMENT", "ENABLE_DOCS", "RATE_LIMIT_STORAGE_URI", "RATE_LIMIT_DEFAULT", "TRUSTED_PROXIES"):
+        monkeypatch.delenv(var, raising=False)
+    settings = Settings(_env_file=None, **_base())
+
+    assert settings.ENVIRONMENT == "development"
+    assert settings.docs_enabled is True
+    assert settings.RATE_LIMIT_STORAGE_URI == "memory://"
+    assert settings.RATE_LIMIT_DEFAULT == "200/minute"
+    assert settings.TRUSTED_PROXIES == []
+
+    prod = Settings(_env_file=None, **_base(ENVIRONMENT="production"))
+    assert prod.docs_enabled is False
+
+    prod_docs = Settings(_env_file=None, **_base(ENVIRONMENT="production", ENABLE_DOCS=True))
+    assert prod_docs.docs_enabled is True
+
+    proxies = Settings(_env_file=None, **_base(TRUSTED_PROXIES="10.0.0.0/8, 172.16.0.1"))
+    assert proxies.TRUSTED_PROXIES == ["10.0.0.0/8", "172.16.0.1"]

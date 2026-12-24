@@ -53,7 +53,7 @@ class PedidoRepository(BaseRepository[Pedido]):
         if desde is not None:
             start = datetime.combine(desde, time.min, tzinfo=timezone.utc)
             filters.append(Pedido.created_at >= start)
-        if hasta is not None:
+        if hasta is not None and hasta < date.max:
             end = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=timezone.utc)
             filters.append(Pedido.created_at < end)
         if busqueda:
