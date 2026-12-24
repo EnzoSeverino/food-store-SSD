@@ -149,7 +149,7 @@ async def test_deactivated_account_cannot_refresh_with_previous_token(client):
 
 
 @pytest.mark.asyncio
-async def test_deactivated_stock_user_gets_public_product_view_only(client):
+async def test_deactivated_stock_user_token_returns_401_on_productos(client):
     from decimal import Decimal
     from app.modules.productos.model import Producto
 
@@ -190,7 +190,12 @@ async def test_deactivated_stock_user_gets_public_product_view_only(client):
         "/api/v1/productos",
         headers={"Authorization": f"Bearer {access_token}"},
     )
-    assert res.status_code == 200
-    items = res.json()["items"]
+    assert res.status_code == 401
+    assert res.headers.get("www-authenticate") == "Bearer"
+    assert res.json()["detail"] == "Cuenta desactivada"
+
+    anon = await client.get("/api/v1/productos")
+    assert anon.status_code == 200
+    items = anon.json()["items"]
     assert [item["id"] for item in items] == [active_prod.id]
     assert "stock_cantidad" not in items[0]

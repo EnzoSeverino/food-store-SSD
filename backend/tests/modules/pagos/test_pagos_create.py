@@ -29,6 +29,8 @@ PAGO_FIELDS = {
     "mp_status_detail",
     "external_reference",
     "monto",
+    "requiere_reembolso",
+    "incidencia_motivo",
     "created_at",
     "updated_at",
 }
@@ -393,3 +395,197 @@ async def test_service_raises_not_configured_when_gateway_is_none():
             actor=actor,
             data=CrearPagoRequest(**_payload(1)),
         )
+
+
+@pytest.mark.asyncio
+async def test_payment_type_id_passed_to_gateway_and_invalid_rejected(client, pagos_app):
+    user_id, _, pedido = await _setup()
+    fake = FakeMercadoPagoGateway(status="pending", status_detail=None)
+    _override(pagos_app, fake)
+    headers = auth_headers(user_id, _email("debit"), roles=("CLIENT",))
+
+    bad = await client.post(
+        f"{PAGOS_BASE}/crear",
+        json=_payload(pedido.id, payment_type_id="crypto"),
+        headers=headers,
+    )
+    assert bad.status_code == 400
+    assert fake.crear_calls == []
+
+    ok = await client.post(
+        f"{PAGOS_BASE}/crear",
+        json=_payload(pedido.id, payment_type_id="debit_card"),
+        headers=headers,
+    )
+    assert ok.status_code == 201
+    assert fake.crear_calls[0]["payment_type_id"] == "debit_card"
+
+
+@pytest.mark.asyncio
+async def test_insufficient_stock_before_gateway_returns_409_without_calling_mp(client, pagos_app):
+    user_id, product, pedido = await _setup(stock=1, cantidad=2)
+    fake = FakeMercadoPagoGateway()
+    _override(pagos_app, fake)
+
+    response = await client.post(
+        f"{PAGOS_BASE}/crear",
+        json=_payload(pedido.id),
+        headers=auth_headers(user_id, _email("nostock"), roles=("CLIENT",)),
+    )
+
+    assert response.status_code == 409
+    assert fake.crear_calls == []
+    _, _, pagos = await _order_state(pedido.id)
+    assert pagos == []
+    assert product.stock_cantidad == 1
+
+
+@pytest.mark.asyncio
+async def test_existing_approved_payment_blocks_new_attempt_with_409(client, pagos_app):
+    user_id, _, pedido = await _setup()
+    async with UnitOfWork() as uow:
+        await uow.pagos.create(
+            Pago(
+                pedido_id=pedido.id,
+                mp_payment_id="ORD-ALREADY-APPROVED",
+                mp_status="approved",
+                external_reference=str(pedido.id),
+                monto=pedido.total,
+                idempotency_key="already-approved-key",
+            )
+        )
+    fake = FakeMercadoPagoGateway()
+    _override(pagos_app, fake)
+
+    response = await client.post(
+        f"{PAGOS_BASE}/crear",
+        json=_payload(pedido.id),
+        headers=auth_headers(user_id, _email("dup"), roles=("CLIENT",)),
+    )
+
+    assert response.status_code == 409
+    assert fake.crear_calls == []
+
+
+@pytest.mark.asyncio
+async def test_gateway_timeout_keeps_attempt_in_process_and_blocks_double_charge(client, pagos_app):
+    from app.modules.pagos.gateway import MercadoPagoTimeoutError
+    from app.modules.pagos.service import GATEWAY_TIMEOUT_DETAIL
+
+    user_id, _, pedido = await _setup()
+    fake = FakeMercadoPagoGateway(error=MercadoPagoTimeoutError("read timed out"))
+    _override(pagos_app, fake)
+    headers = auth_headers(user_id, _email("timeout"), roles=("CLIENT",))
+
+    first = await client.post(f"{PAGOS_BASE}/crear", json=_payload(pedido.id), headers=headers)
+    assert first.status_code == 502
+
+    _, _, pagos = await _order_state(pedido.id)
+    assert len(pagos) == 1
+    assert pagos[0].mp_status == "in_process"
+    assert pagos[0].mp_status_detail == GATEWAY_TIMEOUT_DETAIL
+
+    # Retry while uncertain attempt is active MUST be blocked with 409.
+    second = await client.post(f"{PAGOS_BASE}/crear", json=_payload(pedido.id), headers=headers)
+    assert second.status_code == 409
+    assert len(fake.crear_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_stock_conflict_after_approval_marks_requiere_reembolso(client, pagos_app):
+    from app.modules.pagos.gateway import MercadoPagoOrderResult
+
+    user_id, product, pedido = await _setup(stock=2, cantidad=2)
+
+    class StockRacingGateway(FakeMercadoPagoGateway):
+        async def crear_orden(self, **kwargs):
+            # Simulate another order consuming stock while MP processes the card.
+            async with UnitOfWork() as uow:
+                p = await uow.productos.get_by_id(product.id)
+                await uow.productos.update(p, {"stock_cantidad": 0})
+            self.crear_calls.append(kwargs)
+            return MercadoPagoOrderResult(
+                id="ORD-RACE-STOCK",
+                status="approved",
+                status_detail="accredited",
+                external_reference=str(kwargs["pedido_id"]),
+                monto=kwargs["monto"],
+            )
+
+    _override(pagos_app, StockRacingGateway())
+
+    response = await client.post(
+        f"{PAGOS_BASE}/crear",
+        json=_payload(pedido.id),
+        headers=auth_headers(user_id, _email("race"), roles=("CLIENT",)),
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["mp_status"] == "approved"
+    assert body["requiere_reembolso"] is True
+    assert "Insufficient stock" in (body["incidencia_motivo"] or "")
+
+    pedido_db, history, pagos = await _order_state(pedido.id)
+    assert pedido_db is not None and pedido_db.estado_codigo == "PENDIENTE"
+    assert len(history) == 1
+    assert pagos[0].requiere_reembolso is True
+
+
+@pytest.mark.asyncio
+async def test_late_crear_orden_response_does_not_downgrade_webhook_approved(client, pagos_app):
+    from app.modules.pagos.gateway import MercadoPagoOrderResult
+
+    user_id, _, pedido = await _setup()
+
+    class WebhookWinningGateway(FakeMercadoPagoGateway):
+        async def crear_orden(self, **kwargs):
+            # Simulate webhook marking the pending attempt approved before crear_orden returns.
+            async with UnitOfWork() as uow:
+                active = await uow.pagos.get_active_for_pedido(kwargs["pedido_id"], for_update=True)
+                await uow.pagos.update(
+                    active,
+                    {
+                        "mp_payment_id": "ORD-WIN",
+                        "mp_status": "approved",
+                        "mp_status_detail": "accredited",
+                    },
+                )
+            return MercadoPagoOrderResult(
+                id="ORD-WIN",
+                status="in_process",
+                status_detail="pending_review",
+                external_reference=str(kwargs["pedido_id"]),
+                monto=kwargs["monto"],
+            )
+
+    _override(pagos_app, WebhookWinningGateway())
+
+    response = await client.post(
+        f"{PAGOS_BASE}/crear",
+        json=_payload(pedido.id),
+        headers=auth_headers(user_id, _email("mono"), roles=("CLIENT",)),
+    )
+
+    assert response.status_code == 201
+    assert response.json()["mp_status"] == "approved"
+    assert response.json()["mp_status_detail"] == "accredited"
+    _, _, pagos = await _order_state(pedido.id)
+    assert pagos[0].mp_status == "approved"
+
+
+@pytest.mark.asyncio
+async def test_pagos_crear_is_rate_limited_to_10_per_minute(client, pagos_app):
+    user_id, _, pedido = await _setup(estado="CANCELADO")
+    fake = FakeMercadoPagoGateway()
+    _override(pagos_app, fake)
+    headers = auth_headers(user_id, _email("rl"), roles=("CLIENT",))
+
+    for _ in range(10):
+        resp = await client.post(f"{PAGOS_BASE}/crear", json=_payload(pedido.id), headers=headers)
+        assert resp.status_code == 409
+
+    blocked = await client.post(f"{PAGOS_BASE}/crear", json=_payload(pedido.id), headers=headers)
+    assert blocked.status_code == 429
+    assert blocked.json()["type"] == "urn:foodstore:error:rate-limit"
+    assert int(blocked.headers["retry-after"]) > 0

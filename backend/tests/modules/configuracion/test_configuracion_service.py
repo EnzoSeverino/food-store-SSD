@@ -452,3 +452,32 @@ async def test_obtener_costo_envio_defaults_configured_and_unreadable(db_session
         await uow.configuracion.upsert("costo_envio", "no-es-un-numero", actor_id=admin.id)
     async with UnitOfWork(db_session_factory) as uow:
         assert await obtener_costo_envio(uow) == Decimal("50.00")
+
+
+@pytest.mark.asyncio
+async def test_actualizar_configuracion_repairs_corrupt_row_with_default_value(db_session_factory):
+    first = await _seed_actor(db_session_factory)
+    second = await _seed_actor(
+        db_session_factory,
+        email="repair@example.com",
+        nombre="Grace",
+        apellido="Hopper",
+    )
+    async with UnitOfWork(db_session_factory) as uow:
+        await uow.configuracion.upsert("costo_envio", "abc-corrupto", actor_id=first.id)
+
+    async with UnitOfWork(db_session_factory) as uow:
+        response = await actualizar_configuracion(
+            uow,
+            actor=second.auth,
+            data=_request(("costo_envio", "50.00")),
+        )
+
+    costo = next(item for item in response.items if item.clave == "costo_envio")
+    assert costo.valor == "50.00"
+    assert costo.actualizado_por_id == second.id
+    assert costo.actualizado_por == "Grace Hopper"
+    async with UnitOfWork(db_session_factory) as uow:
+        row = await uow.configuracion.get("costo_envio")
+    assert row is not None and row.valor == "50.00"
+    assert row.actualizado_por_id == second.id

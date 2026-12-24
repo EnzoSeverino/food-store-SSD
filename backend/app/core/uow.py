@@ -13,7 +13,7 @@ from app.modules.direcciones.repository import DireccionRepository
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.metricas.repository import MetricasRepository
 from app.modules.pagos.model import FormaPago
-from app.modules.pagos.repository import PagoRepository
+from app.modules.pagos.repository import PagoRepository, WebhookEventRepository
 from app.modules.pedidos.model import EstadoPedido
 from app.modules.pedidos.repository import (
     DetallePedidoRepository,
@@ -48,6 +48,7 @@ class UnitOfWork:
         self.detalles_pedido: DetallePedidoRepository
         self.historial_estados_pedido: HistorialEstadoPedidoRepository
         self.pagos: PagoRepository
+        self.webhook_events: WebhookEventRepository
         self.metricas: MetricasRepository
         self.configuracion: ConfiguracionRepository
 
@@ -70,6 +71,7 @@ class UnitOfWork:
         self.detalles_pedido = DetallePedidoRepository(self.session)
         self.historial_estados_pedido = HistorialEstadoPedidoRepository(self.session)
         self.pagos = PagoRepository(self.session)
+        self.webhook_events = WebhookEventRepository(self.session)
         self.metricas = MetricasRepository(self.session)
         self.configuracion = ConfiguracionRepository(self.session)
         return self

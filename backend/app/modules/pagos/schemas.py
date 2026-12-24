@@ -10,6 +10,7 @@ from app.modules.pagos.model import Pago
 from app.shared.schemas import BaseSchema, StrictIntField
 
 PagoStatus = Literal["pending", "in_process", "approved", "rejected", "cancelled"]
+PaymentTypeId = Literal["credit_card", "debit_card", "prepaid_card"]
 
 
 def serialize_monto(value: Decimal) -> float:
@@ -20,6 +21,7 @@ class CrearPagoRequest(BaseSchema):
     pedido_id: StrictIntField = Field(gt=0)
     card_token: str = Field(min_length=1, max_length=512)
     payment_method_id: str = Field(min_length=1, max_length=50)
+    payment_type_id: PaymentTypeId = "credit_card"
     installments: StrictIntField = Field(default=1, ge=1, le=36)
     issuer_id: str | None = Field(default=None, max_length=50)
 
@@ -32,6 +34,8 @@ class PagoRead(BaseSchema):
     mp_status_detail: str | None
     external_reference: str
     monto: Decimal
+    requiere_reembolso: bool = False
+    incidencia_motivo: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -52,6 +56,8 @@ def serialize_pago(pago: Pago) -> dict[str, Any]:
         "mp_status_detail": pago.mp_status_detail,
         "external_reference": pago.external_reference,
         "monto": pago.monto,
+        "requiere_reembolso": bool(pago.requiere_reembolso),
+        "incidencia_motivo": pago.incidencia_motivo,
         "created_at": pago.created_at,
         "updated_at": pago.updated_at,
     }

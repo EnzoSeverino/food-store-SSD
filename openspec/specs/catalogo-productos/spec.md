@@ -79,9 +79,19 @@ The system SHALL expose a public `GET /api/v1/productos/alergenos` endpoint retu
 ### Requirement: Management catalog visibility
 The listing and detail endpoints SHALL allow authenticated users with role `STOCK` or `ADMIN` to include unavailable products through `disponible` and soft-deleted products through `incluir_eliminados=true`. Management read responses MUST include `stock_cantidad`, while public responses MUST NOT expose it.
 
+In addition, the system SHALL expose dedicated management read endpoints `GET /api/v1/gestion/productos` and `GET /api/v1/gestion/productos/{id}` requiring `STOCK` or `ADMIN` role (`401` when unauthenticated/expired, `403` for other roles) and always returning the management response schema. On `GET /api/v1/productos` and `GET /api/v1/productos/{id}`, requests **without** an `Authorization` header remain anonymous, while any request that includes an `Authorization` header with an invalid, expired, or deactivated user token MUST respond `401` with `WWW-Authenticate: Bearer` instead of silently downgrading to the public view.
+
 #### Scenario: Manager lists unavailable and deleted products
 - **WHEN** a `STOCK` or `ADMIN` user requests the catalog with `incluir_eliminados=true`
 - **THEN** the response includes soft-deleted products with their management fields, including `stock_cantidad`
+
+#### Scenario: Dedicated management endpoints return stock and reject non-managers
+- **WHEN** a `STOCK` or `ADMIN` user requests `GET /api/v1/gestion/productos` or `GET /api/v1/gestion/productos/{id}`
+- **THEN** the system responds `200` with management fields including `stock_cantidad`, while anonymous/expired requests receive `401` and `CLIENT`/`PEDIDOS` receive `403`
+
+#### Scenario: Expired or invalid Authorization header on public catalog returns 401
+- **WHEN** a request to `GET /api/v1/productos` or `GET /api/v1/productos/{id}` sends an invalid, expired, or deactivated user Bearer token
+- **THEN** the system responds `401` with `WWW-Authenticate: Bearer` instead of returning a downgraded public `200` response
 
 #### Scenario: Non-management user cannot broaden visibility
 - **WHEN** an anonymous or `CLIENT` request includes `disponible=false` or `incluir_eliminados=true`

@@ -8,7 +8,7 @@ Gives the checkout a read-only pre-validation step that detects unavailable prod
 
 ### Requirement: Pre-checkout validation endpoint
 
-The system SHALL expose `POST /api/v1/pedidos/validar` accepting a non-empty `items` list of `{ producto_id, cantidad, exclusiones?, precio_unitario }`. It MUST respond `200` with `valido`, `cambios_precio`, `problemas`, `subtotal`, `costo_envio` (current system configuration value, default `50.00`) and `total`, and MUST NOT create or modify any order, line, history or product row.
+The system SHALL expose `POST /api/v1/pedidos/validar` accepting a non-empty `items` list of `{ producto_id, cantidad, exclusiones?, precio_unitario }`, with `cantidad` bounded to `1..1000` (same bound on `POST /api/v1/pedidos`). It MUST respond `200` with `valido`, `cambios_precio`, `problemas`, `subtotal` (summing only items without problems), `costo_envio` (current system configuration value, default `50.00`) and `total`, and MUST NOT create or modify any order, line, history or product row.
 
 #### Scenario: Valid cart without drift
 
@@ -32,9 +32,9 @@ The system SHALL expose `POST /api/v1/pedidos/validar` accepting a non-empty `it
 - **WHEN** an unauthenticated request or a user without `CLIENT` or `ADMIN` role calls the validation endpoint
 - **THEN** the system responds `401` or `403` respectively with the standard error envelope
 
-### Requirement: Stock and availability problems reported
+### Requirement: Stock, availability and exclusion problems reported
 
-Validation SHALL report each product that cannot be purchased in `problemas`, with `producto_id`, `nombre` when the product exists, a `codigo` of `no_encontrado`, `eliminado`, `no_disponible` or `stock_insuficiente`, `cantidad_solicitada` and `stock_disponible` when available. Quantities of repeated lines of the same product MUST be summed before comparing against stock.
+Validation SHALL report each product that cannot be purchased in `problemas`, with `producto_id`, `nombre` when the product exists, a `codigo` of `no_encontrado`, `eliminado`, `no_disponible`, `stock_insuficiente` or `exclusion_invalida`, `cantidad_solicitada` and `stock_disponible` when available. Quantities of repeated lines of the same product MUST be summed before comparing against stock. For existing available products, every ingredient id in `exclusiones` MUST belong to the product with `es_removible = true`; otherwise `exclusion_invalida` MUST be reported. Products with any problem MUST be excluded from `subtotal`.
 
 #### Scenario: Insufficient stock reports remaining quantity
 - **WHEN** the cart requests 3 units of a product that has stock 2

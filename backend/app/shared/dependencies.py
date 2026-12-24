@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy import select
@@ -53,35 +53,12 @@ async def get_current_user(
 
 
 async def get_optional_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> AuthenticatedUser | None:
-    if credentials is None or not credentials.credentials:
+    if request.headers.get("authorization") is None:
         return None
-
-    token = credentials.credentials
-    try:
-        payload = decode_token(token)
-    except (ExpiredSignatureError, InvalidTokenError):
-        return None
-
-    sub = payload.get("sub")
-    if not sub:
-        return None
-    try:
-        user_id = int(sub)
-    except (TypeError, ValueError):
-        return None
-
-    async with UnitOfWork() as uow:
-        user = await uow.usuarios.get_by_id(user_id)
-        if user is None or not user.activo:
-            return None
-        result = await uow.session.execute(
-            select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)
-        )
-        roles = [row[0] for row in result.all()]
-
-    return AuthenticatedUser(user=user, roles=roles)
+    return await get_current_user(credentials)
 
 
 def require_role(roles: list[str]) -> Callable:

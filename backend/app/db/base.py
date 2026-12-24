@@ -22,7 +22,7 @@ from app.modules.pedidos.model import (  # noqa: E402,F401
     HistorialEstadoPedido,
     Pedido,
 )
-from app.modules.pagos.model import FormaPago, Pago  # noqa: E402,F401
+from app.modules.pagos.model import FormaPago, Pago, WebhookEvent  # noqa: E402,F401
 from app.modules.categorias.model import Categoria  # noqa: E402,F401
 from app.modules.ingredientes.model import Ingrediente  # noqa: E402,F401
 from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente  # noqa: E402,F401

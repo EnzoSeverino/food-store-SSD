@@ -208,3 +208,31 @@ async def test_check_constraints_for_status_and_amount(db_session_factory):
                     idempotency_key="bad-amount",
                 )
             )
+
+
+@pytest.mark.asyncio
+async def test_partial_unique_approved_attempt_rejects_second_approved_row(db_session_factory):
+    _, [pedido] = await _setup_orders(db_session_factory)
+
+    with pytest.raises(IntegrityError):
+        async with UnitOfWork(db_session_factory) as uow:
+            await uow.pagos.create(
+                Pago(
+                    pedido_id=pedido.id,
+                    mp_payment_id="ORD-APP-1",
+                    mp_status="approved",
+                    external_reference=str(pedido.id),
+                    monto=Decimal("50.00"),
+                    idempotency_key="approved-1",
+                )
+            )
+            await uow.pagos.create(
+                Pago(
+                    pedido_id=pedido.id,
+                    mp_payment_id="ORD-APP-2",
+                    mp_status="approved",
+                    external_reference=str(pedido.id),
+                    monto=Decimal("50.00"),
+                    idempotency_key="approved-2",
+                )
+            )

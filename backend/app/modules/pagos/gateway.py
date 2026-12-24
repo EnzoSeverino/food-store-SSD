@@ -11,20 +11,43 @@ from mercadopago.config import RequestOptions
 from app.core.config import get_settings
 from app.shared.errors import AppError
 
+try:
+    from requests.exceptions import ConnectionError as RequestsConnectionError
+    from requests.exceptions import Timeout as RequestsTimeout
+except ImportError:  # pragma: no cover - requests is a transitive dep of mercadopago
+    RequestsConnectionError = ()  # type: ignore[assignment,misc]
+    RequestsTimeout = ()  # type: ignore[assignment,misc]
+
+_TIMEOUT_EXCEPTIONS: tuple[type[BaseException], ...] = tuple(
+    exc
+    for exc in (TimeoutError, ConnectionError, OSError, RequestsTimeout, RequestsConnectionError)
+    if isinstance(exc, type)
+)
+
 _STATUS_MAP = {
     "processed": "approved",
+    "approved": "approved",
     "failed": "rejected",
+    "rejected": "rejected",
     "canceled": "cancelled",
     "cancelled": "cancelled",
     "expired": "cancelled",
+    "refunded": "cancelled",
+    "charged_back": "cancelled",
     "pending": "pending",
     "action_required": "in_process",
     "in_process": "in_process",
 }
+_REFUND_RAW_STATUSES = frozenset({"refunded", "charged_back"})
+_UNCERTAIN_HTTP_STATUSES = frozenset({408, 504})
 
 
 class MercadoPagoGatewayError(Exception):
     """Raised when the MercadoPago Orders API call fails or returns an unusable response."""
+
+
+class MercadoPagoTimeoutError(MercadoPagoGatewayError):
+    """Raised when the MercadoPago call timed out or failed ambiguously over the network."""
 
 
 class MercadoPagoNotConfiguredError(AppError):
@@ -41,6 +64,7 @@ class MercadoPagoOrderResult:
     status_detail: str | None
     external_reference: str | None
     monto: Decimal | None
+    raw_status: str | None = None
 
 
 class MercadoPagoGateway(Protocol):
@@ -55,6 +79,7 @@ class MercadoPagoGateway(Protocol):
         installments: int,
         issuer_id: str | None,
         payer_email: str,
+        payment_type_id: str = "credit_card",
     ) -> MercadoPagoOrderResult: ...
 
     async def obtener_orden(self, order_id: str) -> MercadoPagoOrderResult | None: ...
@@ -62,9 +87,12 @@ class MercadoPagoGateway(Protocol):
 
 def normalize_mp_status(raw_status: str | None) -> str:
     """Map Orders API statuses to the canonical payment status vocabulary."""
-    if not raw_status:
-        return "pending"
-    return _STATUS_MAP.get(str(raw_status).strip().lower(), "pending")
+    if raw_status is None:
+        raise MercadoPagoGatewayError("MercadoPago response is missing the order status.")
+    normalized_key = str(raw_status).strip().lower()
+    if not normalized_key or normalized_key not in _STATUS_MAP:
+        raise MercadoPagoGatewayError(f"Unsupported MercadoPago order status: {raw_status!r}")
+    return _STATUS_MAP[normalized_key]
 
 
 def _format_amount(monto: Decimal) -> str:
@@ -94,6 +122,16 @@ def _extract_status_detail(body: dict[str, Any]) -> str | None:
     return None
 
 
+def _preserve_refund_detail(raw_status: str, detail: str | None) -> str | None:
+    if raw_status not in _REFUND_RAW_STATUSES:
+        return detail
+    if not detail:
+        return raw_status
+    if detail.strip().lower().startswith(raw_status):
+        return detail
+    return f"{raw_status}:{detail}"
+
+
 class MercadoPagoSdkGateway:
     def __init__(self, access_token: str, notification_url: str | None = None):
         self._access_token = access_token
@@ -110,11 +148,12 @@ class MercadoPagoSdkGateway:
         installments: int,
         issuer_id: str | None,
         payer_email: str,
+        payment_type_id: str = "credit_card",
     ) -> dict[str, Any]:
         amount = _format_amount(monto)
         payment_method: dict[str, Any] = {
             "id": payment_method_id,
-            "type": "credit_card",
+            "type": payment_type_id,
             "token": card_token,
             "installments": installments,
         }
@@ -145,21 +184,30 @@ class MercadoPagoSdkGateway:
         body = raw.get("response")
         if not_found_as_none and status_code == 404:
             return None
-        if status_code is not None and not (200 <= int(status_code) < 300):
-            raise MercadoPagoGatewayError(f"MercadoPago responded with status {status_code}.")
+        if status_code is not None:
+            code_int = int(status_code)
+            if code_int in _UNCERTAIN_HTTP_STATUSES:
+                raise MercadoPagoTimeoutError(f"MercadoPago timed out with status {code_int}.")
+            if not (200 <= code_int < 300):
+                raise MercadoPagoGatewayError(f"MercadoPago responded with status {code_int}.")
         if not isinstance(body, dict):
             raise MercadoPagoGatewayError("MercadoPago response body is not an object.")
         order_id = body.get("id")
         if not order_id:
             raise MercadoPagoGatewayError("MercadoPago response is missing the order id.")
+        raw_status_value = body.get("status")
+        canonical_status = normalize_mp_status(raw_status_value)
+        raw_status_clean = str(raw_status_value).strip().lower()
+        detail = _preserve_refund_detail(raw_status_clean, _extract_status_detail(body))
         return MercadoPagoOrderResult(
             id=str(order_id),
-            status=normalize_mp_status(body.get("status")),
-            status_detail=_extract_status_detail(body),
+            status=canonical_status,
+            status_detail=detail,
             external_reference=(
                 str(body["external_reference"]) if body.get("external_reference") is not None else None
             ),
             monto=_parse_amount(body.get("total_amount")),
+            raw_status=raw_status_clean,
         )
 
     def _crear_orden_sync(
@@ -191,6 +239,7 @@ class MercadoPagoSdkGateway:
         installments: int,
         issuer_id: str | None,
         payer_email: str,
+        payment_type_id: str = "credit_card",
     ) -> MercadoPagoOrderResult:
         payload = self._build_order_payload(
             pedido_id=pedido_id,
@@ -200,11 +249,14 @@ class MercadoPagoSdkGateway:
             installments=installments,
             issuer_id=issuer_id,
             payer_email=payer_email,
+            payment_type_id=payment_type_id,
         )
         try:
             return await asyncio.to_thread(self._crear_orden_sync, payload, idempotency_key)
         except MercadoPagoGatewayError:
             raise
+        except _TIMEOUT_EXCEPTIONS as exc:
+            raise MercadoPagoTimeoutError("Timed out while creating the MercadoPago order.") from exc
         except Exception as exc:
             raise MercadoPagoGatewayError("Could not create the MercadoPago order.") from exc
 
@@ -213,6 +265,8 @@ class MercadoPagoSdkGateway:
             return await asyncio.to_thread(self._obtener_orden_sync, order_id)
         except MercadoPagoGatewayError:
             raise
+        except _TIMEOUT_EXCEPTIONS as exc:
+            raise MercadoPagoTimeoutError("Timed out while retrieving the MercadoPago order.") from exc
         except Exception as exc:
             raise MercadoPagoGatewayError("Could not retrieve the MercadoPago order.") from exc
 

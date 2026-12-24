@@ -36,6 +36,7 @@ from app.shared.dependencies import get_optional_current_user, require_role
 
 
 router = APIRouter(prefix="/productos", tags=["productos"])
+gestion_router = APIRouter(prefix="/gestion/productos", tags=["productos"])
 
 MANAGEMENT_ROLES = ["STOCK", "ADMIN"]
 
@@ -227,4 +228,54 @@ async def patch_producto_stock(
             producto_id=producto_id,
             cantidad=body.cantidad,
             operacion=body.operacion,
+        )
+
+
+@gestion_router.get(
+    "",
+    response_model=ManagementProductListResponse,
+    dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
+)
+async def get_gestion_productos(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    categoria: int | None = Query(default=None, gt=0, le=INT64_MAX),
+    busqueda: str | None = Query(default=None, max_length=100),
+    precio_min: Decimal | None = Query(default=None, ge=0, max_digits=10, decimal_places=2),
+    precio_max: Decimal | None = Query(default=None, ge=0, max_digits=10, decimal_places=2),
+    disponible: bool | None = Query(default=None),
+    incluir_eliminados: bool = Query(default=False),
+    excluir_alergenos: str | None = Query(default=None),
+) -> ManagementProductListResponse:
+    async with UnitOfWork() as uow:
+        return await list_products(
+            uow,
+            skip=skip,
+            limit=limit,
+            publico=False,
+            categoria_id=categoria,
+            busqueda=busqueda,
+            precio_min=precio_min,
+            precio_max=precio_max,
+            disponible=disponible,
+            incluir_eliminados=incluir_eliminados,
+            excluir_alergenos=excluir_alergenos,
+        )
+
+
+@gestion_router.get(
+    "/{producto_id}",
+    response_model=ManagementProductDetail,
+    dependencies=[Depends(require_role(MANAGEMENT_ROLES))],
+)
+async def get_gestion_producto(
+    producto_id: int = Path(gt=0, le=INT64_MAX),
+    incluir_eliminados: bool = Query(default=False),
+) -> ManagementProductDetail:
+    async with UnitOfWork() as uow:
+        return await get_product(
+            uow,
+            producto_id=producto_id,
+            publico=False,
+            incluir_eliminados=incluir_eliminados,
         )

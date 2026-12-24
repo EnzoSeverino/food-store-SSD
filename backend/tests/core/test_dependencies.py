@@ -227,11 +227,17 @@ async def test_deactivated_user_token_returns_401_on_get_current_user(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_deactivated_user_token_returns_none_on_get_optional_current_user(monkeypatch, settings):
+async def test_deactivated_user_token_returns_401_on_get_optional_current_user(monkeypatch, settings):
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
     user_id = await _seed_user(email="deact-opt@example.com", roles=["STOCK"])
     token = create_access_token(subject=str(user_id), email="deact-opt@example.com", roles=["STOCK"])
+    expired_token = create_access_token(
+        subject=str(user_id),
+        email="deact-opt@example.com",
+        roles=["STOCK"],
+        expires_minutes=-5,
+    )
 
     async with UnitOfWork() as uow:
         user = await uow.usuarios.get_by_id(user_id)
@@ -247,7 +253,15 @@ async def test_deactivated_user_token_returns_none_on_get_optional_current_user(
     app.include_router(router, prefix="/api/v1")
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        res = await client.get("/api/v1/optional", headers={"Authorization": f"Bearer {token}"})
+        anon = await client.get("/api/v1/optional")
+        deactivated = await client.get("/api/v1/optional", headers={"Authorization": f"Bearer {token}"})
+        expired = await client.get("/api/v1/optional", headers={"Authorization": f"Bearer {expired_token}"})
+        invalid = await client.get("/api/v1/optional", headers={"Authorization": "Bearer not-a-token"})
+        malformed = await client.get("/api/v1/optional", headers={"Authorization": "Basic abc"})
 
-    assert res.status_code == 200
-    assert res.json() == {"authenticated": False}
+    assert anon.status_code == 200
+    assert anon.json() == {"authenticated": False}
+    for res in (deactivated, expired, invalid, malformed):
+        assert res.status_code == 401
+        assert res.headers.get("www-authenticate") == "Bearer"
+    assert deactivated.json()["detail"] == "Cuenta desactivada"

@@ -105,6 +105,63 @@ async def test_endpoints_require_authentication(client):
 
 
 @pytest.mark.asyncio
+async def test_public_configuracion_endpoint_returns_flat_object_without_auth(client):
+    anon = await client.get("/api/v1/configuracion/publica")
+    assert anon.status_code == 200
+    body = anon.json()
+    assert body == {
+        "costo_envio": 50.0,
+        "horario_atencion": "Lunes a domingo de 09:00 a 23:00",
+        "mensaje_sistema": "Bienvenido a Food Store",
+        "zona_entrega": "Ciudad Autónoma de Buenos Aires",
+    }
+    assert isinstance(body["costo_envio"], float)
+
+    _, admin_headers = await _admin()
+    update = await client.put(
+        CONFIG_BASE,
+        headers=admin_headers,
+        json={
+            "items": [
+                {"clave": "costo_envio", "valor": "120.5"},
+                {"clave": "mensaje_sistema", "valor": "Hoy envío promo"},
+            ]
+        },
+    )
+    assert update.status_code == 200
+
+    after = await client.get("/api/v1/configuracion/publica")
+    assert after.status_code == 200
+    assert after.json()["costo_envio"] == 120.5
+    assert after.json()["mensaje_sistema"] == "Hoy envío promo"
+    assert set(after.json()) == {
+        "costo_envio",
+        "horario_atencion",
+        "mensaje_sistema",
+        "zona_entrega",
+    }
+
+
+@pytest.mark.asyncio
+async def test_public_configuracion_falls_back_and_admin_put_repairs_corrupt_row(client):
+    admin_id, admin_headers = await _admin()
+    async with UnitOfWork() as uow:
+        await uow.configuracion.upsert("costo_envio", "corrupto", actor_id=admin_id)
+
+    public = await client.get("/api/v1/configuracion/publica")
+    assert public.status_code == 200
+    assert public.json()["costo_envio"] == 50.0
+
+    repair = await client.put(
+        CONFIG_BASE,
+        headers=admin_headers,
+        json={"items": [{"clave": "costo_envio", "valor": "50.00"}]},
+    )
+    assert repair.status_code == 200
+    assert await _stored_rows() == {"costo_envio": "50.00"}
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("role", ["CLIENT", "STOCK", "PEDIDOS"])
 async def test_non_admin_roles_are_forbidden_and_change_nothing(client, role):
     email = f"{role.lower()}@example.com"

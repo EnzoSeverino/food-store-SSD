@@ -25,6 +25,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 # Children before parents so DELETE never trips a foreign key.
 DELETE_ORDER = (
+    "webhook_events",
     "historial_estados_pedido",
     "detalles_pedido",
     "pagos",

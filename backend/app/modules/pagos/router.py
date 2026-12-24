@@ -6,6 +6,7 @@ import logging
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, status
 
 from app.core.config import get_settings
+from app.core.rate_limit import limiter
 from app.core.uow import UnitOfWork
 from app.shared.schemas import INT64_MAX
 from app.modules.pagos.gateway import (
@@ -17,7 +18,8 @@ from app.modules.pagos.schemas import CrearPagoRequest, PagoRead
 from app.modules.pagos.service import (
     crear_pago,
     obtener_pago,
-    procesar_notificacion_pago,
+    procesar_evento_webhook,
+    registrar_evento_webhook,
 )
 from app.modules.pagos.webhook import DEFAULT_TOLERANCE_SECONDS, validate_webhook_signature
 from app.shared.auth import AuthenticatedUser
@@ -29,7 +31,9 @@ router = APIRouter(prefix="/pagos", tags=["pagos"])
 
 
 @router.post("/crear", response_model=PagoRead, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
 async def post_crear_pago(
+    request: Request,
     body: CrearPagoRequest,
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "ADMIN"])),
     gateway: MercadoPagoGateway = Depends(get_mercadopago_gateway),
@@ -84,32 +88,47 @@ async def _resolve_webhook_gateway(request: Request) -> MercadoPagoGateway | Non
         return None
 
 
-async def _process_webhook_in_background(
-    resource_id: str, gateway: MercadoPagoGateway | None = None
+async def _process_webhook_event_in_background(
+    event_id: int, gateway: MercadoPagoGateway | None = None
 ) -> None:
     try:
-        await procesar_notificacion_pago(resource_id, gateway=gateway)
+        await procesar_evento_webhook(event_id, gateway=gateway)
     except Exception:
-        logger.exception("Failed to process MercadoPago notification %s", resource_id)
+        logger.exception("Failed to process MercadoPago webhook event %s", event_id)
 
 
 @router.post("/webhook")
 async def post_webhook(request: Request, background_tasks: BackgroundTasks) -> dict[str, str]:
     body = await _read_json_body(request)
     resource_id = _extract_resource_id(request, body)
+    x_request_id = request.headers.get("x-request-id")
 
     validate_webhook_signature(
         x_signature=request.headers.get("x-signature"),
-        x_request_id=request.headers.get("x-request-id"),
+        x_request_id=x_request_id,
         data_id=resource_id,
         secret=get_settings().MP_WEBHOOK_SECRET,
         tolerance_seconds=DEFAULT_TOLERANCE_SECONDS,
     )
 
     notification_type = _extract_notification_type(request, body)
-    if resource_id and (notification_type is None or notification_type in {"order", "payment"}):
-        gateway = await _resolve_webhook_gateway(request)
-        background_tasks.add_task(_process_webhook_in_background, resource_id, gateway)
+    supported = bool(
+        resource_id and (notification_type is None or notification_type in {"order", "payment"})
+    )
+    if resource_id:
+        async with UnitOfWork() as uow:
+            event = await registrar_evento_webhook(
+                uow,
+                resource_id=resource_id,
+                notification_type=notification_type,
+                x_request_id=x_request_id,
+                payload=body,
+                status="pending" if supported else "ignored",
+            )
+            event_id = event.id
+        if supported and event_id is not None:
+            gateway = await _resolve_webhook_gateway(request)
+            background_tasks.add_task(_process_webhook_event_in_background, event_id, gateway)
 
     return {"status": "ok"}
 

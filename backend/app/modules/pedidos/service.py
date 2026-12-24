@@ -321,20 +321,32 @@ async def avanzar_estado(
                 f"The system can only confirm pending orders; cannot move {estado_actual} to {objetivo}."
             )
     else:
+        # P0-06: enforce role and ownership BEFORE inspecting or revealing estado_actual.
+        actor_roles = set(actor.roles or [])
+        if not actor_roles.intersection({"CLIENT", "PEDIDOS", "ADMIN"}):
+            raise ForbiddenError("Insufficient role for this order transition.")
+        if not actor_roles.intersection(MANAGEMENT_ROLES) and pedido.usuario_id != actor.id:
+            raise ForbiddenError("Clients can only operate on their own orders.")
+
         if not es_transicion_valida(estado_actual, objetivo):
             if es_terminal(estado_actual):
                 raise ConflictError(f"Order in terminal state {estado_actual} cannot change state.")
             raise ConflictError(f"Cannot transition order from {estado_actual} to {objetivo}.")
 
         if (estado_actual, objetivo) == TRANSICION_SISTEMA:
-            raise ConflictError("Orders can only be confirmed by the payment system.")
-
-        allowed_roles = roles_permitidos(estado_actual, objetivo)
-        effective_roles = allowed_roles.intersection(actor.roles or [])
-        if not effective_roles:
-            raise ForbiddenError("Insufficient role for this order transition.")
-        if effective_roles == {"CLIENT"} and pedido.usuario_id != actor.id:
-            raise ForbiddenError("Clients can only operate on their own orders.")
+            if pedido.forma_pago_codigo == "MERCADOPAGO":
+                raise ConflictError("Orders paid with MercadoPago can only be confirmed by the payment system.")
+            allowed_roles = roles_permitidos(
+                estado_actual, objetivo, forma_pago_codigo=pedido.forma_pago_codigo
+            )
+            if not allowed_roles.intersection(actor_roles):
+                raise ForbiddenError("Insufficient role for this order transition.")
+        else:
+            allowed_roles = roles_permitidos(
+                estado_actual, objetivo, forma_pago_codigo=pedido.forma_pago_codigo
+            )
+            if not allowed_roles.intersection(actor_roles):
+                raise ForbiddenError("Insufficient role for this order transition.")
 
         if objetivo == "CANCELADO" and not motivo_normalizado:
             raise InputValidationError(
@@ -504,6 +516,7 @@ async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> di
     producto_ids = sorted({item.producto_id for item in items})
     result = await uow.session.execute(select(Producto).where(Producto.id.in_(producto_ids)))
     products_by_id = {producto.id: producto for producto in result.scalars().all()}
+    removable_map = await uow.productos.removable_ingredient_ids_for(producto_ids)
 
     requested_quantities: dict[int, int] = defaultdict(int)
     for item in items:
@@ -529,8 +542,6 @@ async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> di
             continue
 
         precio_actual = money(producto.precio_base)
-        subtotal += money(precio_actual * cantidad_solicitada)
-
         for item in items:
             if item.producto_id != producto_id:
                 continue
@@ -545,7 +556,9 @@ async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> di
                 )
                 break
 
+        has_problem = False
         if producto.deleted_at is not None:
+            has_problem = True
             problemas.append(
                 {
                     "producto_id": producto_id,
@@ -556,6 +569,7 @@ async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> di
                 }
             )
         elif not producto.disponible:
+            has_problem = True
             problemas.append(
                 {
                     "producto_id": producto_id,
@@ -565,16 +579,40 @@ async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> di
                     "stock_disponible": producto.stock_cantidad,
                 }
             )
-        elif cantidad_solicitada > producto.stock_cantidad:
-            problemas.append(
-                {
-                    "producto_id": producto_id,
-                    "nombre": producto.nombre,
-                    "codigo": "stock_insuficiente",
-                    "cantidad_solicitada": cantidad_solicitada,
-                    "stock_disponible": producto.stock_cantidad,
-                }
+        else:
+            if cantidad_solicitada > producto.stock_cantidad:
+                has_problem = True
+                problemas.append(
+                    {
+                        "producto_id": producto_id,
+                        "nombre": producto.nombre,
+                        "codigo": "stock_insuficiente",
+                        "cantidad_solicitada": cantidad_solicitada,
+                        "stock_disponible": producto.stock_cantidad,
+                    }
+                )
+
+            allowed_exclusions = removable_map.get(producto_id, set())
+            invalid_exclusion = any(
+                ingrediente_id not in allowed_exclusions
+                for item in items
+                if item.producto_id == producto_id
+                for ingrediente_id in _normalize_exclusions(item.exclusiones)
             )
+            if invalid_exclusion:
+                has_problem = True
+                problemas.append(
+                    {
+                        "producto_id": producto_id,
+                        "nombre": producto.nombre,
+                        "codigo": "exclusion_invalida",
+                        "cantidad_solicitada": cantidad_solicitada,
+                        "stock_disponible": producto.stock_cantidad,
+                    }
+                )
+
+        if not has_problem:
+            subtotal += money(precio_actual * cantidad_solicitada)
 
     subtotal = money(subtotal)
     costo_envio = await obtener_costo_envio(uow)

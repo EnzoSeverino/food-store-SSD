@@ -79,7 +79,7 @@ Advanced transitions `CONFIRMADO -> EN_PREP`, `EN_PREP -> EN_CAMINO`, `EN_CAMINO
 
 ### Requirement: Client ownership and pending cancellation
 
-Cancellation from `PENDIENTE` SHALL be allowed for the owning `CLIENT`, `PEDIDOS` and `ADMIN`. A `CLIENT` MUST only operate on their own orders: requests against another user's order MUST respond `403`, and a `CLIENT` MUST NOT perform any advance transition.
+Cancellation from `PENDIENTE` SHALL be allowed for the owning `CLIENT`, `PEDIDOS` and `ADMIN`. A `CLIENT` MUST only operate on their own orders: requests against another user's order MUST respond `403` **before** evaluating transition validity or exposing the order's current state (preventing state-oracle IDOR), and a `CLIENT` MUST NOT perform any advance transition. Roles outside `{CLIENT, PEDIDOS, ADMIN}` MUST also receive `403` before evaluating transition validity.
 
 #### Scenario: Client cancels own pending order
 - **GIVEN** a `PENDIENTE` order owned by the authenticated `CLIENT`
@@ -96,19 +96,31 @@ Cancellation from `PENDIENTE` SHALL be allowed for the owning `CLIENT`, `PEDIDOS
 - **WHEN** the client requests `EN_PREP`
 - **THEN** the system responds `403` and the order is unchanged
 
-### Requirement: Manual confirmation is rejected
+### Requirement: Manual confirmation rules by payment method
 
-The transition `PENDIENTE -> CONFIRMADO` MUST NOT be executable through `PATCH /api/v1/pedidos/{id}/estado` or by any human actor (RN-FS02). Any manual request for that transition MUST respond `409` with the order left in `PENDIENTE` and no new history record.
+The transition `PENDIENTE -> CONFIRMADO` for `MERCADOPAGO` orders MUST NOT be executable through `PATCH /api/v1/pedidos/{id}/estado` or by any human actor (RN-FS02); any manual request for a `MERCADOPAGO` order MUST respond `409` with the order left in `PENDIENTE` and no new history record.
 
-#### Scenario: Manager attempts manual confirmation
-- **GIVEN** an order in `PENDIENTE`
+For non-MercadoPago orders (`EFECTIVO`, `TRANSFERENCIA`), `PEDIDOS` and `ADMIN` roles SHALL be allowed to confirm a `PENDIENTE` order via `PATCH /api/v1/pedidos/{id}/estado`, decrementing stock atomically within the same Unit of Work and recording the acting `usuario_id` in history. A `CLIENT` attempting to confirm any order MUST respond `403`.
+
+#### Scenario: Manager attempts manual confirmation on MercadoPago order
+- **GIVEN** a `MERCADOPAGO` order in `PENDIENTE`
 - **WHEN** an authenticated `PEDIDOS` or `ADMIN` user requests `nuevo_estado = CONFIRMADO`
 - **THEN** the system responds `409`, the order remains `PENDIENTE` and no history row is added
+
+#### Scenario: Manager confirms cash or transfer order
+- **GIVEN** an `EFECTIVO` or `TRANSFERENCIA` order in `PENDIENTE` with sufficient stock
+- **WHEN** an authenticated `PEDIDOS` or `ADMIN` user requests `nuevo_estado = CONFIRMADO`
+- **THEN** the system responds `200`, the order becomes `CONFIRMADO`, stock is decremented atomically and the history row records `usuario_id = actor.id`
 
 #### Scenario: Client attempts manual confirmation
 - **GIVEN** an order in `PENDIENTE`
 - **WHEN** an authenticated `CLIENT` user requests `nuevo_estado = CONFIRMADO`
-- **THEN** the system responds `409`, the order remains `PENDIENTE` and no history row is added
+- **THEN** the system responds `403`, the order remains `PENDIENTE` and no history row is added
+
+#### Scenario: Foreign client cannot probe order state via invalid transition
+- **GIVEN** an order owned by another user in any state (including terminal states)
+- **WHEN** an authenticated `CLIENT` sends any transition request (even invalid or terminal)
+- **THEN** the system responds `403` without revealing `estado_actual`
 
 ### Requirement: Cancellation motive required
 

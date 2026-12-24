@@ -246,21 +246,84 @@ async def test_get_order_wraps_errors(monkeypatch):
     ("raw", "expected"),
     [
         ("processed", "approved"),
+        ("approved", "approved"),
         ("failed", "rejected"),
+        ("rejected", "rejected"),
         ("canceled", "cancelled"),
         ("cancelled", "cancelled"),
         ("expired", "cancelled"),
+        ("refunded", "cancelled"),
+        ("charged_back", "cancelled"),
         ("pending", "pending"),
         ("action_required", "in_process"),
         ("in_process", "in_process"),
         ("PROCESSED", "approved"),
-        ("something_else", "pending"),
-        ("", "pending"),
-        (None, "pending"),
     ],
 )
 def test_normalize_mp_status(raw, expected):
     assert normalize_mp_status(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["something_else", "", "   ", None])
+def test_normalize_mp_status_rejects_unknown_or_empty(raw):
+    with pytest.raises(MercadoPagoGatewayError):
+        normalize_mp_status(raw)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payment_type_id", ["debit_card", "prepaid_card"])
+async def test_create_order_sends_payment_type_id(monkeypatch, payment_type_id):
+    resource = FakeOrderResource(
+        create_response={
+            "status": 201,
+            "response": {"id": "ORD-DEBIT", "status": "approved", "total_amount": "100.00"},
+        }
+    )
+    _install_fake_sdk(monkeypatch, resource)
+    gateway = MercadoPagoSdkGateway("TEST-token")
+
+    await gateway.crear_orden(**_create_kwargs(payment_type_id=payment_type_id))
+
+    payload, _ = resource.create_calls[0]
+    assert payload["transactions"]["payments"][0]["payment_method"]["type"] == payment_type_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw_status", ["refunded", "charged_back"])
+async def test_get_order_preserves_refund_and_chargeback_reason(monkeypatch, raw_status):
+    resource = FakeOrderResource(
+        get_response={
+            "status": 200,
+            "response": {
+                "id": "ORD-REF",
+                "status": raw_status,
+                "external_reference": "15",
+                "total_amount": "2550.00",
+            },
+        }
+    )
+    _install_fake_sdk(monkeypatch, resource)
+    gateway = MercadoPagoSdkGateway("TEST-token")
+
+    result = await gateway.obtener_orden("ORD-REF")
+
+    assert result is not None
+    assert result.status == "cancelled"
+    assert result.raw_status == raw_status
+    assert result.status_detail == raw_status
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("exc", [TimeoutError("timed out"), ConnectionError("reset")])
+async def test_create_order_raises_timeout_error_for_uncertain_transport_failures(monkeypatch, exc):
+    from app.modules.pagos.gateway import MercadoPagoTimeoutError
+
+    resource = FakeOrderResource(create_error=exc)
+    _install_fake_sdk(monkeypatch, resource)
+    gateway = MercadoPagoSdkGateway("TEST-token")
+
+    with pytest.raises(MercadoPagoTimeoutError):
+        await gateway.crear_orden(**_create_kwargs())
 
 
 def test_get_mercadopago_gateway_raises_when_unconfigured(monkeypatch):

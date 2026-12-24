@@ -354,6 +354,8 @@ async def test_approved_webhook_on_cancelled_order_leaves_order_unchanged(client
     pedido_db, history, pagos = await _db_state(pedido.id)
     assert pagos[0].mp_status == "approved"
     assert pagos[0].mp_status_detail == "accredited"
+    assert pagos[0].requiere_reembolso is True
+    assert "CANCELADO" in (pagos[0].incidencia_motivo or "")
     assert pedido_db is not None and pedido_db.estado_codigo == "CANCELADO"
     assert await _stock(product.id) == 20
     assert len(history) == 1
@@ -511,8 +513,9 @@ async def test_late_notification_for_old_attempt_is_isolated(client, pagos_app):
     assert fake.obtener_calls == ["ORD-OLD"]
     pedido_db, history, pagos = await _db_state(pedido.id)
     by_id = {pago.id: pago for pago in pagos}
-    assert by_id[old.id].mp_status == "approved"
-    assert by_id[old.id].mp_status_detail == "accredited"
+    # P0-04 monotonic guard: rejected terminal state is NOT overwritten to approved.
+    assert by_id[old.id].mp_status == "rejected"
+    assert by_id[old.id].mp_status_detail == "cc_rejected"
     assert by_id[newer.id].mp_status == "pending"
     assert by_id[newer.id].mp_payment_id == "ORD-NEW"
     assert pedido_db is not None and pedido_db.estado_codigo == "PENDIENTE"
@@ -543,3 +546,149 @@ async def test_empty_webhook_secret_returns_503_and_never_processes(empty_secret
     assert pedido_db is not None and pedido_db.estado_codigo == "PENDIENTE"
     assert len(history) == 1
     assert pagos[0].mp_status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_webhook_rejects_amount_or_external_reference_mismatch(client, pagos_app):
+    _, product, pedido, _ = await _setup()
+    # Amount mismatch
+    wrong_amount = MercadoPagoOrderResult(
+        id="ORD-PENDING",
+        status="approved",
+        status_detail="accredited",
+        external_reference=str(pedido.id),
+        monto=Decimal("1.00"),
+    )
+    fake = FakeMercadoPagoGateway(obtener_result=wrong_amount)
+    _override_gateway(pagos_app, fake)
+
+    res1 = await client.post(
+        f"{PAGOS_BASE}/webhook",
+        params={"data.id": "ORD-PENDING"},
+        json=_webhook_payload("ORD-PENDING"),
+        headers=_webhook_headers("ORD-PENDING"),
+    )
+    assert res1.status_code == 200
+    pedido_db, history, pagos = await _db_state(pedido.id)
+    assert pagos[0].mp_status == "pending"
+    assert pedido_db.estado_codigo == "PENDIENTE"
+    assert await _stock(product.id) == 20
+
+    # external_reference mismatch
+    wrong_ref = MercadoPagoOrderResult(
+        id="ORD-PENDING",
+        status="approved",
+        status_detail="accredited",
+        external_reference="999999",
+        monto=pedido.total,
+    )
+    _override_gateway(pagos_app, FakeMercadoPagoGateway(obtener_result=wrong_ref))
+    res2 = await client.post(
+        f"{PAGOS_BASE}/webhook",
+        params={"data.id": "ORD-PENDING"},
+        json=_webhook_payload("ORD-PENDING"),
+        headers=_webhook_headers("ORD-PENDING"),
+    )
+    assert res2.status_code == 200
+    pedido_db, history, pagos = await _db_state(pedido.id)
+    assert pagos[0].mp_status == "pending"
+    assert pedido_db.estado_codigo == "PENDIENTE"
+    assert len(history) == 1
+
+
+@pytest.mark.asyncio
+async def test_webhook_blocks_approved_downgrade_but_allows_refund(client, pagos_app):
+    _, _, pedido, _ = await _setup()
+    async with UnitOfWork() as uow:
+        pago = await uow.pagos.get_latest_by_pedido(pedido.id)
+        await uow.pagos.update(
+            pago,
+            {"mp_status": "approved", "mp_status_detail": "accredited", "requiere_reembolso": True},
+        )
+
+    for bad_status in ("pending", "in_process", "rejected", "cancelled"):
+        fake = FakeMercadoPagoGateway(
+            obtener_result=_result(
+                "ORD-PENDING",
+                status=bad_status,
+                detail=f"downgrade-{bad_status}",
+                external_reference=str(pedido.id),
+            )
+        )
+        _override_gateway(pagos_app, fake)
+        resp = await client.post(
+            f"{PAGOS_BASE}/webhook",
+            params={"data.id": "ORD-PENDING"},
+            json=_webhook_payload("ORD-PENDING"),
+            headers=_webhook_headers("ORD-PENDING"),
+        )
+        assert resp.status_code == 200
+        _, _, pagos = await _db_state(pedido.id)
+        assert pagos[0].mp_status == "approved"
+
+    # Refund IS allowed to transition approved -> cancelled and clears requiere_reembolso.
+    refund_result = MercadoPagoOrderResult(
+        id="ORD-PENDING",
+        status="cancelled",
+        status_detail="refunded",
+        external_reference=str(pedido.id),
+        monto=pedido.total,
+        raw_status="refunded",
+    )
+    _override_gateway(pagos_app, FakeMercadoPagoGateway(obtener_result=refund_result))
+    resp = await client.post(
+        f"{PAGOS_BASE}/webhook",
+        params={"data.id": "ORD-PENDING"},
+        json=_webhook_payload("ORD-PENDING"),
+        headers=_webhook_headers("ORD-PENDING"),
+    )
+    assert resp.status_code == 200
+    _, _, pagos = await _db_state(pedido.id)
+    assert pagos[0].mp_status == "cancelled"
+    assert pagos[0].mp_status_detail == "refunded"
+    assert pagos[0].requiere_reembolso is False
+
+
+@pytest.mark.asyncio
+async def test_webhook_event_persisted_durably_and_failed_events_can_be_reprocessed(client, pagos_app):
+    from app.modules.pagos.gateway import MercadoPagoGatewayError
+    from app.modules.pagos.service import reprocesar_webhooks_pendientes
+
+    _, _, pedido, _ = await _setup()
+
+    # First delivery hits gateway error -> event persists as failed.
+    failing_fake = FakeMercadoPagoGateway(obtener_error=MercadoPagoGatewayError("mp down"))
+    _override_gateway(pagos_app, failing_fake)
+    resp = await client.post(
+        f"{PAGOS_BASE}/webhook",
+        params={"data.id": "ORD-PENDING"},
+        json=_webhook_payload("ORD-PENDING"),
+        headers=_webhook_headers("ORD-PENDING", request_id="req-fail-1"),
+    )
+    assert resp.status_code == 200
+
+    async with UnitOfWork() as uow:
+        events = await uow.webhook_events.list_by_resource_id("ORD-PENDING")
+    assert len(events) == 1
+    assert events[0].status == "failed"
+    assert events[0].attempts == 1
+    assert events[0].x_request_id == "req-fail-1"
+    assert "mp down" in (events[0].last_error or "")
+
+    # Reprocessing succeeds once MercadoPago recovers.
+    ok_fake = FakeMercadoPagoGateway(
+        obtener_result=_result("ORD-PENDING", external_reference=str(pedido.id))
+    )
+    reprocessed = await reprocesar_webhooks_pendientes(gateway=ok_fake)
+    assert reprocessed == 1
+
+    async with UnitOfWork() as uow:
+        events = await uow.webhook_events.list_by_resource_id("ORD-PENDING")
+    assert events[0].status == "processed"
+    assert events[0].attempts == 2
+    assert events[0].last_error is None
+    assert events[0].processed_at is not None
+
+    pedido_db, _, pagos = await _db_state(pedido.id)
+    assert pagos[0].mp_status == "approved"
+    assert pedido_db.estado_codigo == "CONFIRMADO"

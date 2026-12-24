@@ -33,11 +33,13 @@ class MetricResumen(BaseSchema):
     hasta: date | None
     total_ventas: Decimal
     cantidad_pedidos: int
+    pendientes_cantidad: int = 0
+    pendientes_monto: Decimal = Decimal("0.00")
     usuarios_registrados: int
     pedidos_por_estado: list[MetricEstadoItem]
     productos_top: list[MetricProductoTop]
 
-    @field_serializer("total_ventas")
+    @field_serializer("total_ventas", "pendientes_monto")
     def serialize_total_ventas(self, value: Decimal) -> float:
         return serialize_money(value)
 

@@ -13,6 +13,7 @@ from app.modules.configuracion.schemas import (
     ActualizarConfiguracionRequest,
     ConfiguracionItemRead,
     ConfiguracionListResponse,
+    ConfiguracionPublicaResponse,
 )
 from app.modules.pedidos.schemas import money
 from app.shared.auth import AuthenticatedUser
@@ -87,9 +88,29 @@ def _rows_by_clave(rows: list[Configuracion]) -> dict[str, Configuracion]:
     return {row.clave: row for row in rows if row.clave in CONFIG_CATALOG}
 
 
+def _current_stored_or_default(clave: str, row: Configuracion | None) -> str:
+    if row is None:
+        return CONFIG_CATALOG[clave].default
+    return row.valor
+
+
 async def listar_configuracion(uow: UnitOfWork) -> ConfiguracionListResponse:
     rows = await uow.configuracion.list_all()
     return ConfiguracionListResponse(items=await _build_items(uow, _rows_by_clave(rows)))
+
+
+async def obtener_configuracion_publica(uow: UnitOfWork) -> ConfiguracionPublicaResponse:
+    rows_by_clave = _rows_by_clave(await uow.configuracion.list_all())
+    values = {
+        clave: _effective_value(clave, rows_by_clave.get(clave))
+        for clave in CONFIG_CATALOG
+    }
+    return ConfiguracionPublicaResponse(
+        costo_envio=money(Decimal(values["costo_envio"])),
+        horario_atencion=values["horario_atencion"],
+        mensaje_sistema=values["mensaje_sistema"],
+        zona_entrega=values["zona_entrega"],
+    )
 
 
 async def actualizar_configuracion(
@@ -133,7 +154,7 @@ async def actualizar_configuracion(
     cambios = {
         clave: valor
         for clave, valor in validos.items()
-        if valor != _effective_value(clave, existing.get(clave))
+        if valor != _current_stored_or_default(clave, existing.get(clave))
     }
 
     if cambios:

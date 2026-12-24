@@ -25,8 +25,9 @@ CHECK_DATABASE = "foodstore_migration_check"
 MAINTENANCE_DATABASE = "postgres"
 
 # Mirrors the table set cleaned by tests/conftest.py (DELETE_ORDER): the full
-# schema created by the eight Alembic revisions, head being `configuracion`.
+# schema created by the nine Alembic revisions, head being `b8c9d0e1f2a3`.
 EXPECTED_TABLES = {
+    "webhook_events",
     "historial_estados_pedido",
     "detalles_pedido",
     "pagos",
@@ -176,7 +177,16 @@ async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Setting
         # 3. The latest migration reverses (downgrade -1) and re-applies.
         _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "-1"], env)
         tables = await _public_tables(check_dsn)
-        assert tables - {"alembic_version"} == EXPECTED_TABLES - {"configuracion"}
+        assert tables - {"alembic_version"} == EXPECTED_TABLES - {"webhook_events"}
+
+        _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == EXPECTED_TABLES
+
+        # 4. Full downgrade base -> upgrade head roundtrip (P2-11).
+        _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "base"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == set()
 
         _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
         tables = await _public_tables(check_dsn)

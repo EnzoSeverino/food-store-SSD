@@ -8,7 +8,7 @@ Integrates MercadoPago Checkout API (Orders API) payments: persisted payment att
 
 ### Requirement: Payment attempt persistence
 
-The system SHALL persist each payment attempt linked to an order (1:N) with its MercadoPago order identifier, normalized status (`pending`, `in_process`, `approved`, `rejected`, `cancelled`), optional status detail, `external_reference`, amount, and timestamps. Previous attempts MUST remain stored when a new attempt is created.
+The system SHALL persist each payment attempt linked to an order (1:N) with its MercadoPago order identifier, normalized status (`pending`, `in_process`, `approved`, `rejected`, `cancelled`), optional status detail, `external_reference`, amount, additive incidence fields (`requiere_reembolso`, `incidencia_motivo`), and timestamps. A partial unique index MUST allow at most one `approved` attempt per order (`uq_pagos_pedido_aprobado`). Previous attempts MUST remain stored when a new attempt is created.
 
 #### Scenario: Attempt persisted with canonical fields
 - **GIVEN** a `PENDIENTE` `MERCADOPAGO` order with total `2550.00`
@@ -22,7 +22,7 @@ The system SHALL persist each payment attempt linked to an order (1:N) with its 
 
 ### Requirement: Payment creation request contract
 
-The system SHALL expose `POST /api/v1/pagos/crear` accepting `pedido_id`, `card_token`, `payment_method_id`, optional `installments`, and optional `issuer_id`. It MUST reject missing required fields or unknown fields (including any raw card number, CVV, or expiry field) with `400` field errors and create no attempt.
+The system SHALL expose `POST /api/v1/pagos/crear` (rate-limited to `10/minute` per client IP) accepting `pedido_id`, `card_token`, `payment_method_id`, optional `payment_type_id` (`credit_card` default, `debit_card`, or `prepaid_card`), optional `installments`, and optional `issuer_id`. It MUST reject missing required fields or unknown fields (including any raw card number, CVV, or expiry field) with `400` field errors and create no attempt.
 
 #### Scenario: Token-only payload accepted
 - **GIVEN** an authenticated owner of a `PENDIENTE` `MERCADOPAGO` order
@@ -58,7 +58,7 @@ The system SHALL expose `POST /api/v1/pagos/crear` accepting `pedido_id`, `card_
 
 ### Requirement: MercadoPago order creation and attempt result
 
-For an eligible order, the system SHALL create a MercadoPago order for the order total using the card token, the order's `external_reference`, the payer's email, and a server-generated idempotency header. It MUST persist the attempt with the returned status and respond `201`. An `approved` result MUST confirm the order through the system path; `rejected`, `pending`, `in_process`, and `cancelled` MUST leave the order `PENDIENTE`.
+For an eligible order, the system SHALL revalidate sufficient stock and absence of an existing `approved` payment inside UoW #1 before calling MercadoPago (responding `409` if either check fails), then create a MercadoPago order for the order total using the card token, `payment_type_id`, the order's `external_reference`, the payer's email, and a server-generated idempotency header. It MUST persist the attempt monotonically (never downgrading a terminal state such as an `approved` payment already persisted by a racing webhook) and respond `201`. On definite gateway failures (e.g., 4xx/rejection), the attempt is marked `rejected` (`gateway_error`) and the API responds `502`. On ambiguous timeouts or network errors where the provider may have processed the charge, the attempt MUST remain `in_process` (`gateway_timeout_pending_reconciliation`) to prevent double charges, and the API responds `502`. An `approved` result MUST confirm the order through the system path; `rejected`, `pending`, `in_process`, and `cancelled` MUST leave the order `PENDIENTE`.
 
 #### Scenario: Approved payment confirms the order
 - **GIVEN** an eligible `PENDIENTE` order with sufficient product stock
@@ -79,7 +79,7 @@ For an eligible order, the system SHALL create a MercadoPago order for the order
 
 ### Requirement: Payment webhook signature validation
 
-`POST /api/v1/pagos/webhook` SHALL be public and MUST validate the MercadoPago signature using the configured webhook secret, the `x-signature` and `x-request-id` headers, and the notification `data.id`. Missing or invalid signatures MUST respond `401` with the standard error envelope and MUST NOT update any payment or order.
+`POST /api/v1/pagos/webhook` SHALL be public and MUST validate the MercadoPago signature using the configured webhook secret, the `x-signature` and `x-request-id` headers, and the notification `data.id`. Missing or invalid signatures MUST respond `401` with the standard error envelope and MUST NOT persist or update any event, payment or order. Valid notifications carrying a `resource_id` MUST be durably persisted in `webhook_events` **before** returning `200 OK` with `{ "status": "ok" }`, tracking processing status (`pending`, `processing`, `processed`, `failed`, `ignored`), attempts and `last_error`.
 
 #### Scenario: Invalid signature rejected
 - **WHEN** a notification has a missing, malformed, or mismatched signature
@@ -92,7 +92,7 @@ For an eligible order, the system SHALL create a MercadoPago order for the order
 
 ### Requirement: Webhook real-status verification and status updates
 
-Webhook processing MUST query MercadoPago for the notified resource and use the real returned status, never the notification payload status. It MUST update only the matching payment attempt. `approved` MUST trigger system confirmation; `rejected`, `pending`, `in_process`, and `cancelled` MUST update the attempt and leave the order unchanged. Unknown resources MUST be acknowledged without changes.
+Webhook processing MUST query MercadoPago for the notified resource and use the real returned status, never the notification payload status. Unrecognized statuses from MercadoPago MUST raise a gateway error (never silently fall back to `pending`). Before updating a payment attempt, processing MUST verify that `external_reference == str(pago.pedido_id)` and, for `approved`, that `monto == pago.monto`. State updates MUST be monotonic: terminal states (`rejected`, `cancelled`) MUST NOT transition, and `approved` MUST NOT be downgraded except to `cancelled` when MercadoPago reports `refunded` or `charged_back` (preserving the reason in `mp_status_detail`). `approved` MUST trigger system confirmation; `rejected`, `pending`, `in_process`, and `cancelled` MUST update the attempt and leave the order unchanged. Unknown or invalid resources MUST be recorded as `ignored` without changing orders.
 
 #### Scenario: Payload status is not trusted
 - **GIVEN** a valid notification whose payload says `approved`
@@ -114,7 +114,7 @@ Webhook processing MUST query MercadoPago for the notified resource and use the 
 
 ### Requirement: System confirmation failures are isolated
 
-When an approved payment targets an order that cannot be system-confirmed (for example, it is no longer `PENDIENTE` or stock is insufficient), the attempt MUST still record `approved`, while the order state, history, and stock remain unchanged.
+When an approved payment targets an order that cannot be system-confirmed (for example, it is no longer `PENDIENTE` or stock is insufficient), the attempt MUST still record `approved`, MUST set `requiere_reembolso = true` with `incidencia_motivo` describing the failure, while the order state, history, and stock remain unchanged.
 
 #### Scenario: Approved payment on cancelled order
 - **GIVEN** an order cancelled while its payment was pending

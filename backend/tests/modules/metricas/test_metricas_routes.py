@@ -29,6 +29,8 @@ RESUMEN_FIELDS = {
     "hasta",
     "total_ventas",
     "cantidad_pedidos",
+    "pendientes_cantidad",
+    "pendientes_monto",
     "usuarios_registrados",
     "pedidos_por_estado",
     "productos_top",
@@ -81,7 +83,7 @@ async def test_openapi_registers_metricas_paths_and_parameters(client):
     assert "top" in ranking_params
 
 
-def test_alembic_heads_unchanged_without_new_migration():
+def test_alembic_has_single_head():
     backend_dir = Path(__file__).resolve().parents[3]
     env = os.environ.copy()
     result = subprocess.run(
@@ -94,7 +96,8 @@ def test_alembic_heads_unchanged_without_new_migration():
     )
 
     heads = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    assert heads == ["a7b8c9d0e1f2 (head)"]
+    assert len(heads) == 1
+    assert heads[0].endswith("(head)")
 
 
 @pytest.mark.asyncio
@@ -170,8 +173,10 @@ async def test_resumen_returns_period_metrics_and_top_five(client):
     assert set(body) == RESUMEN_FIELDS
     assert body["desde"] == "2026-01-01"
     assert body["hasta"] == "2026-01-31"
-    assert body["total_ventas"] == 599.5
-    assert body["cantidad_pedidos"] == 2
+    assert body["total_ventas"] == 560.0
+    assert body["cantidad_pedidos"] == 1
+    assert body["pendientes_cantidad"] == 1
+    assert body["pendientes_monto"] == 39.5
     assert body["usuarios_registrados"] == 2
     assert body["pedidos_por_estado"] == [
         {"estado_codigo": "PENDIENTE", "cantidad": 1},
@@ -191,8 +196,8 @@ async def test_resumen_returns_period_metrics_and_top_five(client):
     assert body["productos_top"][0] == {
         "producto_id": products[0].id,
         "nombre": "Uno",
-        "cantidad_vendida": 7,
-        "ingreso_total": 70.0,
+        "cantidad_vendida": 6,
+        "ingreso_total": 60.0,
     }
     for item in body["productos_top"]:
         assert set(item) == PRODUCTO_TOP_FIELDS
@@ -209,8 +214,10 @@ async def test_resumen_returns_period_metrics_and_top_five(client):
     unbounded_body = unbounded.json()
     assert unbounded_body["desde"] is None
     assert unbounded_body["hasta"] is None
-    assert unbounded_body["total_ventas"] == 1599.5
-    assert unbounded_body["cantidad_pedidos"] == 3
+    assert unbounded_body["total_ventas"] == 1560.0
+    assert unbounded_body["cantidad_pedidos"] == 2
+    assert unbounded_body["pendientes_cantidad"] == 1
+    assert unbounded_body["pendientes_monto"] == 39.5
     assert unbounded_body["usuarios_registrados"] == 4
     assert unbounded_body["productos_top"][0]["nombre"] == "Seis"
     assert unbounded_body["productos_top"][0]["cantidad_vendida"] == 101
@@ -228,7 +235,7 @@ async def test_ventas_returns_grouped_evolution_with_granularity_and_defaults(cl
         estado="ENTREGADO",
         lines=[{"producto_id": product.id}],
         total="100.00",
-        created_at=_dt(2026, 1, 1, 0, 0),
+        created_at=_dt(2026, 1, 1, 12, 0),
     )
     await create_order(
         owner_id,
@@ -242,7 +249,7 @@ async def test_ventas_returns_grouped_evolution_with_granularity_and_defaults(cl
         estado="CONFIRMADO",
         lines=[{"producto_id": product.id}],
         total="70.00",
-        created_at=_dt(2026, 1, 5, 0, 0),
+        created_at=_dt(2026, 1, 5, 12, 0),
     )
     await create_order(
         owner_id,
@@ -256,7 +263,7 @@ async def test_ventas_returns_grouped_evolution_with_granularity_and_defaults(cl
         estado="ENTREGADO",
         lines=[{"producto_id": product.id}],
         total="30.00",
-        created_at=_dt(2026, 2, 1, 0, 0),
+        created_at=_dt(2026, 2, 1, 12, 0),
     )
 
     weekly = await client.get(
@@ -276,7 +283,7 @@ async def test_ventas_returns_grouped_evolution_with_granularity_and_defaults(cl
     assert body["desde"] == "2026-01-01"
     assert body["hasta"] == "2026-01-31"
     assert body["puntos"] == [
-        {"periodo": "2025-12-29", "monto_total": 150.0, "cantidad_pedidos": 2},
+        {"periodo": "2025-12-29", "monto_total": 100.0, "cantidad_pedidos": 1},
         {"periodo": "2026-01-05", "monto_total": 70.0, "cantidad_pedidos": 1},
     ]
     for point in body["puntos"]:
@@ -295,7 +302,6 @@ async def test_ventas_returns_grouped_evolution_with_granularity_and_defaults(cl
     assert daily_body["hasta"] is None
     assert daily_body["puntos"] == [
         {"periodo": "2026-01-01", "monto_total": 100.0, "cantidad_pedidos": 1},
-        {"periodo": "2026-01-04", "monto_total": 50.0, "cantidad_pedidos": 1},
         {"periodo": "2026-01-05", "monto_total": 70.0, "cantidad_pedidos": 1},
         {"periodo": "2026-02-01", "monto_total": 30.0, "cantidad_pedidos": 1},
     ]

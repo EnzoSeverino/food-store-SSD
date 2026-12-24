@@ -112,9 +112,80 @@ async def test_validar_pedido_reports_unavailable_deleted_and_missing_products(d
     assert by_id[999_999]["codigo"] == "no_encontrado"
     assert by_id[999_999]["nombre"] is None
     assert by_id[999_999]["stock_disponible"] is None
-    # Subtotal is partial: only found products contribute.
-    assert result["subtotal"] == Decimal("300.00")
-    assert result["total"] == Decimal("350.00")
+    # P1-06: items with problems are excluded from subtotal.
+    assert result["subtotal"] == Decimal("0.00")
+    assert result["total"] == Decimal("50.00")
+
+
+@pytest.mark.asyncio
+async def test_validar_pedido_validates_exclusiones_and_excludes_invalid_from_subtotal(db_session_factory):
+    from tests.modules.pedidos.conftest import create_ingredient
+
+    cebolla = await create_ingredient("Cebolla", session_factory=db_session_factory)
+    pan = await create_ingredient("Pan", session_factory=db_session_factory)
+    product_ok = await create_product(
+        "Hamburguesa OK",
+        precio="1000.00",
+        stock=5,
+        ingredientes=((cebolla.id, True), (pan.id, False)),
+        session_factory=db_session_factory,
+    )
+    product_bad = await create_product(
+        "Hamburguesa Bad",
+        precio="1500.00",
+        stock=5,
+        ingredientes=((cebolla.id, True), (pan.id, False)),
+        session_factory=db_session_factory,
+    )
+
+    async with UnitOfWork(db_session_factory) as uow:
+        result = await validar_pedido(
+            uow,
+            [
+                ValidarItemRequest.model_validate(
+                    {
+                        "producto_id": product_ok.id,
+                        "cantidad": 1,
+                        "precio_unitario": "1000.00",
+                        "exclusiones": [cebolla.id],
+                    }
+                ),
+                ValidarItemRequest.model_validate(
+                    {
+                        "producto_id": product_bad.id,
+                        "cantidad": 1,
+                        "precio_unitario": "1500.00",
+                        "exclusiones": [pan.id],
+                    }
+                ),
+            ],
+        )
+
+    assert result["valido"] is False
+    assert result["problemas"] == [
+        {
+            "producto_id": product_bad.id,
+            "nombre": "Hamburguesa Bad",
+            "codigo": "exclusion_invalida",
+            "cantidad_solicitada": 1,
+            "stock_disponible": 5,
+        }
+    ]
+    assert result["subtotal"] == Decimal("1000.00")
+    assert result["total"] == Decimal("1050.00")
+
+
+def test_cantidad_max_bound_enforced():
+    from pydantic import ValidationError
+
+    from app.modules.pedidos.schemas import CANTIDAD_MAX, ItemPedidoRequest
+
+    with pytest.raises(ValidationError):
+        ValidarItemRequest.model_validate(
+            {"producto_id": 1, "cantidad": CANTIDAD_MAX + 1, "precio_unitario": "10.00"}
+        )
+    with pytest.raises(ValidationError):
+        ItemPedidoRequest.model_validate({"producto_id": 1, "cantidad": CANTIDAD_MAX + 1})
 
 
 @pytest.mark.asyncio

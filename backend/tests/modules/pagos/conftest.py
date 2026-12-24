@@ -51,6 +51,7 @@ class FakeMercadoPagoGateway:
         installments: int,
         issuer_id: str | None,
         payer_email: str,
+        payment_type_id: str = "credit_card",
     ) -> MercadoPagoOrderResult:
         self.crear_calls.append(
             {
@@ -59,6 +60,7 @@ class FakeMercadoPagoGateway:
                 "idempotency_key": idempotency_key,
                 "card_token": card_token,
                 "payment_method_id": payment_method_id,
+                "payment_type_id": payment_type_id,
                 "installments": installments,
                 "issuer_id": issuer_id,
                 "payer_email": payer_email,

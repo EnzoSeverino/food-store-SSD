@@ -46,6 +46,14 @@ El endpoint `POST /api/v1/users/me/password` SHALL aceptar como máximo 5 petici
 - **WHEN** la misma IP realiza 6 peticiones a `POST /api/v1/users/me/password` dentro de 15 minutos
 - **THEN** la sexta petición recibe `429` con `Retry-After` y `type` `urn:foodstore:error:rate-limit`
 
+### Requirement: Límite de creación de pagos
+
+El endpoint `POST /api/v1/pagos/crear` SHALL aceptar como máximo 10 peticiones por dirección IP en una ventana de 1 minuto. La petición número 11 dentro de la ventana MUST rechazarse con `429`.
+
+#### Scenario: Exceso en creación de pagos
+- **WHEN** la misma IP realiza 11 peticiones a `POST /api/v1/pagos/crear` dentro de 1 minuto
+- **THEN** la petición 11 recibe `429` con `Retry-After` y `type` `urn:foodstore:error:rate-limit`
+
 ### Requirement: Respuesta al exceder la cuota
 
 Una respuesta `429` SHALL usar el envelope de error estǭndar e incluir la cabecera `Retry-After` con los segundos de espera recomendados para esa ventana. El `type` MUST identificar el error de l��mite de tasa.

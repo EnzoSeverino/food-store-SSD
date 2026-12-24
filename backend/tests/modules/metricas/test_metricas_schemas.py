@@ -143,10 +143,14 @@ def test_resumen_shape_and_nested_models():
         "hasta",
         "total_ventas",
         "cantidad_pedidos",
+        "pendientes_cantidad",
+        "pendientes_monto",
         "usuarios_registrados",
         "pedidos_por_estado",
         "productos_top",
     }
+    assert dumped["pendientes_cantidad"] == 0
+    assert dumped["pendientes_monto"] == 0.0
     assert dumped["total_ventas"] == 150.5
     assert dumped["pedidos_por_estado"] == [{"estado_codigo": "PENDIENTE", "cantidad": 2}]
     assert dumped["productos_top"] == [

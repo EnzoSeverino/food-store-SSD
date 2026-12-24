@@ -206,13 +206,14 @@ async def test_terminal_state_rejects_any_transition(db_session_factory, estado_
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("roles", [("PEDIDOS",), ("ADMIN",), ("CLIENT",)])
-async def test_manual_confirmation_is_rejected_for_all_human_roles(db_session_factory, roles):
+async def test_manual_confirmation_is_rejected_for_all_human_roles_on_mercadopago(db_session_factory, roles):
     await seed_catalogs(db_session_factory)
     actor, actor_id = await _make_actor(db_session_factory, roles=roles)
     product = await create_product("Milanesa", stock=10, session_factory=db_session_factory)
     pedido = await create_order(
         actor_id,
         items=((product.id, 2),),
+        forma_pago_codigo="MERCADOPAGO",
         session_factory=db_session_factory,
     )
     before = await _snapshot(db_session_factory, pedido.id, (product.id,))

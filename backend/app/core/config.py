@@ -3,6 +3,7 @@
 import json
 from functools import lru_cache
 from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -33,6 +34,7 @@ class Settings(BaseSettings):
     MP_WEBHOOK_SECRET: str = ""
     MP_NOTIFICATION_URL: str = ""
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    BUSINESS_TIMEZONE: str = "America/Argentina/Buenos_Aires"
 
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
@@ -84,6 +86,16 @@ class Settings(BaseSettings):
         if url.startswith("postgres://"):
             return "postgresql+psycopg://" + url[len("postgres://") :]
         return url
+
+    @field_validator("BUSINESS_TIMEZONE")
+    @classmethod
+    def validate_business_timezone(cls, value: str) -> str:
+        tz_name = value.strip()
+        try:
+            ZoneInfo(tz_name)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Invalid BUSINESS_TIMEZONE: {value!r}") from exc
+        return tz_name
 
     @field_validator("SECRET_KEY")
     @classmethod

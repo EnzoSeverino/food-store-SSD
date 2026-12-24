@@ -31,36 +31,38 @@ async def test_uow_registers_metricas_repository(db_session_factory):
 
 
 @pytest.mark.asyncio
-async def test_resumen_ventas_uses_inclusive_utc_boundaries(db_session_factory):
+async def test_resumen_ventas_uses_inclusive_business_tz_boundaries(db_session_factory):
     await seed_catalogs(session_factory=db_session_factory)
     user_id = await _user(session_factory=db_session_factory)
     product = await create_product("Milanesa", precio="10.00", session_factory=db_session_factory)
+    # 2026-01-01 00:00 ART == 2026-01-01 03:00 UTC
+    # 2026-02-01 00:00 ART == 2026-02-01 03:00 UTC
     before = await create_order(
         user_id,
         lines=[{"producto_id": product.id}],
         total="10.00",
-        created_at=_dt(2025, 12, 31, 23, 59),
+        created_at=_dt(2026, 1, 1, 2, 59),
         session_factory=db_session_factory,
     )
     start = await create_order(
         user_id,
         lines=[{"producto_id": product.id}],
         total="20.00",
-        created_at=_dt(2026, 1, 1, 0, 0),
+        created_at=_dt(2026, 1, 1, 3, 0),
         session_factory=db_session_factory,
     )
     end = await create_order(
         user_id,
         lines=[{"producto_id": product.id}],
         total="30.00",
-        created_at=_dt(2026, 1, 31, 23, 59),
+        created_at=_dt(2026, 2, 1, 2, 59),
         session_factory=db_session_factory,
     )
     after = await create_order(
         user_id,
         lines=[{"producto_id": product.id}],
         total="40.00",
-        created_at=_dt(2026, 2, 1, 0, 0),
+        created_at=_dt(2026, 2, 1, 3, 0),
         session_factory=db_session_factory,
     )
 
@@ -80,7 +82,7 @@ async def test_resumen_ventas_uses_inclusive_utc_boundaries(db_session_factory):
 
 
 @pytest.mark.asyncio
-async def test_resumen_ventas_excludes_cancelled_and_includes_every_other_state(
+async def test_resumen_ventas_counts_confirmed_states_and_separates_pending(
     db_session_factory,
 ):
     await seed_catalogs(session_factory=db_session_factory)
@@ -106,14 +108,16 @@ async def test_resumen_ventas_excludes_cancelled_and_includes_every_other_state(
 
     async with UnitOfWork(db_session_factory) as uow:
         total, count = await uow.metricas.resumen_ventas()
+        pend_total, pend_count = await uow.metricas.resumen_pendientes()
         ranking = await uow.metricas.productos_top(top=10)
         distribucion, distribution_total = await uow.metricas.pedidos_por_estado()
         ventas = await uow.metricas.ventas_por_granularidad("dia")
 
-    assert (total, count) == (Decimal("490.00"), 5)
+    assert (total, count) == (Decimal("390.00"), 4)
+    assert (pend_total, pend_count) == (Decimal("100.00"), 1)
     assert len(ranking) == 1
-    assert ranking[0].cantidad_vendida == 9
-    assert ranking[0].ingreso_total == Decimal("450.00")
+    assert ranking[0].cantidad_vendida == 7
+    assert ranking[0].ingreso_total == Decimal("350.00")
     assert distribucion == [
         ("PENDIENTE", 1),
         ("CONFIRMADO", 1),
@@ -123,21 +127,21 @@ async def test_resumen_ventas_excludes_cancelled_and_includes_every_other_state(
     ]
     assert distribution_total == 5
     assert len(ventas) == 1
-    assert ventas[0].monto_total == Decimal("490.00")
-    assert ventas[0].cantidad_pedidos == 5
+    assert ventas[0].monto_total == Decimal("390.00")
+    assert ventas[0].cantidad_pedidos == 4
 
 
 @pytest.mark.asyncio
-async def test_ventas_por_granularidad_uses_utc_day_week_and_month_buckets(db_session_factory):
+async def test_ventas_por_granularidad_uses_business_tz_day_week_and_month_buckets(db_session_factory):
     await seed_catalogs(session_factory=db_session_factory)
     user_id = await _user(session_factory=db_session_factory)
     product = await create_product("Milanesa", precio="10.00", session_factory=db_session_factory)
 
     for created_at, total in (
-        (_dt(2026, 1, 1, 0, 0), "100.00"),  # Thursday -> week of Monday 2025-12-29
-        (_dt(2026, 1, 4, 23, 59), "50.00"),  # Sunday -> same week
-        (_dt(2026, 1, 5, 0, 0), "70.00"),  # Monday -> new week
-        (_dt(2026, 2, 1, 0, 0), "30.00"),  # Sunday -> week of Monday 2026-01-26
+        (_dt(2026, 1, 1, 12, 0), "100.00"),  # Thu 2026-01-01 ART -> week of Mon 2025-12-29
+        (_dt(2026, 1, 5, 1, 30), "50.00"),   # Sun 2026-01-04 22:30 ART -> same day/week
+        (_dt(2026, 1, 5, 12, 0), "70.00"),   # Mon 2026-01-05 ART -> new week
+        (_dt(2026, 2, 1, 12, 0), "30.00"),   # Sun 2026-02-01 ART -> week of Mon 2026-01-26
     ):
         await create_order(
             user_id,
@@ -443,12 +447,12 @@ async def test_contar_usuarios_registrados_counts_non_deleted_regardless_of_acti
     await seed_catalogs(session_factory=db_session_factory)
     await seed_user(
         email="before@example.com",
-        created_at=_dt(2025, 12, 31, 23, 59),
+        created_at=_dt(2026, 1, 1, 2, 59),
         session_factory=db_session_factory,
     )
     await seed_user(
         email="start@example.com",
-        created_at=_dt(2026, 1, 1, 0, 0),
+        created_at=_dt(2026, 1, 1, 3, 0),
         session_factory=db_session_factory,
     )
     await seed_user(
@@ -465,12 +469,12 @@ async def test_contar_usuarios_registrados_counts_non_deleted_regardless_of_acti
     )
     await seed_user(
         email="end@example.com",
-        created_at=datetime(2026, 1, 31, 23, 59, 59, 999999, tzinfo=timezone.utc),
+        created_at=datetime(2026, 2, 1, 2, 59, 59, 999999, tzinfo=timezone.utc),
         session_factory=db_session_factory,
     )
     await seed_user(
         email="after@example.com",
-        created_at=_dt(2026, 2, 1, 0, 0),
+        created_at=_dt(2026, 2, 1, 3, 0),
         session_factory=db_session_factory,
     )
 

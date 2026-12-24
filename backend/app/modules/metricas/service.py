@@ -56,6 +56,9 @@ async def obtener_resumen(
     total_ventas, cantidad_pedidos = await uow.metricas.resumen_ventas(
         desde=desde, hasta=hasta
     )
+    pendientes_monto, pendientes_cantidad = await uow.metricas.resumen_pendientes(
+        desde=desde, hasta=hasta
+    )
     usuarios_registrados = await uow.metricas.contar_usuarios_registrados(
         desde=desde, hasta=hasta
     )
@@ -68,6 +71,8 @@ async def obtener_resumen(
         hasta=hasta,
         total_ventas=total_ventas,
         cantidad_pedidos=cantidad_pedidos,
+        pendientes_cantidad=pendientes_cantidad,
+        pendientes_monto=pendientes_monto,
         usuarios_registrados=usuarios_registrados,
         pedidos_por_estado=_estado_items(distribucion),
         productos_top=_producto_items(productos),
