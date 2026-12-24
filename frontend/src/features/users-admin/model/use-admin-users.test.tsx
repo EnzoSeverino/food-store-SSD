@@ -49,7 +49,6 @@ const targetUser: AdminUser = {
 function signInAs(id: number, roles: AdminUser['roles'] = ['ADMIN']) {
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id, nombre: 'Ada', email: 'ada@example.com', roles },
   })
 }

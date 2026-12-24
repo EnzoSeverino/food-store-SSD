@@ -21,13 +21,13 @@ EDIT_PAYLOAD = {
 }
 
 
-async def _login(client, email: str, password: str = "Secret123") -> dict:
+async def _login(client, email: str, password: str = "Secret123") -> str:
     response = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
     )
     assert response.status_code == 200
-    return response.json()
+    return response.cookies["refresh_token"]
 
 
 async def _active_admin_ids() -> list[int]:
@@ -39,7 +39,7 @@ async def _active_admin_ids() -> list[int]:
 async def test_last_active_admin_cannot_lose_admin_role(client):
     await seed_all_roles()
     admin_id = await seed_admin_user(email="admin@example.com", roles=("ADMIN",))
-    tokens = await _login(client, "admin@example.com")
+    refresh_token = await _login(client, "admin@example.com")
 
     response = await client.put(
         f"{ADMIN_BASE}/{admin_id}",
@@ -53,10 +53,9 @@ async def test_last_active_admin_cannot_lose_admin_role(client):
     stored = await stored_user(admin_id)
     assert stored.activo is True
 
-    refreshed = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": tokens["refresh_token"]},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", refresh_token, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 200
 
 
@@ -64,7 +63,7 @@ async def test_last_active_admin_cannot_lose_admin_role(client):
 async def test_last_active_admin_cannot_be_deactivated(client):
     await seed_all_roles()
     admin_id = await seed_admin_user(email="admin@example.com", roles=("ADMIN",))
-    tokens = await _login(client, "admin@example.com")
+    refresh_token = await _login(client, "admin@example.com")
 
     response = await client.patch(
         f"{ADMIN_BASE}/{admin_id}/estado",
@@ -77,10 +76,9 @@ async def test_last_active_admin_cannot_be_deactivated(client):
     stored = await stored_user(admin_id)
     assert stored.activo is True
 
-    refreshed = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": tokens["refresh_token"]},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", refresh_token, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 200
 
 

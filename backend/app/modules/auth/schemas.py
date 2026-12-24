@@ -39,17 +39,8 @@ class LoginRequest(BaseSchema):
         return value.lower()
 
 
-class RefreshRequest(BaseSchema):
-    refresh_token: str
-
-
-class LogoutRequest(BaseSchema):
-    refresh_token: str
-
-
 class TokenResponse(BaseSchema):
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
     expires_in: int
 

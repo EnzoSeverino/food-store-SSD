@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { login as loginRequest, me } from '@/shared/api'
-import { useAuthStore } from '@/shared/stores/auth-store'
+import { clearSessionState } from '@/shared/lib/session-cleanup'
+import { toAuthUser, useAuthStore } from '@/shared/stores/auth-store'
 
 import type { LoginValues } from '../ui/LoginForm'
 
@@ -13,25 +14,19 @@ export function useLogin() {
       const tokens = await loginRequest(values)
       const store = useAuthStore.getState()
 
-      store.updateTokens({
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-      })
+      store.updateTokens({ accessToken: tokens.access_token })
 
       try {
-        const user = await me()
+        const user = await me({ skipErrorToast: true })
 
-        store.login(
-          { accessToken: tokens.access_token, refreshToken: tokens.refresh_token },
-          user,
-        )
-        // Never inherit server data from the anonymous session or another user.
-        queryClient.clear()
+        store.login({ accessToken: tokens.access_token }, toAuthUser(user))
+        // Never inherit server data, confirmation storage or open drawers from
+        // the anonymous session or another user.
+        clearSessionState({ queryClient, preserveAuth: true })
 
         return user
       } catch (error) {
-        store.logout()
-        queryClient.clear()
+        clearSessionState({ queryClient })
         throw error
       }
     },

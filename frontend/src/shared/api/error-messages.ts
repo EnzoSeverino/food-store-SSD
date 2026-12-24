@@ -9,6 +9,8 @@ export const ERROR_MESSAGES = {
   forbidden: 'No tenés permisos para esta acción',
   notFound: 'Recurso no encontrado',
   tooManyRequests: 'Demasiadas solicitudes, esperá un momento',
+  serviceUnavailable:
+    'El servicio no está disponible temporalmente. Intentá de nuevo en unos momentos',
   server: 'Error interno, intentá de nuevo más tarde',
   network: 'No pudimos conectar con el servidor. Revisá tu conexión',
   unexpected: 'Ocurrió un error inesperado.',
@@ -54,6 +56,10 @@ export function errorMessageFor(error: ApiError): ErrorMessage {
 
   if (error.status === 429) {
     return { message: ERROR_MESSAGES.tooManyRequests, fields: [] }
+  }
+
+  if (error.status === 502 || error.status === 503) {
+    return { message: ERROR_MESSAGES.serviceUnavailable, fields: [] }
   }
 
   if (error.status >= 500) {

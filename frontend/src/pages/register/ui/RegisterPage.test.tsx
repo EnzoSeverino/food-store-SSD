@@ -27,7 +27,6 @@ const mockedMe = vi.mocked(me)
 
 const tokens = {
   access_token: 'access-1',
-  refresh_token: 'refresh-1',
   token_type: 'bearer',
   expires_in: 1800,
 }
@@ -84,7 +83,12 @@ describe('RegisterPage', () => {
     await submitValidForm(actor)
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
-    expect(useAuthStore.getState().user).toEqual(user)
+    expect(useAuthStore.getState().user).toEqual({
+      id: user.id,
+      nombre: user.nombre,
+      email: user.email,
+      roles: user.roles,
+    })
   })
 
   it('stays on the page and shows the conflict message on 409', async () => {

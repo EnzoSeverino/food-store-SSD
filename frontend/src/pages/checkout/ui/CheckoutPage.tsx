@@ -19,6 +19,7 @@ import {
 } from '@/features/checkout'
 import { usePedidoDetail } from '@/features/order-visibility'
 import { errorMessageFor, isApiError, type PedidoCreateResponse } from '@/shared/api'
+import { useAuthStore } from '@/shared/stores/auth-store'
 import { useCartStore } from '@/shared/stores/cart-store'
 import { Skeleton } from '@/shared/ui'
 
@@ -26,6 +27,7 @@ type CheckoutStep = 'direccion' | 'pago' | 'resumen' | 'confirmacion'
 
 export function CheckoutPage() {
   const navigate = useNavigate()
+  const userId = useAuthStore((state) => state.user?.id ?? null)
   const items = useCartStore((state) => state.items)
   const clearCart = useCartStore((state) => state.clearCart)
   const removeItem = useCartStore((state) => state.removeItem)
@@ -43,7 +45,7 @@ export function CheckoutPage() {
   const [pedido, setPedido] = useState<PedidoCreateResponse | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
   const [storedPedidoId, setStoredPedidoId] = useState<number | null>(() =>
-    readConfirmationPedidoId(),
+    readConfirmationPedidoId(userId),
   )
   const [rehydrateError, setRehydrateError] = useState<string | null>(null)
   const justCreatedRef = useRef(false)
@@ -180,7 +182,7 @@ export function CheckoutPage() {
         buildCrearPedidoPayload({ items, direccionId, formaPago, notas }),
       )
       justCreatedRef.current = true
-      writeConfirmationPedidoId(created.id)
+      writeConfirmationPedidoId(created.id, userId)
       clearCart()
       setPedido(created)
       setStoredPedidoId(created.id)

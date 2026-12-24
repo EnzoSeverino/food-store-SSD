@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { routes } from '@/app/router'
 import { installSessionHandlers } from '@/app/session'
+import { ApiError } from '@/shared/api/problems'
 import { createApiClient } from '@/shared/api/client'
 import { useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
@@ -21,7 +22,6 @@ const user: AuthUser = {
 
 const renewedTokens = {
   access_token: 'access-2',
-  refresh_token: 'refresh-2',
   token_type: 'bearer',
   expires_in: 1800,
 }
@@ -59,7 +59,7 @@ function renderAppAt(path: string) {
 }
 
 function startSession() {
-  useAuthStore.getState().login({ accessToken: 'access-1', refreshToken: 'refresh-1' }, user)
+  useAuthStore.getState().login({ accessToken: 'access-1' }, user)
 }
 
 beforeEach(() => {
@@ -146,7 +146,13 @@ describe('401 seam with the installed handler', () => {
       throw unauthorized(config)
     }
 
-    const refresh = vi.fn().mockRejectedValue(new Error('refresh rejected'))
+    const refresh = vi.fn().mockRejectedValue(
+      new ApiError({
+        status: 401,
+        type: 'urn:foodstore:error:unauthorized',
+        title: 'No autorizado',
+      }),
+    )
     const onSessionExpired = vi.fn()
     const handler = installSessionHandlers({ refresh, onSessionExpired })
     const client = createApiClient({

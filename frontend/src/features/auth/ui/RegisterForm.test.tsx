@@ -55,6 +55,24 @@ describe('RegisterForm', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it('rejects passwords exceeding 72 UTF-8 bytes including multibyte characters', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<RegisterForm onSubmit={onSubmit} />)
+
+    await user.type(screen.getByLabelText('Nombre'), 'Ada')
+    await user.type(screen.getByLabelText('Apellido'), 'Lovelace')
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com')
+    // 37 'ñ' characters = 74 UTF-8 bytes (> 72 byte bcrypt limit)
+    await user.type(screen.getByLabelText('Contraseña'), 'ñ'.repeat(37))
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(
+      await screen.findByText('La contraseña no puede superar los 72 bytes.'),
+    ).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('submits the registration payload', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn().mockResolvedValue(undefined)

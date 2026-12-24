@@ -4,7 +4,9 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
+import { CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY } from '@/shared/lib/session-cleanup'
 import { useAuthStore } from '@/shared/stores/auth-store'
+import { useUiStore } from '@/shared/stores/ui-store'
 
 import { useLogin } from './use-login'
 import { useLogout } from './use-logout'
@@ -31,18 +33,24 @@ const mockedLogout = vi.mocked(logout)
 
 const tokens = {
   access_token: 'access-1',
-  refresh_token: 'refresh-1',
   token_type: 'bearer',
   expires_in: 1800,
 }
 
-const user = {
+const apiUser = {
   id: 7,
   nombre: 'Ada',
   apellido: 'Lovelace',
   email: 'ada@example.com',
   roles: ['CLIENT' as const],
   created_at: '2026-12-12T00:00:00Z',
+}
+
+const expectedAuthUser = {
+  id: 7,
+  nombre: 'Ada',
+  email: 'ada@example.com',
+  roles: ['CLIENT' as const],
 }
 
 const initialState = useAuthStore.getInitialState()
@@ -57,17 +65,19 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   useAuthStore.setState(initialState, true)
+  useUiStore.setState(useUiStore.getInitialState(), true)
   vi.clearAllMocks()
 })
 
 describe('useLogin', () => {
-  it('hydrates the store with tokens and the user from /auth/me', async () => {
+  it('hydrates the store with accessToken and normalized user from /auth/me', async () => {
     mockedLogin.mockResolvedValue(tokens)
     mockedMe.mockImplementation(async () => {
       // The access token must already be available for /auth/me.
       expect(useAuthStore.getState().accessToken).toBe('access-1')
-      return user
+      return apiUser
     })
 
     const { result } = renderHook(() => useLogin(), { wrapper })
@@ -78,8 +88,7 @@ describe('useLogin', () => {
 
     const state = useAuthStore.getState()
     expect(state.accessToken).toBe('access-1')
-    expect(state.refreshToken).toBe('refresh-1')
-    expect(state.user).toEqual(user)
+    expect(state.user).toEqual(expectedAuthUser)
     expect(state.isAuthenticated()).toBe(true)
   })
 
@@ -103,7 +112,6 @@ describe('useLogin', () => {
     await waitFor(() => {
       const state = useAuthStore.getState()
       expect(state.accessToken).toBeNull()
-      expect(state.refreshToken).toBeNull()
       expect(state.user).toBeNull()
     })
   })
@@ -112,7 +120,7 @@ describe('useLogin', () => {
 describe('useRegister', () => {
   it('hydrates the session right after registration', async () => {
     mockedRegister.mockResolvedValue(tokens)
-    mockedMe.mockResolvedValue(user)
+    mockedMe.mockResolvedValue(apiUser)
 
     const { result } = renderHook(() => useRegister(), { wrapper })
 
@@ -127,17 +135,14 @@ describe('useRegister', () => {
 
     const state = useAuthStore.getState()
     expect(state.accessToken).toBe('access-1')
-    expect(state.user).toEqual(user)
+    expect(state.user).toEqual(expectedAuthUser)
     expect(state.isAuthenticated()).toBe(true)
   })
 })
 
 describe('useLogout', () => {
   function startSession() {
-    useAuthStore.getState().login(
-      { accessToken: 'access-1', refreshToken: 'refresh-1' },
-      user,
-    )
+    useAuthStore.getState().login({ accessToken: 'access-1' }, expectedAuthUser)
   }
 
   function hookWithCache() {
@@ -152,8 +157,11 @@ describe('useLogout', () => {
     return { queryClient, ...renderHook(() => useLogout(), { wrapper: cacheWrapper }) }
   }
 
-  it('revokes the refresh token and clears the store', async () => {
+  it('calls /auth/logout without body and clears store, confirmation storage and drawers', async () => {
     startSession()
+    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, JSON.stringify({ pedidoId: 12, userId: 7 }))
+    useUiStore.getState().openCartDrawer()
+    useUiStore.getState().setSidebarOpen(true)
     mockedLogout.mockResolvedValue(undefined)
 
     const { result } = renderHook(() => useLogout(), { wrapper })
@@ -162,9 +170,12 @@ describe('useLogout', () => {
       await result.current.mutateAsync()
     })
 
-    expect(mockedLogout).toHaveBeenCalledWith({ refresh_token: 'refresh-1' })
+    expect(mockedLogout).toHaveBeenCalledWith()
     expect(useAuthStore.getState().user).toBeNull()
     expect(useAuthStore.getState().accessToken).toBeNull()
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull()
+    expect(useUiStore.getState().cartDrawerOpen).toBe(false)
+    expect(useUiStore.getState().sidebarOpen).toBe(false)
   })
 
   it('empties a populated query cache', async () => {
@@ -214,9 +225,10 @@ describe('query cache reset on session change', () => {
     return { queryClient, ...renderHook(hook, { wrapper: cacheWrapper }) }
   }
 
-  it('does not let a new login inherit data from the previous session', async () => {
+  it('does not let a new login inherit data or confirmation storage from the previous session', async () => {
     mockedLogin.mockResolvedValue(tokens)
-    mockedMe.mockResolvedValue(user)
+    mockedMe.mockResolvedValue(apiUser)
+    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, JSON.stringify({ pedidoId: 99, userId: 1 }))
     const { result, queryClient } = hookWithCache(() => useLogin())
     queryClient.setQueryData(['perfil'], { id: 1, nombre: 'Anterior' })
 
@@ -225,12 +237,13 @@ describe('query cache reset on session change', () => {
     })
 
     expect(queryClient.getQueryData(['perfil'])).toBeUndefined()
-    expect(useAuthStore.getState().user).toEqual(user)
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull()
+    expect(useAuthStore.getState().user).toEqual(expectedAuthUser)
   })
 
   it('empties the cache after a successful registration', async () => {
     mockedRegister.mockResolvedValue(tokens)
-    mockedMe.mockResolvedValue(user)
+    mockedMe.mockResolvedValue(apiUser)
     const { result, queryClient } = hookWithCache(() => useRegister())
     queryClient.setQueryData(['catalogo'], [{ id: 1 }])
 

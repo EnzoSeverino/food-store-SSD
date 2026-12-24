@@ -5,17 +5,27 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios'
 
-import { toApiError, type ApiError } from '@/shared/api/problems'
+import { isCanceledError, toApiError, type ApiError } from '@/shared/api/problems'
 import { loadEnv } from '@/shared/config/env'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /**
+     * Endpoints that create, renew or end a session opt out of the 401 refresh
+     * flow so bad credentials never trigger a renewal or a logout.
+     */
+    skipAuthRefresh?: boolean
+    /** Suppresses the global error toast when the caller handles errors inline. */
+    skipErrorToast?: boolean
+  }
+}
+
 export interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
-  /**
-   * Endpoints that create, renew or end a session opt out of the 401 refresh
-   * flow so bad credentials never trigger a renewal or a logout.
-   */
+  _sessionGeneration?: number
   skipAuthRefresh?: boolean
+  skipErrorToast?: boolean
 }
 
 export type UnauthorizedHandler = (
@@ -23,15 +33,23 @@ export type UnauthorizedHandler = (
   config: RetryableConfig,
 ) => Promise<boolean> | boolean
 
+export type RetryUnauthorizedHandler = (
+  error: ApiError,
+  config: RetryableConfig,
+) => Promise<void> | void
+
 export type ErrorHandler = (error: ApiError) => void
 
 export interface CreateApiClientOptions {
   baseURL: string
   getAccessToken: () => string | null
+  getSessionGeneration?: () => number
   onUnauthorized?: UnauthorizedHandler
+  onRetryUnauthorized?: RetryUnauthorizedHandler
   /**
-   * Notified once per final error (never for a recovered 401). Falls back to the
-   * global handler installed with `setErrorHandler`.
+   * Notified once per final error (never for a recovered 401, canceled request
+   * or `skipErrorToast: true`). Falls back to the global handler installed with
+   * `setErrorHandler`.
    */
   onError?: ErrorHandler
   adapter?: AxiosAdapter
@@ -49,6 +67,7 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
   const instance = axios.create({
     baseURL: options.baseURL,
     timeout: API_TIMEOUT_MS,
+    withCredentials: true,
     adapter: options.adapter,
   })
 
@@ -61,13 +80,17 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
     errorHandler?.(error)
   }
 
-  instance.interceptors.request.use((config) => {
+  instance.interceptors.request.use((config: RetryableConfig) => {
     const token = options.getAccessToken()
+    config.headers = AxiosHeaders.from(config.headers)
 
     if (token) {
-      config.headers = AxiosHeaders.from(config.headers)
       config.headers.set('Authorization', `Bearer ${token}`)
+    } else {
+      config.headers.delete('Authorization')
     }
+
+    config._sessionGeneration = options.getSessionGeneration?.()
 
     return config
   })
@@ -75,13 +98,19 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
   instance.interceptors.response.use(
     (response) => response,
     async (error: unknown) => {
+      if (isCanceledError(error)) {
+        return Promise.reject(error)
+      }
+
       const apiError = toApiError(error)
       const config = axios.isAxiosError(error)
         ? (error.config as RetryableConfig | undefined)
         : undefined
 
       if (apiError.status !== 401) {
-        notifyError(apiError)
+        if (config?.skipErrorToast !== true) {
+          notifyError(apiError)
+        }
         return Promise.reject(apiError)
       }
 
@@ -94,6 +123,11 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
       }
 
       if (config._retry === true) {
+        if (options.onRetryUnauthorized) {
+          await options.onRetryUnauthorized(apiError, config)
+        } else if (!options.onUnauthorized) {
+          useAuthStore.getState().logout()
+        }
         return Promise.reject(apiError)
       }
 
@@ -118,9 +152,14 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
 }
 
 let unauthorizedHandler: UnauthorizedHandler | null = null
+let retryUnauthorizedHandler: RetryUnauthorizedHandler | null = null
 
-export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+export function setUnauthorizedHandler(
+  handler: UnauthorizedHandler | null,
+  onRetryUnauthorized?: RetryUnauthorizedHandler | null,
+): void {
   unauthorizedHandler = handler
+  retryUnauthorizedHandler = onRetryUnauthorized ?? null
 }
 
 function loadApiBaseUrl(): string {
@@ -132,6 +171,7 @@ function loadApiBaseUrl(): string {
 export const api = createApiClient({
   baseURL: loadApiBaseUrl(),
   getAccessToken: () => useAuthStore.getState().accessToken,
+  getSessionGeneration: () => useAuthStore.getState().sessionGeneration,
   onUnauthorized: async (error, config) => {
     if (!unauthorizedHandler) {
       useAuthStore.getState().logout()
@@ -139,5 +179,15 @@ export const api = createApiClient({
     }
 
     return unauthorizedHandler(error, config)
+  },
+  onRetryUnauthorized: async (error, config) => {
+    if (retryUnauthorizedHandler) {
+      await retryUnauthorizedHandler(error, config)
+      return
+    }
+
+    if (!unauthorizedHandler) {
+      useAuthStore.getState().logout()
+    }
   },
 })

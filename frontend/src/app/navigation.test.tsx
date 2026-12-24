@@ -33,7 +33,7 @@ async function createRouterAt(initialPath: string) {
 
 function signInWith(roles: Role[]) {
   useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
+    { accessToken: 'access-1' },
     { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
   )
 }
@@ -55,11 +55,15 @@ describe('safeRedirectPath', () => {
     expect(safeRedirectPath('https://example.com')).toBeNull()
     expect(safeRedirectPath('carrito')).toBeNull()
     expect(safeRedirectPath('//externo')).toBeNull()
+    expect(safeRedirectPath('/\\evil.com')).toBeNull()
+    expect(safeRedirectPath('/carrito\n')).toBeNull()
   })
 
   it('discards the session entry points to avoid a login loop', () => {
     expect(safeRedirectPath('/login')).toBeNull()
+    expect(safeRedirectPath('/login/')).toBeNull()
     expect(safeRedirectPath('/register')).toBeNull()
+    expect(safeRedirectPath('/register/')).toBeNull()
     expect(safeRedirectPath('/login?from=/perfil')).toBeNull()
   })
 })
@@ -67,6 +71,13 @@ describe('safeRedirectPath', () => {
 describe('postAuthPath', () => {
   it('prefers a valid saved destination', () => {
     expect(postAuthPath('/carrito', ['CLIENT'])).toBe('/carrito')
+  })
+
+  it('falls back to the role home when the role cannot access the saved destination', () => {
+    expect(postAuthPath('/admin/usuarios', ['CLIENT'])).toBe('/')
+    expect(postAuthPath('/gestion/productos', ['PEDIDOS'])).toBe('/gestion/pedidos')
+    expect(postAuthPath('/admin/metricas', ['STOCK'])).toBe('/gestion/productos')
+    expect(postAuthPath('/admin/usuarios', ['ADMIN'])).toBe('/admin/usuarios')
   })
 
   it('falls back to the role home for an invalid destination', () => {

@@ -17,7 +17,9 @@ export function PerfilPage() {
   const setUser = useAuthStore((state) => state.setUser)
 
   const [profileSuccess, setProfileSuccess] = useState(false)
+  const [profileVersion, setProfileVersion] = useState(0)
   const [passwordSuccess, setPasswordSuccess] = useState(false)
+  const [passwordFormVersion, setPasswordFormVersion] = useState(0)
 
   const handleProfileSubmit = async (values: ProfileFormValues) => {
     setProfileSuccess(false)
@@ -30,6 +32,7 @@ export function PerfilPage() {
         roles: updated.roles,
       })
       setProfileSuccess(true)
+      setProfileVersion((version) => version + 1)
     } catch {
       // Error is handled by mutation state and mapped in ProfileForm
     }
@@ -40,6 +43,7 @@ export function PerfilPage() {
     try {
       await changePasswordMutation.mutateAsync(values)
       setPasswordSuccess(true)
+      setPasswordFormVersion((version) => version + 1)
     } catch {
       // Error is handled by mutation state and mapped in ChangePasswordForm
     }
@@ -107,7 +111,7 @@ export function PerfilPage() {
           ) : null}
           <div className="mt-4">
             <ProfileForm
-              key={profile.id}
+              key={`${profile.id}-${profileVersion}`}
               initialValues={{
                 nombre: profile.nombre,
                 apellido: profile.apellido,
@@ -130,7 +134,7 @@ export function PerfilPage() {
           ) : null}
           <div className="mt-4">
             <ChangePasswordForm
-              key={passwordSuccess ? 'reset' : 'active'}
+              key={passwordFormVersion}
               onSubmit={handlePasswordSubmit}
               error={changePasswordMutation.error}
               isSubmitting={changePasswordMutation.isPending}

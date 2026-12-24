@@ -89,7 +89,6 @@ def build_token_response(
     *,
     user: Usuario,
     roles: list[str],
-    refresh_token: str,
 ) -> TokenResponse:
     access_token = create_access_token(
         subject=str(user.id),
@@ -98,7 +97,6 @@ def build_token_response(
     )
     return TokenResponse(
         access_token=access_token,
-        refresh_token=refresh_token,
         token_type="bearer",
         expires_in=access_token_expires_in(),
     )
@@ -109,9 +107,9 @@ async def issue_session_tokens(
     *,
     user: Usuario,
     roles: list[str],
-) -> TokenResponse:
+) -> tuple[TokenResponse, str]:
     issued = await issue_refresh_token(uow, usuario_id=user.id)
-    return build_token_response(user=user, roles=roles, refresh_token=issued.token)
+    return build_token_response(user=user, roles=roles), issued.token
 
 
 def build_user_response(user: Usuario, roles: list[str]) -> UserResponse:

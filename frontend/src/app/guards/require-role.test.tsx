@@ -40,7 +40,7 @@ function signInWith(roles: Role[]) {
   act(() => {
     useAuthStore
       .getState()
-      .login({ accessToken: 'access-1', refreshToken: 'refresh-1' }, { ...user, roles })
+      .login({ accessToken: 'access-1' }, { ...user, roles })
   })
 }
 

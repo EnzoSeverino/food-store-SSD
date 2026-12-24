@@ -16,13 +16,13 @@ from tests.modules.admin.helpers import (
 )
 
 
-async def _login(client, email: str, password: str = "Secret123") -> dict:
+async def _login(client, email: str, password: str = "Secret123") -> tuple[str, str]:
     response = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
     )
     assert response.status_code == 200
-    return response.json()
+    return response.json()["access_token"], response.cookies["refresh_token"]
 
 
 @pytest.mark.asyncio
@@ -30,7 +30,7 @@ async def test_deactivation_returns_inactive_user_and_revokes_refresh_tokens(cli
     await seed_all_roles()
     admin_id = await seed_admin_user(email="admin@example.com")
     target_id = await seed_admin_user(email="target@example.com", roles=("CLIENT",))
-    tokens = await _login(client, "target@example.com")
+    _, target_refresh = await _login(client, "target@example.com")
 
     response = await client.patch(
         f"{ADMIN_BASE}/{target_id}/estado",
@@ -48,10 +48,9 @@ async def test_deactivation_returns_inactive_user_and_revokes_refresh_tokens(cli
     stored = await stored_user(target_id)
     assert stored.activo is False
 
-    refreshed = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": tokens["refresh_token"]},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", target_refresh, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 401
 
     repeated = await client.patch(
@@ -68,7 +67,7 @@ async def test_reactivation_allows_login_without_restoring_revoked_tokens(client
     await seed_all_roles()
     admin_id = await seed_admin_user(email="admin@example.com")
     target_id = await seed_admin_user(email="target@example.com", roles=("CLIENT",))
-    old_tokens = await _login(client, "target@example.com")
+    _, old_refresh_token = await _login(client, "target@example.com")
 
     deactivated = await client.patch(
         f"{ADMIN_BASE}/{target_id}/estado",
@@ -88,18 +87,17 @@ async def test_reactivation_allows_login_without_restoring_revoked_tokens(client
     assert body["activo"] is True
     assert body["roles"] == ["CLIENT"]
 
-    old_refresh = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": old_tokens["refresh_token"]},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", old_refresh_token, path="/api/v1/auth")
+    old_refresh = await client.post("/api/v1/auth/refresh")
     assert old_refresh.status_code == 401
 
-    new_tokens = await _login(client, "target@example.com")
-    assert new_tokens["access_token"]
-    assert new_tokens["refresh_token"] != old_tokens["refresh_token"]
+    new_access, new_refresh = await _login(client, "target@example.com")
+    assert new_access
+    assert new_refresh != old_refresh_token
     me_response = await client.get(
         "/api/v1/auth/me",
-        headers={"Authorization": f"Bearer {new_tokens['access_token']}"},
+        headers={"Authorization": f"Bearer {new_access}"},
     )
     assert me_response.status_code == 200
     assert me_response.json()["roles"] == ["CLIENT"]

@@ -27,7 +27,6 @@ const mockedMe = vi.mocked(me)
 
 const tokens = {
   access_token: 'access-1',
-  refresh_token: 'refresh-1',
   token_type: 'bearer',
   expires_in: 1800,
 }
@@ -86,7 +85,12 @@ describe('LoginPage', () => {
     await submitValidCredentials(actor)
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
-    expect(useAuthStore.getState().user).toEqual(user)
+    expect(useAuthStore.getState().user).toEqual({
+      id: user.id,
+      nombre: user.nombre,
+      email: user.email,
+      roles: user.roles,
+    })
   })
 
   it('returns to the destination saved by the guard', async () => {
@@ -171,7 +175,6 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(useAuthStore.getState().user).toBeNull()
     expect(useAuthStore.getState().accessToken).toBeNull()
-    expect(useAuthStore.getState().refreshToken).toBeNull()
     expect(mockedMe).not.toHaveBeenCalled()
   })
 })

@@ -6,20 +6,24 @@ Define el estado que el cliente conserva entre recargas (sesión, carrito y pref
 
 ## Requirements
 
-### Requirement: Sesión persistida
+### Requirement: Sesión en memoria y purga de almacenamiento legacy
 
-El estado de sesión (access token, refresh token y usuario con id, nombre, email y roles) SHALL persistir en `localStorage` bajo la clave `food-store-auth` y SHALL rehidratarse al recargar. El estado transitorio de carga MUST NOT persistirse.
+El estado de sesión (`accessToken`, `user` con id, nombre, email y roles, `isHydrating`, `isLoading` y `sessionGeneration`) SHALL residir exclusivamente en memoria del navegador y MUST NOT persistirse en `localStorage` ni `sessionStorage`. El `refresh_token` MUST NOT exponerse ni almacenarse en estado JavaScript: viaja exclusivamente mediante cookie `HttpOnly`. Al arrancar o cerrar sesión, cualquier entrada legacy `localStorage["food-store-auth"]` SHALL eliminarse.
 
-#### Scenario: Rehidratación
-
+#### Scenario: Sin tokens en localStorage
 - **GIVEN** una sesión iniciada
-- **WHEN** se recarga la aplicación
-- **THEN** los tokens y el usuario están disponibles sin una nueva petición
+- **WHEN** se inspecciona `localStorage`
+- **THEN** no existe `accessToken`, `refreshToken` ni datos de usuario bajo `food-store-auth`
 
-#### Scenario: Estado transitorio fuera del storage
+#### Scenario: Purga de entrada legacy
+- **GIVEN** una clave legacy `food-store-auth` presente en `localStorage`
+- **WHEN** arranca la aplicación o se ejecuta `logout`
+- **THEN** la clave `food-store-auth` es eliminada
 
-- **WHEN** se inicia sesión con el indicador de carga activo
-- **THEN** la entrada persistida no contiene ese indicador
+#### Scenario: Estado transitorio de hidratación
+- **GIVEN** un arranque de la aplicación sin `accessToken` en memoria
+- **WHEN** `SessionBootstrap` está ejecutando la rehidratación silenciosa por cookie
+- **THEN** `isHydrating` es verdadero hasta que finaliza la comprobación
 
 ### Requirement: Derivaciones de la sesión
 
@@ -46,25 +50,27 @@ El estado de sesión (access token, refresh token y usuario con id, nombre, emai
 - **WHEN** cambian los roles del usuario en el store
 - **THEN** un componente suscrito a `hasRole` vuelve a renderizar con el nuevo resultado
 
-### Requirement: Ciclo de vida de la sesión
+### Requirement: Ciclo de vida y limpieza centralizada de la sesión
 
-`login` SHALL guardar tokens y usuario. `updateTokens` SHALL reemplazar los tokens sin modificar el usuario. `logout` SHALL limpiar tokens, usuario y la entrada persistida, y MUST NOT modificar el carrito.
+`login` SHALL guardar `accessToken` y usuario en memoria e incrementar `sessionGeneration`. `hydrateSession` SHALL restaurar `accessToken` y usuario sin incrementar `sessionGeneration`. `updateTokens` SHALL reemplazar el `accessToken` sin modificar el usuario ni `sessionGeneration`. `clearSessionState` SHALL usarse en login, registro, logout y expiración para limpiar la caché de consultas, el `pedidoId` de confirmación de checkout en `sessionStorage` y cerrar los paneles/drawers de UI, preservando `food-store-cart`. El `pedidoId` de confirmación de checkout SHALL almacenarse junto con el `userId` propietario y descartarse si no coincide con el usuario activo.
 
 #### Scenario: Login
+- **WHEN** se invoca `login` con `accessToken` y usuario
+- **THEN** el estado en memoria refleja la nueva sesión con `sessionGeneration` incrementado y `localStorage` no contiene tokens
 
-- **WHEN** se invoca `login` con tokens y usuario
-- **THEN** el estado y el storage reflejan la nueva sesión
+#### Scenario: Renovación de access token
+- **WHEN** se invoca `updateTokens` con un `accessToken` nuevo
+- **THEN** el token cambia y el usuario y `sessionGeneration` se conservan
 
-#### Scenario: Renovación de tokens
+#### Scenario: Logout y limpieza centralizada
+- **GIVEN** una sesión activa, caché de consultas poblada, `pedidoId` de confirmación guardado y `cartDrawerOpen` abierto junto con un carrito con ítems
+- **WHEN** se cierra la sesión o expira
+- **THEN** la sesión, la caché, la confirmación de checkout y el estado de drawers quedan limpios, mientras `food-store-cart` conserva sus ítems
 
-- **WHEN** se invoca `updateTokens` con tokens nuevos
-- **THEN** los tokens cambian y el usuario se conserva
-
-#### Scenario: Logout
-
-- **GIVEN** una sesión activa y un carrito con ítems
-- **WHEN** se invoca `logout`
-- **THEN** la sesión y su entrada persistida quedan vacías y el carrito conserva sus ítems
+#### Scenario: Confirmación de checkout aislada por usuario
+- **GIVEN** un `pedidoId` de confirmación guardado por el usuario A en `sessionStorage`
+- **WHEN** el usuario B lee la confirmación de checkout en la misma pestaña
+- **THEN** el valor se descarta y no se solicita ni muestra el pedido del usuario A
 
 ### Requirement: Carrito persistido
 

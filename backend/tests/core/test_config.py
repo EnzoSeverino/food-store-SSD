@@ -103,3 +103,36 @@ def test_environment_docs_and_rate_limit_defaults(monkeypatch):
 
     proxies = Settings(_env_file=None, **_base(TRUSTED_PROXIES="10.0.0.0/8, 172.16.0.1"))
     assert proxies.TRUSTED_PROXIES == ["10.0.0.0/8", "172.16.0.1"]
+
+
+def test_cookie_policy_defaults_and_validation(monkeypatch):
+    for var in ("ENVIRONMENT", "COOKIE_SECURE", "COOKIE_SAMESITE"):
+        monkeypatch.delenv(var, raising=False)
+    dev = Settings(_env_file=None, **_base())
+    assert dev.cookie_secure is False
+    assert dev.COOKIE_SAMESITE == "lax"
+
+    prod = Settings(_env_file=None, **_base(ENVIRONMENT="production"))
+    assert prod.cookie_secure is True
+
+    staging = Settings(_env_file=None, **_base(ENVIRONMENT="staging"))
+    assert staging.cookie_secure is True
+
+    override = Settings(_env_file=None, **_base(ENVIRONMENT="production", COOKIE_SECURE=False))
+    assert override.cookie_secure is False
+
+    cross_site = Settings(
+        _env_file=None,
+        **_base(ENVIRONMENT="production", COOKIE_SAMESITE="None"),
+    )
+    assert cross_site.COOKIE_SAMESITE == "none"
+    assert cross_site.cookie_secure is True
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **_base(COOKIE_SAMESITE="none", COOKIE_SECURE=False))
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **_base(CORS_ORIGINS="*"))
+
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **_base(CORS_ORIGINS=["http://localhost:5173", "*"]))

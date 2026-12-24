@@ -20,7 +20,6 @@ vi.mock('@/shared/api/client', () => ({
 
 const tokenResponse = {
   access_token: 'access',
-  refresh_token: 'refresh',
   token_type: 'bearer',
   expires_in: 1800,
 }
@@ -43,7 +42,7 @@ beforeEach(() => {
 })
 
 describe('auth api', () => {
-  it('posts credentials to /auth/login without the refresh flow', async () => {
+  it('posts credentials to /auth/login without refresh flow or global error toast', async () => {
     post.mockResolvedValue({ data: tokenResponse })
 
     await expect(login({ email: 'ada@example.com', password: 'Secret123' })).resolves.toEqual(
@@ -54,9 +53,10 @@ describe('auth api', () => {
       { email: 'ada@example.com', password: 'Secret123' },
       SESSION_REQUEST_CONFIG,
     )
+    expect(SESSION_REQUEST_CONFIG).toEqual({ skipAuthRefresh: true, skipErrorToast: true })
   })
 
-  it('posts the registration payload to /auth/register without the refresh flow', async () => {
+  it('posts the registration payload to /auth/register without refresh flow', async () => {
     post.mockResolvedValue({ data: tokenResponse })
     const payload = {
       nombre: 'Ada',
@@ -69,33 +69,25 @@ describe('auth api', () => {
     expect(post).toHaveBeenCalledWith('/auth/register', payload, SESSION_REQUEST_CONFIG)
   })
 
-  it('posts the refresh token to /auth/refresh without the refresh flow', async () => {
+  it('posts to /auth/refresh using the HttpOnly cookie without body', async () => {
     post.mockResolvedValue({ data: tokenResponse })
 
-    await expect(refresh({ refresh_token: 'refresh' })).resolves.toEqual(tokenResponse)
-    expect(post).toHaveBeenCalledWith(
-      '/auth/refresh',
-      { refresh_token: 'refresh' },
-      SESSION_REQUEST_CONFIG,
-    )
+    await expect(refresh()).resolves.toEqual(tokenResponse)
+    expect(post).toHaveBeenCalledWith('/auth/refresh', undefined, SESSION_REQUEST_CONFIG)
   })
 
-  it('posts the refresh token to /auth/logout without the refresh flow', async () => {
+  it('posts to /auth/logout using the HttpOnly cookie without body', async () => {
     post.mockResolvedValue({ data: undefined })
 
-    await expect(logout({ refresh_token: 'refresh' })).resolves.toBeUndefined()
-    expect(post).toHaveBeenCalledWith(
-      '/auth/logout',
-      { refresh_token: 'refresh' },
-      SESSION_REQUEST_CONFIG,
-    )
+    await expect(logout()).resolves.toBeUndefined()
+    expect(post).toHaveBeenCalledWith('/auth/logout', undefined, SESSION_REQUEST_CONFIG)
   })
 
   it('gets the current user from /auth/me', async () => {
     get.mockResolvedValue({ data: userResponse })
 
     await expect(me()).resolves.toEqual(userResponse)
-    expect(get).toHaveBeenCalledWith('/auth/me')
+    expect(get).toHaveBeenCalledWith('/auth/me', undefined)
   })
 
   it('propagates ApiError from the client', async () => {

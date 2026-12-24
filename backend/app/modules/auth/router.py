@@ -2,12 +2,16 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.core.uow import UnitOfWork
+from app.modules.auth.cookies import (
+    clear_refresh_cookie,
+    set_refresh_cookie,
+    validate_cookie_origin,
+)
 from app.modules.auth.schemas import (
     LoginRequest,
-    LogoutRequest,
-    RefreshRequest,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -31,54 +35,70 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("3/hour")
-async def register(request: Request, body: RegisterRequest) -> TokenResponse:
+async def register(request: Request, response: Response, body: RegisterRequest) -> TokenResponse:
     async with UnitOfWork() as uow:
         user, roles = await register_user(uow, body)
-        return await issue_session_tokens(uow, user=user, roles=roles)
+        tokens, raw_refresh = await issue_session_tokens(uow, user=user, roles=roles)
+    set_refresh_cookie(response, raw_refresh)
+    return tokens
 
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit("5/15minutes")
-async def login(request: Request, body: LoginRequest) -> TokenResponse:
+async def login(request: Request, response: Response, body: LoginRequest) -> TokenResponse:
     async with UnitOfWork() as uow:
         authenticated = await authenticate_user(uow, email=body.email, password=body.password)
-        return await issue_session_tokens(uow, user=authenticated.user, roles=authenticated.roles)
+        tokens, raw_refresh = await issue_session_tokens(
+            uow,
+            user=authenticated.user,
+            roles=authenticated.roles,
+        )
+    set_refresh_cookie(response, raw_refresh)
+    return tokens
 
 
 @router.post("/refresh", response_model=TokenResponse)
 @limiter.limit("30/minute")
-async def refresh(request: Request, body: RefreshRequest) -> TokenResponse:
+async def refresh(request: Request, response: Response) -> TokenResponse:
+    validate_cookie_origin(request)
+    raw_token = request.cookies.get(get_settings().REFRESH_COOKIE_NAME)
+    if not raw_token:
+        raise UnauthorizedError("Missing refresh token")
+
+    tokens: TokenResponse | None = None
+    new_refresh: str | None = None
     async with UnitOfWork() as uow:
-        outcome = await rotate_refresh_token(uow, raw_token=body.refresh_token)
-        if outcome.replay_detected or outcome.issued is None:
-            tokens: TokenResponse | None = None
-        else:
+        outcome = await rotate_refresh_token(uow, raw_token=raw_token)
+        if not outcome.replay_detected and outcome.issued is not None:
             user = await uow.usuarios.get_by_id(outcome.issued.entity.usuario_id)
             if user is None:
                 raise UnauthorizedError("User not found")
             if not user.activo:
                 raise UnauthorizedError("Cuenta desactivada")
             roles = await get_user_roles(uow, user.id)
-            tokens = build_token_response(
-                user=user,
-                roles=roles,
-                refresh_token=outcome.issued.token,
-            )
+            tokens = build_token_response(user=user, roles=roles)
+            new_refresh = outcome.issued.token
 
     # Raising after the context commits keeps the replay revocation persisted.
-    if tokens is None:
+    if tokens is None or new_refresh is None:
         raise UnauthorizedError("Refresh token reuse detected")
+    set_refresh_cookie(response, new_refresh)
     return tokens
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
-    body: LogoutRequest,
+    request: Request,
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Response:
-    async with UnitOfWork() as uow:
-        await revoke_refresh_token(uow, raw_token=body.refresh_token, usuario_id=current_user.id)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    validate_cookie_origin(request)
+    raw_token = request.cookies.get(get_settings().REFRESH_COOKIE_NAME)
+    if raw_token:
+        async with UnitOfWork() as uow:
+            await revoke_refresh_token(uow, raw_token=raw_token, usuario_id=current_user.id)
+    res = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_refresh_cookie(res)
+    return res
 
 
 @router.get("/me", response_model=UserResponse)

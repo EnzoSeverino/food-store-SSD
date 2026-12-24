@@ -156,7 +156,7 @@ function renderAt(path = '/checkout') {
 
 function signInWith(roles: Role[]) {
   useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
+    { accessToken: 'access-1' },
     { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
   )
 }
@@ -270,7 +270,9 @@ describe('Checkout wizard flow', () => {
       items: [{ producto_id: 1, cantidad: 2, exclusiones: [], precio_unitario: 12.5 }],
     })
     expect(useCartStore.getState().items).toEqual([])
-    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe('42')
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe(
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
     expect(screen.getByText('Pedido #42')).toBeInTheDocument()
     expect(screen.getByText('PENDIENTE - Esperando pago')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
@@ -287,7 +289,9 @@ describe('Checkout wizard flow', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
-    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe('42')
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe(
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
 
     cleanup()
 
@@ -307,7 +311,10 @@ describe('Checkout wizard flow', () => {
   })
 
   it('shows a loading state while rehydrating the confirmation', async () => {
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, '42')
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
     let resolveDetail: (value: PedidoDetailResponse) => void = () => undefined
     mockedGetPedido.mockImplementationOnce(
       () =>
@@ -326,7 +333,10 @@ describe('Checkout wizard flow', () => {
   })
 
   it('clears an old persisted id when starting a new checkout with cart items', async () => {
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, '99')
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 99, userId: 7 }),
+    )
     useCartStore.getState().addItem(burger, 2)
     signInWith(['CLIENT'])
     renderAt('/checkout')
@@ -339,8 +349,24 @@ describe('Checkout wizard flow', () => {
     expect(mockedGetPedido).not.toHaveBeenCalled()
   })
 
+  it('discards a confirmation order id saved by a different user', async () => {
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 42, userId: 999 }),
+    )
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    expect(await screen.findByText('Tu carrito está vacío.')).toBeInTheDocument()
+    expect(mockedGetPedido).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull()
+  })
+
   it('falls back to the empty checkout state when rehydrated detail fails', async () => {
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, '42')
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
     mockedGetPedido.mockRejectedValue(
       new ApiError({
         status: 404,

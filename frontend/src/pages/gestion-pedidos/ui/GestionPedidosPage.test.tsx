@@ -186,7 +186,6 @@ function renderPage() {
 function signInWith(roles: Role[]) {
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 10, nombre: 'Gestor', email: 'gestor@example.com', roles },
   })
 }

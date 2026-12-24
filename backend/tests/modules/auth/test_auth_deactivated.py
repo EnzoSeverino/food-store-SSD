@@ -38,6 +38,7 @@ async def test_login_with_valid_credentials_on_deactivated_account_returns_403_w
     assert body["type"].startswith("urn:foodstore:error:")
     assert "access_token" not in body
     assert "refresh_token" not in body
+    assert "set-cookie" not in response.headers
     assert await _refresh_token_count() == 0
 
 
@@ -76,8 +77,9 @@ async def test_login_on_active_account_is_unchanged(client):
     assert response.status_code == 200
     body = response.json()
     assert body["access_token"]
-    assert body["refresh_token"]
+    assert "refresh_token" not in body
     assert body["token_type"] == "bearer"
+    assert "refresh_token" in response.cookies
 
 
 @pytest.mark.asyncio
@@ -116,14 +118,13 @@ async def test_deactivated_account_cannot_refresh_with_previous_token(client):
         json={"email": "ada@example.com", "password": "Secret123"},
     )
     assert login.status_code == 200
-    refresh_token = login.json()["refresh_token"]
+    refresh_token = login.cookies["refresh_token"]
 
     await _deactivate(user_id)
 
-    refreshed = await client.post(
-        f"{AUTH_BASE}/refresh",
-        json={"refresh_token": refresh_token},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", refresh_token, path="/api/v1/auth")
+    refreshed = await client.post(f"{AUTH_BASE}/refresh")
     assert refreshed.status_code == 401
     assert refreshed.headers.get("www-authenticate") == "Bearer"
     body = refreshed.json()

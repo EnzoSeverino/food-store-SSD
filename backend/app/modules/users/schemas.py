@@ -9,6 +9,7 @@ class UpdateProfileRequest(BaseSchema):
     nombre: SanitizedStr = Field(min_length=2, max_length=80)
     apellido: SanitizedStr = Field(min_length=2, max_length=80)
     email: EmailStr
+    current_password: str | None = None
 
     @field_validator("nombre", "apellido", mode="after")
     @classmethod

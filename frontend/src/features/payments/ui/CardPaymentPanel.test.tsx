@@ -201,7 +201,9 @@ describe('CardPaymentPanel', () => {
 
     await actor.click(screen.getByRole('button', { name: 'brick-submit' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Error interno')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'El servicio no está disponible temporalmente',
+    )
   })
 
   it('shows brick error and ready states', async () => {

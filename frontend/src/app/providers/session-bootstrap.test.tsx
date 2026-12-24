@@ -1,20 +1,22 @@
+import { StrictMode } from 'react'
 import { render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SessionBootstrap } from '@/app/providers/session-bootstrap'
 import { ApiError } from '@/shared/api'
-import { useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
+import { LEGACY_AUTH_STORAGE_KEY, useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
 vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
 
-  return { ...actual, me: vi.fn() }
+  return { ...actual, me: vi.fn(), refresh: vi.fn() }
 })
 
-import { me } from '@/shared/api'
+import { me, refresh } from '@/shared/api'
 
 const mockedMe = vi.mocked(me)
+const mockedRefresh = vi.mocked(refresh)
 
 const persistedUser: AuthUser = {
   id: 7,
@@ -33,10 +35,7 @@ const refreshedUser = {
 }
 
 function startSession() {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
-    persistedUser,
-  )
+  useAuthStore.getState().login({ accessToken: 'access-1' }, persistedUser)
 }
 
 beforeEach(() => {
@@ -45,11 +44,20 @@ beforeEach(() => {
 })
 
 describe('SessionBootstrap', () => {
-  it('refreshes the user and roles from /auth/me', async () => {
+  it('rehydrates session silently via cookie refresh and /auth/me under StrictMode', async () => {
+    localStorage.setItem(LEGACY_AUTH_STORAGE_KEY, 'legacy-value')
+    mockedRefresh.mockResolvedValue({
+      access_token: 'access-cookie',
+      token_type: 'bearer',
+      expires_in: 1800,
+    })
     mockedMe.mockResolvedValue(refreshedUser)
-    startSession()
 
-    render(<SessionBootstrap />)
+    render(
+      <StrictMode>
+        <SessionBootstrap />
+      </StrictMode>,
+    )
 
     await waitFor(() => {
       expect(useAuthStore.getState().user).toEqual({
@@ -59,18 +67,76 @@ describe('SessionBootstrap', () => {
         roles: ['CLIENT', 'ADMIN'],
       })
     })
+    expect(useAuthStore.getState().accessToken).toBe('access-cookie')
+    expect(useAuthStore.getState().isHydrating).toBe(false)
+    expect(mockedRefresh).toHaveBeenCalledTimes(1)
+    expect(mockedMe).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem(LEGACY_AUTH_STORAGE_KEY)).toBeNull()
+  })
+
+  it('refreshes user and roles from /auth/me under StrictMode when accessToken is in memory', async () => {
+    mockedMe.mockResolvedValue(refreshedUser)
+    startSession()
+
+    render(
+      <StrictMode>
+        <SessionBootstrap />
+      </StrictMode>,
+    )
+
+    await waitFor(() => {
+      expect(useAuthStore.getState().user).toEqual({
+        id: 7,
+        nombre: 'Ada Lovelace',
+        email: 'ada@foodstore.test',
+        roles: ['CLIENT', 'ADMIN'],
+      })
+    })
+    expect(mockedRefresh).not.toHaveBeenCalled()
     expect(mockedMe).toHaveBeenCalledTimes(1)
     expect(useAuthStore.getState().accessToken).toBe('access-1')
-    expect(useAuthStore.getState().refreshToken).toBe('refresh-1')
   })
 
-  it('does not request /auth/me without a persisted session', () => {
+  it('ends hydration cleanly when silent cookie refresh fails', async () => {
+    mockedRefresh.mockRejectedValue(
+      new ApiError({
+        status: 401,
+        type: 'urn:foodstore:error:unauthorized',
+        title: 'No autorizado',
+      }),
+    )
+
     render(<SessionBootstrap />)
 
+    await waitFor(() => expect(mockedRefresh).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(useAuthStore.getState().isHydrating).toBe(false))
     expect(mockedMe).not.toHaveBeenCalled()
+    expect(useAuthStore.getState().accessToken).toBeNull()
+    expect(useAuthStore.getState().user).toBeNull()
   })
 
-  it('keeps the persisted session on a network failure', async () => {
+  it('does not resurrect user data if logout happens while /auth/me is in flight', async () => {
+    let resolveMe!: (value: typeof refreshedUser) => void
+    mockedMe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveMe = resolve
+        }),
+    )
+    startSession()
+
+    render(<SessionBootstrap />)
+    await waitFor(() => expect(mockedMe).toHaveBeenCalledTimes(1))
+
+    useAuthStore.getState().logout()
+    resolveMe(refreshedUser)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(useAuthStore.getState().accessToken).toBeNull()
+    expect(useAuthStore.getState().user).toBeNull()
+  })
+
+  it('keeps the in-memory session on a network failure', async () => {
     mockedMe.mockRejectedValue(
       new ApiError({
         status: 0,
@@ -85,33 +151,5 @@ describe('SessionBootstrap', () => {
     await waitFor(() => expect(mockedMe).toHaveBeenCalledTimes(1))
     expect(useAuthStore.getState().accessToken).toBe('access-1')
     expect(useAuthStore.getState().user).toEqual(persistedUser)
-  })
-
-  it('leaves a 401 to the refresh coordinator instead of logging out', async () => {
-    mockedMe.mockRejectedValue(
-      new ApiError({
-        status: 401,
-        type: 'urn:foodstore:error:unauthorized',
-        title: 'No autorizado',
-      }),
-    )
-    startSession()
-
-    render(<SessionBootstrap />)
-
-    await waitFor(() => expect(mockedMe).toHaveBeenCalledTimes(1))
-    expect(useAuthStore.getState().accessToken).toBe('access-1')
-    expect(useAuthStore.getState().user).toEqual(persistedUser)
-  })
-
-  it('requests /auth/me only once per mount', async () => {
-    mockedMe.mockResolvedValue(refreshedUser)
-    startSession()
-
-    const { rerender } = render(<SessionBootstrap />)
-    rerender(<SessionBootstrap />)
-
-    await waitFor(() => expect(useAuthStore.getState().user?.roles).toContain('ADMIN'))
-    expect(mockedMe).toHaveBeenCalledTimes(1)
   })
 })

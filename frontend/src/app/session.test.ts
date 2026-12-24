@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query'
 import {
   AxiosError,
   type AxiosAdapter,
@@ -7,9 +8,11 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installSessionHandlers, type SessionHandlerOptions } from '@/app/session'
-import type { TokenResponse } from '@/shared/api'
+import { ApiError, type TokenResponse } from '@/shared/api'
 import { createApiClient } from '@/shared/api/client'
+import { CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY } from '@/shared/lib/session-cleanup'
 import { useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
+import { useUiStore } from '@/shared/stores/ui-store'
 import { resetStores } from '@/test/reset-stores'
 
 const baseURL = 'http://localhost:8000/api/v1'
@@ -23,7 +26,6 @@ const user: AuthUser = {
 
 const tokens: TokenResponse = {
   access_token: 'access-2',
-  refresh_token: 'refresh-2',
   token_type: 'bearer',
   expires_in: 1800,
 }
@@ -45,19 +47,21 @@ function ok<T>(config: InternalAxiosRequestConfig, data: T): AxiosResponse<T> {
 }
 
 function startSession() {
-  useAuthStore.getState().login({ accessToken: 'access-1', refreshToken: 'refresh-1' }, user)
+  useAuthStore.getState().login({ accessToken: 'access-1' }, user)
 }
 
 function buildClient(
   adapter: AxiosAdapter,
   refresh: SessionHandlerOptions['refresh'],
   onSessionExpired: () => void,
+  queryClient?: QueryClient,
 ) {
-  const handler = installSessionHandlers({ refresh, onSessionExpired })
+  const handler = installSessionHandlers({ refresh, onSessionExpired, queryClient })
 
   return createApiClient({
     baseURL,
     getAccessToken: () => useAuthStore.getState().accessToken,
+    getSessionGeneration: () => useAuthStore.getState().sessionGeneration,
     onUnauthorized: (error, config) => handler(error, config),
     adapter,
   })
@@ -84,35 +88,38 @@ describe('installSessionHandlers', () => {
 
     const refresh = vi.fn().mockResolvedValue(tokens)
     const onSessionExpired = vi.fn()
-    const handler = installSessionHandlers({ refresh, onSessionExpired })
-    const client = createApiClient({
-      baseURL,
-      getAccessToken: () => useAuthStore.getState().accessToken,
-      onUnauthorized: (error, config) => handler(error, config),
-      adapter,
-    })
+    const client = buildClient(adapter, refresh, onSessionExpired)
     startSession()
 
     await expect(client.get('/perfil')).resolves.toBeDefined()
 
     expect(refresh).toHaveBeenCalledTimes(1)
-    expect(refresh).toHaveBeenCalledWith({ refresh_token: 'refresh-1' })
+    expect(refresh).toHaveBeenCalledWith()
     expect(authors).toEqual(['Bearer access-1', 'Bearer access-2'])
     expect(useAuthStore.getState().accessToken).toBe('access-2')
-    expect(useAuthStore.getState().refreshToken).toBe('refresh-2')
     expect(onSessionExpired).not.toHaveBeenCalled()
   })
 
-  it('clears the session and redirects once when the refresh fails', async () => {
+  it('clears session, cache, confirmation storage and drawers once when refresh returns 401', async () => {
     const adapter: AxiosAdapter = async (config) => {
       throw unauthorized(config)
     }
 
-    const refresh = vi
-      .fn<(payload: { refresh_token: string }) => Promise<TokenResponse>>()
-      .mockRejectedValue(new Error('refresh rejected'))
+    const refresh = vi.fn<() => Promise<TokenResponse>>().mockRejectedValue(
+      new ApiError({
+        status: 401,
+        type: 'urn:foodstore:error:unauthorized',
+        title: 'No autorizado',
+      }),
+    )
     const onSessionExpired = vi.fn()
-    const client = buildClient(adapter, refresh, onSessionExpired)
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['pedidos'], [{ id: 1 }])
+    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, JSON.stringify({ pedidoId: 1, userId: 7 }))
+    useUiStore.getState().openCartDrawer()
+    useUiStore.getState().setSidebarOpen(true)
+
+    const client = buildClient(adapter, refresh, onSessionExpired, queryClient)
     startSession()
 
     const requests = [client.get('/a'), client.get('/b'), client.get('/c')]
@@ -123,5 +130,9 @@ describe('installSessionHandlers', () => {
     expect(onSessionExpired).toHaveBeenCalledTimes(1)
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useAuthStore.getState().user).toBeNull()
+    expect(queryClient.getQueryData(['pedidos'])).toBeUndefined()
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull()
+    expect(useUiStore.getState().cartDrawerOpen).toBe(false)
+    expect(useUiStore.getState().sidebarOpen).toBe(false)
   })
 })

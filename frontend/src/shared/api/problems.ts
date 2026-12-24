@@ -16,6 +16,7 @@ export interface ProblemDetails {
 
 export const NETWORK_ERROR_TYPE = 'urn:foodstore:error:network'
 export const UNEXPECTED_ERROR_TYPE = 'urn:foodstore:error:unexpected'
+export const CANCELED_ERROR_TYPE = 'urn:foodstore:error:canceled'
 export const NETWORK_ERROR_TITLE = 'No se pudo conectar con el servidor'
 
 interface ApiErrorInit {
@@ -52,6 +53,18 @@ export class ApiError extends Error {
 
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError
+}
+
+export function isCanceledError(error: unknown): boolean {
+  if (axios.isCancel(error)) {
+    return true
+  }
+
+  if (axios.isAxiosError(error) && error.code === 'ERR_CANCELED') {
+    return true
+  }
+
+  return isApiError(error) && error.type === CANCELED_ERROR_TYPE
 }
 
 function normalizeErrors(raw: unknown): FieldError[] {
@@ -116,6 +129,15 @@ function readProblemDetails(body: unknown, httpStatus: number): ProblemDetails |
 export function toApiError(error: unknown): ApiError {
   if (isApiError(error)) {
     return error
+  }
+
+  if (isCanceledError(error)) {
+    return new ApiError({
+      status: 0,
+      type: CANCELED_ERROR_TYPE,
+      title: 'Solicitud cancelada',
+      cause: error,
+    })
   }
 
   if (!axios.isAxiosError(error) || !error.response) {

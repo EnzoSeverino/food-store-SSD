@@ -92,20 +92,18 @@ async def test_31st_refresh_from_the_same_ip_is_rate_limited(client):
 
     login = await _login(client)
     assert login.status_code == 200
-    current_refresh = login.json()["refresh_token"]
+    current_refresh = login.cookies["refresh_token"]
 
     for attempt in range(30):
-        response = await client.post(
-            f"{AUTH_BASE}/refresh",
-            json={"refresh_token": current_refresh},
-        )
+        client.cookies.clear()
+        client.cookies.set("refresh_token", current_refresh, path="/api/v1/auth")
+        response = await client.post(f"{AUTH_BASE}/refresh")
         assert response.status_code == 200, f"refresh {attempt + 1} should pass"
-        current_refresh = response.json()["refresh_token"]
+        current_refresh = response.cookies["refresh_token"]
 
-    blocked = await client.post(
-        f"{AUTH_BASE}/refresh",
-        json={"refresh_token": current_refresh},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", current_refresh, path="/api/v1/auth")
+    blocked = await client.post(f"{AUTH_BASE}/refresh")
 
     assert blocked.status_code == 429
     assert blocked.headers["Retry-After"] == "60"

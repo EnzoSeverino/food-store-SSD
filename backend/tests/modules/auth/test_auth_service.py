@@ -210,11 +210,12 @@ async def test_issue_session_tokens_returns_access_and_refresh_tokens(monkeypatc
         )
 
     async with UnitOfWork() as uow:
-        tokens = await issue_session_tokens(uow, user=user, roles=[CLIENT_ROLE])
+        tokens, raw_refresh = await issue_session_tokens(uow, user=user, roles=[CLIENT_ROLE])
 
     assert tokens.token_type == "bearer"
     assert tokens.expires_in == 1800
-    assert tokens.refresh_token != ""
+    assert "refresh_token" not in tokens.model_dump()
+    assert raw_refresh != ""
     payload = decode_token(tokens.access_token)
     assert payload["sub"] == str(user.id)
     assert payload["email"] == "ada@example.com"
@@ -264,8 +265,8 @@ async def test_build_token_response_reuses_refresh_token_without_persisting_extr
             )
         )
 
-    tokens = build_token_response(user=user, roles=[CLIENT_ROLE], refresh_token="opaque-refresh")
-    assert tokens.refresh_token == "opaque-refresh"
+    tokens = build_token_response(user=user, roles=[CLIENT_ROLE])
+    assert "refresh_token" not in tokens.model_dump()
     payload = decode_token(tokens.access_token)
     assert payload["sub"] == str(user.id)
     assert payload["roles"] == [CLIENT_ROLE]

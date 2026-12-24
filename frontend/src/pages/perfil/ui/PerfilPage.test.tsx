@@ -53,7 +53,6 @@ beforeEach(() => {
   useAuthStore.setState(initialState, true)
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['CLIENT'] },
   })
   vi.clearAllMocks()
@@ -110,14 +109,79 @@ describe('PerfilPage', () => {
     await user.clear(emailInput)
     await user.type(emailInput, 'grace@example.com')
 
+    const passwordConfirmInput = await screen.findByLabelText(
+      'Contraseña actual (para cambiar email)',
+    )
+    await user.type(passwordConfirmInput, 'Secret123')
+
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    await waitFor(() => expect(mockedUpdateMyProfile).toHaveBeenCalled())
+    await waitFor(() => expect(mockedUpdateMyProfile).toHaveBeenCalledTimes(1))
+    expect(mockedUpdateMyProfile.mock.calls[0][0]).toEqual({
+      nombre: 'Grace',
+      apellido: 'Hopper',
+      email: 'grace@example.com',
+      current_password: 'Secret123',
+    })
     expect(await screen.findByText('Grace')).toBeInTheDocument()
     expect(screen.getByText('Hopper')).toBeInTheDocument()
     expect(screen.getByText('grace@example.com')).toBeInTheDocument()
     expect(useAuthStore.getState().user?.nombre).toBe('Grace')
     expect(useAuthStore.getState().user?.email).toBe('grace@example.com')
+  })
+
+  it('requires current password locally when changing email', async () => {
+    mockedGetMyProfile.mockResolvedValue(profile)
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada')
+
+    const emailInput = screen.getByLabelText('Email')
+    await user.clear(emailInput)
+    await user.type(emailInput, 'grace@example.com')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(
+      await screen.findByText('Ingresá tu contraseña actual para cambiar el email.'),
+    ).toBeInTheDocument()
+    expect(mockedUpdateMyProfile).not.toHaveBeenCalled()
+  })
+
+  it('keeps the password form mounted across a second consecutive submission', async () => {
+    mockedGetMyProfile.mockResolvedValue(profile)
+    let resolveSecond!: () => void
+    mockedChangeMyPassword
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveSecond = resolve
+          }),
+      )
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada')
+
+    await user.type(screen.getByLabelText('Contraseña actual'), 'OldPass123')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'NewPass123')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(await screen.findByText('Contraseña actualizada correctamente.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Contraseña actual'), 'NewPass123')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'NewerPass123')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+    // Form MUST NOT reset while the second request is still pending.
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('NewPass123')
+    expect(screen.getByLabelText('Nueva contraseña')).toHaveValue('NewerPass123')
+
+    resolveSecond()
+    expect(await screen.findByText('Contraseña actualizada correctamente.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByLabelText('Contraseña actual')).toHaveValue('')
+      expect(screen.getByLabelText('Nueva contraseña')).toHaveValue('')
+    })
   })
 
   it('shows validation/conflict errors on profile edit', async () => {

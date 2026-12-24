@@ -6,6 +6,7 @@ import { ConfigError } from '@/app/config-error'
 import { createAppRouter } from '@/app/router'
 import { installSessionHandlers } from '@/app/session'
 import { loadEnv, type EnvResult } from '@/shared/config/env'
+import { purgeLegacyAuthStorage, useAuthStore } from '@/shared/stores/auth-store'
 
 export function bootstrap(envResult: EnvResult = loadEnv()): Root {
   const container = document.getElementById('root')
@@ -26,6 +27,8 @@ export function bootstrap(envResult: EnvResult = loadEnv()): Root {
     return root
   }
 
+  purgeLegacyAuthStorage()
+  useAuthStore.getState().setHydrating(true)
   installSessionHandlers()
 
   root.render(

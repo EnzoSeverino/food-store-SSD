@@ -2,6 +2,7 @@
 export type {
   CreateApiClientOptions,
   ErrorHandler,
+  RetryUnauthorizedHandler,
   RetryableConfig,
   UnauthorizedHandler,
 } from './client'
@@ -9,8 +10,6 @@ export { login, register, refresh, logout, me } from './auth'
 export type {
   AuthUserResponse,
   LoginPayload,
-  LogoutPayload,
-  RefreshPayload,
   RegisterPayload,
   TokenResponse,
 } from './auth'
@@ -128,7 +127,9 @@ export type {
 export {
   ApiError,
   isApiError,
+  isCanceledError,
   toApiError,
+  CANCELED_ERROR_TYPE,
   NETWORK_ERROR_TYPE,
   NETWORK_ERROR_TITLE,
   UNEXPECTED_ERROR_TYPE,

@@ -1,10 +1,14 @@
 import { useUiStore } from '@/shared/stores/ui-store'
 
 import { errorMessageFor } from './error-messages'
-import { isApiError, type ApiError } from './problems'
+import { CANCELED_ERROR_TYPE, isApiError, type ApiError } from './problems'
 
-/** 400 belongs to the form and 401 to the session flow; neither gets a toast. */
+/** 400 belongs to the form, 401 to the session flow, and cancellations are silent. */
 export function shouldToast(error: ApiError): boolean {
+  if (error.type === CANCELED_ERROR_TYPE) {
+    return false
+  }
+
   if (error.status === 0) {
     return true
   }

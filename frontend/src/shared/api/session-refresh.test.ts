@@ -7,8 +7,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TokenResponse } from '@/shared/api/auth'
-import { createApiClient, type UnauthorizedHandler } from '@/shared/api/client'
-import { createSessionRefreshHandler } from '@/shared/api/session-refresh'
+import { createApiClient } from '@/shared/api/client'
+import { createSessionRefreshHandler, type SessionRefreshHandler } from '@/shared/api/session-refresh'
 import { useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -32,16 +32,16 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function unauthorized(config: InternalAxiosRequestConfig): AxiosError {
+function errorResponse(config: InternalAxiosRequestConfig, status: number): AxiosError {
   const response = {
-    status: 401,
-    statusText: 'Unauthorized',
-    data: { type: 'urn:foodstore:error:unauthorized', title: 'No autorizado', status: 401 },
+    status,
+    statusText: String(status),
+    data: { type: 'urn:foodstore:error:test', title: `Error ${status}`, status },
     headers: {},
     config,
   }
 
-  return new AxiosError('Request failed', '401', config, undefined, response)
+  return new AxiosError('Request failed', String(status), config, undefined, response)
 }
 
 function ok<T>(config: InternalAxiosRequestConfig, data: T): AxiosResponse<T> {
@@ -49,19 +49,22 @@ function ok<T>(config: InternalAxiosRequestConfig, data: T): AxiosResponse<T> {
 }
 
 function buildClient(adapter: AxiosAdapter, expire: () => void | Promise<void> = vi.fn()) {
-  let handler: UnauthorizedHandler = async () => false
+  let handler!: SessionRefreshHandler
 
   const client = createApiClient({
     baseURL,
     getAccessToken: () => useAuthStore.getState().accessToken,
+    getSessionGeneration: () => useAuthStore.getState().sessionGeneration,
     onUnauthorized: (error, config) => handler(error, config),
+    onRetryUnauthorized: (error, config) => handler.onRetryUnauthorized(error, config),
     adapter,
   })
 
   handler = createSessionRefreshHandler({
-    refresh: async (payload) => {
-      const { data } = await client.post<TokenResponse>('/auth/refresh', payload, {
+    refresh: async () => {
+      const { data } = await client.post<TokenResponse>('/auth/refresh', undefined, {
         skipAuthRefresh: true,
+        skipErrorToast: true,
       })
 
       return data
@@ -69,17 +72,20 @@ function buildClient(adapter: AxiosAdapter, expire: () => void | Promise<void> =
     getSession: () => {
       const state = useAuthStore.getState()
 
-      return { accessToken: state.accessToken, refreshToken: state.refreshToken }
+      return {
+        accessToken: state.accessToken,
+        sessionGeneration: state.sessionGeneration,
+      }
     },
-    updateTokens: (tokens) => useAuthStore.getState().updateTokens(tokens),
+    updateAccessToken: (accessToken) => useAuthStore.getState().updateTokens({ accessToken }),
     expire,
   })
 
   return { client, expire }
 }
 
-function startSession(accessToken = 'access-1', refreshToken = 'refresh-1') {
-  useAuthStore.getState().login({ accessToken, refreshToken }, user)
+function startSession(accessToken = 'access-1', account = user) {
+  useAuthStore.getState().login({ accessToken }, account)
 }
 
 async function flush() {
@@ -95,7 +101,6 @@ describe('createSessionRefreshHandler', () => {
     const refreshDeferred = deferred<TokenResponse>()
     const tokens: TokenResponse = {
       access_token: 'access-2',
-      refresh_token: 'refresh-2',
       token_type: 'bearer',
       expires_in: 1800,
     }
@@ -116,7 +121,7 @@ describe('createSessionRefreshHandler', () => {
         return ok(config, { ok: true })
       }
 
-      throw unauthorized(config)
+      throw errorResponse(config, 401)
     }
 
     const { client } = buildClient(adapter)
@@ -135,10 +140,9 @@ describe('createSessionRefreshHandler', () => {
     expect(authors.filter((value) => value === 'Bearer access-1')).toHaveLength(3)
     expect(authors.filter((value) => value === 'Bearer access-2')).toHaveLength(3)
     expect(useAuthStore.getState().accessToken).toBe('access-2')
-    expect(useAuthStore.getState().refreshToken).toBe('refresh-2')
   })
 
-  it('expires once when the shared renewal fails', async () => {
+  it('expires once when the shared renewal fails with 401', async () => {
     const refreshDeferred = deferred<void>()
     let refreshCalls = 0
 
@@ -146,10 +150,10 @@ describe('createSessionRefreshHandler', () => {
       if (config.url === '/auth/refresh') {
         refreshCalls += 1
         await refreshDeferred.promise
-        throw unauthorized(config)
+        throw errorResponse(config, 401)
       }
 
-      throw unauthorized(config)
+      throw errorResponse(config, 401)
     }
 
     const expire = vi.fn()
@@ -170,19 +174,68 @@ describe('createSessionRefreshHandler', () => {
     expect(expire).toHaveBeenCalledTimes(1)
   })
 
-  it('discards the renewed tokens after logout', async () => {
-    const refreshDeferred = deferred<TokenResponse>()
+  it('does NOT expire the session on network failure or 503 during refresh', async () => {
+    for (const failure of ['network', '503'] as const) {
+      resetStores()
+      const expire = vi.fn()
+      const adapter: AxiosAdapter = async (config) => {
+        if (config.url === '/auth/refresh') {
+          if (failure === 'network') {
+            throw new AxiosError('Network Error', 'ERR_NETWORK', config)
+          }
+          throw errorResponse(config, 503)
+        }
+        throw errorResponse(config, 401)
+      }
 
+      const { client } = buildClient(adapter, expire)
+      startSession()
+
+      await expect(client.get('/a')).rejects.toMatchObject({ status: 401 })
+      expect(expire).not.toHaveBeenCalled()
+      expect(useAuthStore.getState().accessToken).toBe('access-1')
+    }
+  })
+
+  it('skips a redundant refresh when another request already rotated the token', async () => {
+    let refreshCalls = 0
     const adapter: AxiosAdapter = async (config) => {
       if (config.url === '/auth/refresh') {
-        return ok(config, await refreshDeferred.promise)
+        refreshCalls += 1
+        return ok(config, {
+          access_token: 'access-2',
+          token_type: 'bearer',
+          expires_in: 1800,
+        })
       }
 
       if (config.headers.get('Authorization') === 'Bearer access-2') {
         return ok(config, { ok: true })
       }
 
-      throw unauthorized(config)
+      // Simulate a late 401 arriving after token already rotated to access-2.
+      useAuthStore.getState().updateTokens({ accessToken: 'access-2' })
+      throw errorResponse(config, 401)
+    }
+
+    const { client } = buildClient(adapter)
+    startSession('access-1')
+
+    await expect(client.get('/late')).resolves.toMatchObject({ data: { ok: true } })
+    expect(refreshCalls).toBe(0)
+  })
+
+  it('discards renewed tokens and rejects retry after logout', async () => {
+    const refreshDeferred = deferred<TokenResponse>()
+    let attempts = 0
+
+    const adapter: AxiosAdapter = async (config) => {
+      if (config.url === '/auth/refresh') {
+        return ok(config, await refreshDeferred.promise)
+      }
+
+      attempts += 1
+      throw errorResponse(config, 401)
     }
 
     const { client } = buildClient(adapter)
@@ -194,63 +247,66 @@ describe('createSessionRefreshHandler', () => {
     useAuthStore.getState().logout()
     refreshDeferred.resolve({
       access_token: 'access-2',
-      refresh_token: 'refresh-2',
       token_type: 'bearer',
       expires_in: 1800,
     })
 
     await expect(request).rejects.toMatchObject({ status: 401 })
+    expect(attempts).toBe(1)
     expect(useAuthStore.getState().accessToken).toBeNull()
-    expect(useAuthStore.getState().refreshToken).toBeNull()
   })
 
-  it('discards the renewed tokens after an account switch', async () => {
+  it('rejects the old request without replaying it under a new account after switch', async () => {
     const refreshDeferred = deferred<TokenResponse>()
+    const seenHeaders: string[] = []
 
     const adapter: AxiosAdapter = async (config) => {
       if (config.url === '/auth/refresh') {
         return ok(config, await refreshDeferred.promise)
       }
 
-      if (config.headers.get('Authorization') === 'Bearer access-9') {
+      const auth = config.headers.get('Authorization')
+      seenHeaders.push(typeof auth === 'string' ? auth : 'none')
+
+      if (auth === 'Bearer access-9') {
         return ok(config, { ok: true })
       }
 
-      throw unauthorized(config)
+      throw errorResponse(config, 401)
     }
 
     const { client } = buildClient(adapter)
-    startSession()
+    startSession('access-1', user)
 
     const request = client.get('/a')
     await flush()
 
-    startSession('access-9', 'refresh-9')
+    startSession('access-9', { ...user, id: 99, email: 'other@foodstore.test' })
     refreshDeferred.resolve({
       access_token: 'access-2',
-      refresh_token: 'refresh-2',
       token_type: 'bearer',
       expires_in: 1800,
     })
 
-    await expect(request).resolves.toBeDefined()
+    await expect(request).rejects.toMatchObject({ status: 401 })
+    expect(seenHeaders).toEqual(['Bearer access-1'])
     expect(useAuthStore.getState().accessToken).toBe('access-9')
-    expect(useAuthStore.getState().refreshToken).toBe('refresh-9')
+    expect(useAuthStore.getState().user?.id).toBe(99)
   })
 
-  it('expires once without a refresh token and never calls refresh', async () => {
+  it('expires once without an access token and never calls refresh', async () => {
     const refreshCalls = vi.fn()
     const adapter: AxiosAdapter = async (config) => {
       if (config.url === '/auth/refresh') {
         refreshCalls()
       }
 
-      throw unauthorized(config)
+      throw errorResponse(config, 401)
     }
 
     const expire = vi.fn()
     const { client } = buildClient(adapter, expire)
-    useAuthStore.setState({ accessToken: 'access-1', refreshToken: null, user })
+    useAuthStore.setState({ accessToken: null, user })
 
     const requests = [client.get('/a'), client.get('/b')]
     const results = await Promise.allSettled(requests)
@@ -260,18 +316,17 @@ describe('createSessionRefreshHandler', () => {
     expect(expire).toHaveBeenCalledTimes(1)
   })
 
-  it('does not start a third attempt after the retry fails again', async () => {
+  it('expires once and does not start a third attempt when the retry also returns 401', async () => {
     const adapter: AxiosAdapter = async (config) => {
       if (config.url === '/auth/refresh') {
         return ok(config, {
           access_token: 'access-2',
-          refresh_token: 'refresh-2',
           token_type: 'bearer',
           expires_in: 1800,
         })
       }
 
-      throw unauthorized(config)
+      throw errorResponse(config, 401)
     }
 
     const expire = vi.fn()
@@ -279,7 +334,7 @@ describe('createSessionRefreshHandler', () => {
     startSession()
 
     await expect(client.get('/a')).rejects.toMatchObject({ status: 401 })
-    expect(expire).not.toHaveBeenCalled()
+    expect(expire).toHaveBeenCalledTimes(1)
     expect(useAuthStore.getState().accessToken).toBe('access-2')
   })
 })

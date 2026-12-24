@@ -15,6 +15,7 @@ export interface UpdateProfilePayload {
   nombre: string
   apellido: string
   email: string
+  current_password?: string
 }
 
 export interface ChangePasswordPayload {

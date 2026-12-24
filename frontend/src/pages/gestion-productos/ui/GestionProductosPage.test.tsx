@@ -83,7 +83,6 @@ beforeEach(() => {
   useAuthStore.setState(initialState, true)
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 10, nombre: 'Stock', email: 'stock@example.com', roles: ['STOCK'] },
   })
   vi.clearAllMocks()

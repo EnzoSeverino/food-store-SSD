@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     BCRYPT_ROUNDS: int = Field(default=12, ge=4, le=31)
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    COOKIE_SECURE: bool | None = None
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    REFRESH_COOKIE_NAME: str = "refresh_token"
+    REFRESH_COOKIE_PATH: str = "/api/v1/auth"
     JWT_ISSUER: str = "food-store-api"
     JWT_AUDIENCE: str = "food-store-client"
     RATE_LIMIT_STORAGE_URI: str = "memory://"
@@ -47,7 +51,13 @@ class Settings(BaseSettings):
             return self.ENABLE_DOCS
         return self.ENVIRONMENT != "production"
 
-    @field_validator("ENVIRONMENT", mode="before")
+    @property
+    def cookie_secure(self) -> bool:
+        if self.COOKIE_SECURE is not None:
+            return self.COOKIE_SECURE
+        return self.ENVIRONMENT in {"staging", "production"}
+
+    @field_validator("ENVIRONMENT", "COOKIE_SAMESITE", mode="before")
     @classmethod
     def normalize_environment(cls, value: Any) -> Any:
         if isinstance(value, str):
@@ -103,6 +113,16 @@ class Settings(BaseSettings):
         if len(value) < 64:
             raise ValueError("SECRET_KEY must be at least 64 characters long")
         return value
+
+    @model_validator(mode="after")
+    def validate_cors_and_cookies(self) -> Settings:
+        if "*" in self.CORS_ORIGINS:
+            raise ValueError(
+                "CORS_ORIGINS cannot contain wildcard '*' when allow_credentials is enabled"
+            )
+        if self.COOKIE_SAMESITE == "none" and not self.cookie_secure:
+            raise ValueError("COOKIE_SAMESITE='none' requires COOKIE_SECURE=True")
+        return self
 
 
 @lru_cache

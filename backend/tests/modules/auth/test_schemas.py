@@ -3,8 +3,6 @@ from pydantic import ValidationError
 
 from app.modules.auth.schemas import (
     LoginRequest,
-    LogoutRequest,
-    RefreshRequest,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -77,19 +75,12 @@ def test_login_request_does_not_enforce_the_password_policy():
     assert request.email == "ada@example.com"
 
 
-def test_refresh_and_logout_requests_require_the_token():
-    assert RefreshRequest(refresh_token="token").refresh_token == "token"
-    assert LogoutRequest(refresh_token="token").refresh_token == "token"
-
-    with pytest.raises(ValidationError):
-        RefreshRequest()
-
-
-def test_token_response_defaults_to_bearer():
-    response = TokenResponse(access_token="a", refresh_token="r", expires_in=1800)
+def test_token_response_defaults_to_bearer_and_hides_refresh_token():
+    response = TokenResponse(access_token="a", expires_in=1800)
 
     assert response.token_type == "bearer"
     assert response.expires_in == 1800
+    assert "refresh_token" not in TokenResponse.model_fields
 
 
 def test_user_response_has_no_password_hash_field():

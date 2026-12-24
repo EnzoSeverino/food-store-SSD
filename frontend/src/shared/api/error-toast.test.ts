@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { shouldToast, toastError } from '@/shared/api/error-toast'
-import { ApiError, NETWORK_ERROR_TYPE, UNEXPECTED_ERROR_TYPE } from '@/shared/api/problems'
+import {
+  ApiError,
+  CANCELED_ERROR_TYPE,
+  NETWORK_ERROR_TYPE,
+  UNEXPECTED_ERROR_TYPE,
+} from '@/shared/api/problems'
 import { useUiStore } from '@/shared/stores/ui-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -27,9 +32,10 @@ describe('shouldToast', () => {
     expect(shouldToast(apiError(0, NETWORK_ERROR_TYPE))).toBe(true)
   })
 
-  it('does not toast 400, 401 or unknown client errors', () => {
+  it('does not toast 400, 401, canceled or unknown client errors', () => {
     expect(shouldToast(apiError(400))).toBe(false)
     expect(shouldToast(apiError(401))).toBe(false)
+    expect(shouldToast(apiError(0, CANCELED_ERROR_TYPE))).toBe(false)
     expect(shouldToast(apiError(418, UNEXPECTED_ERROR_TYPE))).toBe(false)
   })
 })
@@ -62,7 +68,7 @@ describe('toastError', () => {
 
   it('does not duplicate a message that is already visible', () => {
     toastError(apiError(500))
-    toastError(apiError(502))
+    toastError(apiError(504))
 
     expect(visibleMessages()).toEqual(['Error interno, intentá de nuevo más tarde'])
   })

@@ -70,7 +70,6 @@ function listOf(items: AdminUser[], total = items.length): AdminUserListResponse
 function signInAsAdmin() {
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: {
       id: 1,
       nombre: 'Ada',

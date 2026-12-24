@@ -42,7 +42,7 @@ function renderAt(path: string) {
 
 function signInWith(roles: Role[]) {
   useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
+    { accessToken: 'access-1' },
     { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
   )
 }

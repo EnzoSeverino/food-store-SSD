@@ -112,6 +112,7 @@ async def test_cors_restricts_headers_and_methods_explicitly(monkeypatch):
         )
     assert allowed.status_code == 200
     assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert allowed.headers.get("access-control-allow-credentials") == "true"
     assert denied.status_code == 400
 
 
