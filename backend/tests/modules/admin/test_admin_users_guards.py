@@ -200,6 +200,57 @@ async def test_concurrent_role_demotions_leave_one_active_admin(client):
 
 
 @pytest.mark.asyncio
+async def test_concurrent_role_demotions_with_barrier_leave_one_active_admin(client, monkeypatch):
+    from app.modules.admin.repository import AdminUsuarioRepository
+
+    await seed_all_roles()
+    first = await seed_admin_user(email="first@example.com", roles=("ADMIN",))
+    second = await seed_admin_user(email="second@example.com", roles=("ADMIN",))
+
+    barrier = asyncio.Barrier(2)
+    original_guard = AdminUsuarioRepository.get_active_admin_ids_for_update
+
+    async def synchronized_guard(self) -> list[int]:
+        await asyncio.wait_for(barrier.wait(), timeout=5.0)
+        return await original_guard(self)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(AdminUsuarioRepository, "get_active_admin_ids_for_update", synchronized_guard)
+        first_response, second_response = await asyncio.gather(
+            client.put(
+                f"{ADMIN_BASE}/{first}",
+                headers=auth_headers(first, "first@example.com"),
+                json={
+                    "nombre": "Seed",
+                    "apellido": "User",
+                    "email": "first@example.com",
+                    "roles": ["CLIENT"],
+                },
+            ),
+            client.put(
+                f"{ADMIN_BASE}/{second}",
+                headers=auth_headers(second, "second@example.com"),
+                json={
+                    "nombre": "Seed",
+                    "apellido": "User",
+                    "email": "second@example.com",
+                    "roles": ["CLIENT"],
+                },
+            ),
+        )
+
+    statuses = sorted([first_response.status_code, second_response.status_code])
+    assert statuses == [200, 409]
+    remaining = await _active_admin_ids()
+    assert len(remaining) == 1
+    assert remaining[0] in {first, second}
+    roles_by_id = {first: await stored_roles(first), second: await stored_roles(second)}
+    assert roles_by_id[remaining[0]] == ["ADMIN"]
+    demoted_id = first if remaining[0] == second else second
+    assert roles_by_id[demoted_id] == ["CLIENT"]
+
+
+@pytest.mark.asyncio
 async def test_concurrent_deactivations_leave_one_active_admin(client):
     await seed_all_roles()
     first = await seed_admin_user(email="first@example.com", roles=("ADMIN",))

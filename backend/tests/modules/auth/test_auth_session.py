@@ -1,5 +1,9 @@
 import pytest
 
+from sqlalchemy import func, select
+
+from app.core.uow import UnitOfWork
+from app.modules.refreshtokens.model import RefreshToken
 from tests.modules.auth.conftest import AUTH_BASE
 from tests.modules.auth.helpers import register_payload, seed_role, seed_user
 
@@ -159,6 +163,99 @@ async def test_auth_me_returns_the_profile_without_secrets(client):
     assert set(body["roles"]) == {"CLIENT", "PEDIDOS"}
     assert "created_at" in body
     assert "password_hash" not in body
+
+
+@pytest.mark.asyncio
+async def test_refresh_keeps_exactly_one_active_refresh_token_across_rotations(client):
+    await seed_role()
+    user_id = await seed_user(email="ada@example.com")
+
+    login = await client.post(
+        f"{AUTH_BASE}/login",
+        json={"email": "ada@example.com", "password": "Secret123"},
+    )
+    current_refresh = login.json()["refresh_token"]
+
+    for _ in range(3):
+        rotated = await client.post(
+            f"{AUTH_BASE}/refresh",
+            json={"refresh_token": current_refresh},
+        )
+        assert rotated.status_code == 200
+        current_refresh = rotated.json()["refresh_token"]
+
+        async with UnitOfWork() as uow:
+            active_count = (
+                await uow.session.execute(
+                    select(func.count())
+                    .select_from(RefreshToken)
+                    .where(
+                        RefreshToken.usuario_id == user_id,
+                        RefreshToken.revoked_at.is_(None),
+                    )
+                )
+            ).scalar_one()
+        assert active_count == 1
+
+    # Logout with the returned token leaves zero active tokens (no orphan leaked).
+    logout = await client.post(
+        f"{AUTH_BASE}/logout",
+        json={"refresh_token": current_refresh},
+        headers=_bearer(rotated.json()["access_token"]),
+    )
+    assert logout.status_code == 204
+    async with UnitOfWork() as uow:
+        remaining = (
+            await uow.session.execute(
+                select(func.count())
+                .select_from(RefreshToken)
+                .where(
+                    RefreshToken.usuario_id == user_id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+            )
+        ).scalar_one()
+    assert remaining == 0
+
+
+@pytest.mark.asyncio
+async def test_soft_deleted_user_login_returns_indistinguishable_401(client):
+    await seed_role()
+    user_id = await seed_user(email="deleted@example.com", password="Secret123")
+    await seed_user(email="active@example.com", password="Secret123")
+
+    async with UnitOfWork() as uow:
+        stored = await uow.usuarios.get_by_id(user_id)
+        assert stored is not None and stored.activo is True
+        await uow.usuarios.soft_delete(stored)
+
+    deleted_attempt = await client.post(
+        f"{AUTH_BASE}/login",
+        json={"email": "deleted@example.com", "password": "Secret123"},
+    )
+    wrong_password = await client.post(
+        f"{AUTH_BASE}/login",
+        json={"email": "active@example.com", "password": "Wrong123"},
+    )
+    unknown_email = await client.post(
+        f"{AUTH_BASE}/login",
+        json={"email": "nobody@example.com", "password": "Secret123"},
+    )
+
+    assert deleted_attempt.status_code == 401
+    assert deleted_attempt.headers["www-authenticate"] == "Bearer"
+    assert _problem(deleted_attempt) == _problem(wrong_password)
+    assert _problem(deleted_attempt) == _problem(unknown_email)
+
+    async with UnitOfWork() as uow:
+        token_count = (
+            await uow.session.execute(
+                select(func.count())
+                .select_from(RefreshToken)
+                .where(RefreshToken.usuario_id == user_id)
+            )
+        ).scalar_one()
+    assert token_count == 0
 
 
 @pytest.mark.asyncio

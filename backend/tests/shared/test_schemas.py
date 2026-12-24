@@ -47,6 +47,29 @@ def test_password_too_long_by_bytes_rejected():
         CredIn.model_validate({"password": "a" * 73})
 
 
+@pytest.mark.parametrize("short_password", ["😀😀", "áéíó", "ñ" * 7])
+def test_password_shorter_than_8_characters_rejected_even_if_8_or_more_bytes(short_password):
+    assert len(short_password.encode("utf-8")) >= 8
+    assert len(short_password) < 8
+    with pytest.raises(Exception):
+        CredIn.model_validate({"password": short_password})
+
+
+@pytest.mark.parametrize("valid_password", ["áéíóúñü!", "😀" * 8])
+def test_password_with_8_multibyte_characters_within_72_bytes_accepted(valid_password):
+    assert len(valid_password) == 8
+    assert len(valid_password.encode("utf-8")) <= 72
+    parsed = CredIn.model_validate({"password": valid_password})
+    assert parsed.password == valid_password
+
+
+def test_password_multibyte_over_72_bytes_rejected():
+    too_long = "😀" * 19
+    assert len(too_long.encode("utf-8")) == 76
+    with pytest.raises(Exception):
+        CredIn.model_validate({"password": too_long})
+
+
 @pytest.mark.asyncio
 async def test_sql_value_stored_literally():
     settings = Settings()

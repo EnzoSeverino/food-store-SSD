@@ -1,4 +1,4 @@
-﻿# auth Specification
+# auth Specification
 
 ## Purpose
 
@@ -46,17 +46,21 @@ El sistema SHALL autenticar con `email` y `password` y responder `200` con un ac
 - **WHEN** se intenta login con un email registrado y una contrase��a equivocada
 - **THEN** recibe `401` con el mismo `detail` que un email inexistente
 
+#### Scenario: Usuario eliminado lógicamente
+- **WHEN** se intenta login con el email de un usuario eliminado lógicamente (`deleted_at IS NOT NULL`), incluso con `activo = true` y contraseña correcta
+- **THEN** recibe `401` con el mismo `detail` que credenciales inválidas y `WWW-Authenticate: Bearer`, sin emitir tokens
+
 #### Scenario: Email en mayǧsculas
 - **WHEN** se intenta login con el email del usuario escrito en mayǧsculas
 - **THEN** la autenticaci��n se resuelve contra el email normalizado y el login procede
 
 ### Requirement: Contenido del access token
 
-El access token SHALL firmarse con HS256 y MUST incluir el identificador del usuario, su email, sus roles y una expiraci��n de 30 minutos desde la emisi��n. El refresh token MUST ser un valor opaco de 7 d��as de vigencia, sin datos del usuario embebidos.
+El access token SHALL firmarse con HS256 y MUST incluir el identificador del usuario (`sub`), su email (`email`), sus roles (`roles`), los claims estándar (`iat`, `jti`, `iss`, `aud`) y una expiración (`exp`) de 30 minutos desde la emisión. El refresh token MUST ser un valor opaco de 7 días de vigencia, sin datos del usuario embebidos.
 
 #### Scenario: Claims del token
 - **WHEN** se emite un access token para un usuario con rol `CLIENT`
-- **THEN** el token decodificado contiene `sub` con el id del usuario, `email`, `roles` con `CLIENT` y `exp` a 30 minutos
+- **THEN** el token decodificado contiene `sub` con el id del usuario, `email`, `roles` con `CLIENT`, `iat`, `jti` único, `iss`, `aud` y `exp` a 30 minutos
 
 #### Scenario: Vigencia del refresh token
 - **WHEN** se emite un refresh token
@@ -64,11 +68,16 @@ El access token SHALL firmarse con HS256 y MUST incluir el identificador del usu
 
 ### Requirement: Rotaci��n de refresh tokens
 
-Un refresh token vǭlido SHALL canjearse por un par nuevo en `POST /auth/refresh`, revocando el token presentado y emitiendo un reemplazo con nueva expiraci��n de 7 d��as. Un token expirado o desconocido MUST responder `401` sin emitir tokens.
+Un refresh token válido SHALL canjearse por un par nuevo en `POST /auth/refresh`, revocando el token presentado y emitiendo exactamente un reemplazo activo con nueva expiración de 7 días. Un token expirado o desconocido MUST responder `401` sin emitir tokens. Si la cuenta fue desactivada (`activo = false`), MUST responder `401` con `detail` "Cuenta desactivada" y cabecera `WWW-Authenticate: Bearer`, revirtiendo la rotación y sin emitir tokens.
 
 #### Scenario: Rotaci��n exitosa
 - **WHEN** se presenta un refresh token vigente y no revocado
-- **THEN** recibe `200` con un access token nuevo y un refresh token nuevo, y el token presentado queda revocado
+- **THEN** recibe `200` con un access token nuevo y un refresh token nuevo, el token presentado queda revocado y permanece exactamente un refresh token activo (`revoked_at IS NULL`) para la rotación
+
+#### Scenario: Cuenta desactivada en refresh
+- **GIVEN** un refresh token vigente y no revocado emitido antes de desactivar la cuenta
+- **WHEN** se presenta en `POST /auth/refresh` tras poner `activo = false`
+- **THEN** recibe `401` con `detail` "Cuenta desactivada" y cabecera `WWW-Authenticate: Bearer`, sin emitir nuevos tokens y sin persistir la rotación
 
 #### Scenario: Token expirado
 - **WHEN** se presenta un refresh token cuya expiraci��n ya pas��
@@ -172,7 +181,7 @@ La pǭgina de registro SHALL recopilar nombre, apellido, email y contrase��a
 
 ### Requirement: Login rechazado para cuentas desactivadas
 
-`POST /api/v1/auth/login` SHALL respond `403` with a `detail` identifying a deactivated account when the email belongs to a user whose `activo` is false and the password is correct, and MUST NOT issue tokens. A wrong password for a deactivated account MUST still respond with the same `401` as invalid credentials so the account state is not revealed.
+`POST /api/v1/auth/login` SHALL respond `403` with a `detail` identifying a deactivated account when the email belongs to a user whose `activo` is false and the password is correct, and MUST NOT issue tokens. A wrong password for a deactivated account MUST still respond with the same `401` as invalid credentials so the account state is not revealed. Once an account is deactivated (`activo = false`), any previously issued access token presented to protected routes (`get_current_user`) and any previously issued refresh token presented to `POST /api/v1/auth/refresh` MUST respond `401` with `detail` "Cuenta desactivada" and header `WWW-Authenticate: Bearer`.
 
 #### Scenario: Credenciales válidas de una cuenta desactivada
 - **GIVEN** a registered user with `activo = false`

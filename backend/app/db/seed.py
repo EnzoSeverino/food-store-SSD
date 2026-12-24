@@ -1,12 +1,11 @@
 ﻿from __future__ import annotations
 
 import asyncio
-import os
 import sys
 
 from sqlalchemy import text
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.core.uow import UnitOfWork
@@ -35,24 +34,24 @@ FORMAS_PAGO = [
 ]
 
 
-def _require_admin_env() -> tuple[str, str, str]:
-    missing = [name for name in ("ADMIN_EMAIL", "ADMIN_PASSWORD", "ADMIN_NOMBRE") if not os.getenv(name)]
-    if missing:
-        raise SystemExit(f"Missing required environment variable: {missing[0]}")
-    email = os.environ["ADMIN_EMAIL"].strip().lower()
-    password = os.environ["ADMIN_PASSWORD"]
-    nombre = os.environ["ADMIN_NOMBRE"].strip()
-    if not email or not password or not nombre:
-        # identify which is empty
-        for name, val in ("ADMIN_EMAIL", email), ("ADMIN_PASSWORD", password), ("ADMIN_NOMBRE", nombre):
-            if not val:
-                raise SystemExit(f"Missing required environment variable: {name}")
+def _require_admin_env(settings: Settings | None = None) -> tuple[str, str, str]:
+    resolved = settings if settings is not None else get_settings()
+    email = resolved.ADMIN_EMAIL.strip().lower()
+    password = resolved.ADMIN_PASSWORD
+    nombre = resolved.ADMIN_NOMBRE.strip()
+    for name, val in (
+        ("ADMIN_EMAIL", email),
+        ("ADMIN_PASSWORD", password),
+        ("ADMIN_NOMBRE", nombre),
+    ):
+        if not val:
+            raise SystemExit(f"Missing required environment variable: {name}")
     return email, password, nombre
 
 
 async def seed() -> None:
-    get_settings()  # validates DATABASE_URL/SECRET_KEY etc.
-    admin_email, admin_password, admin_nombre = _require_admin_env()
+    settings = get_settings()  # validates DATABASE_URL/SECRET_KEY etc.
+    admin_email, admin_password, admin_nombre = _require_admin_env(settings)
 
     # Use a dedicated engine/session factory for the seed run.
     engine = create_engine()

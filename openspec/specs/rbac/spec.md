@@ -42,6 +42,16 @@ Toda ruta protegida SHALL exigir un access token vǭlido en `Authorization: Bear
 - **WHEN** se presenta un token vǭlido cuyo usuario ya no existe
 - **THEN** recibe `401` y no se ejecuta el endpoint
 
+#### Scenario: Cuenta desactivada
+- **GIVEN** un access token válido emitido antes de desactivar la cuenta
+- **WHEN** el usuario tiene `activo = false` y solicita una ruta protegida
+- **THEN** recibe `401` con `detail` `"Cuenta desactivada"` y cabecera `WWW-Authenticate: Bearer`
+
+#### Scenario: Cuenta desactivada en rutas con autenticación opcional
+- **GIVEN** un access token válido emitido antes de desactivar la cuenta
+- **WHEN** el usuario tiene `activo = false` y solicita una ruta con autenticación opcional
+- **THEN** se trata como petición anónima (no se resuelven roles ni privilegios de gestión)
+
 ### Requirement: Acceso denegado por rol insuficiente
 
 Cuando una ruta declara roles permitidos y el usuario autenticado no posee ninguno, el sistema SHALL responder `403`. El acceso MUST concederse cuando el usuario posee al menos uno de los roles declarados.

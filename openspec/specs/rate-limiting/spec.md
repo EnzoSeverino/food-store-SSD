@@ -1,4 +1,4 @@
-﻿# rate-limiting Specification
+# rate-limiting Specification
 
 ## Purpose
 
@@ -29,6 +29,22 @@ El endpoint de registro SHALL aceptar como mǭximo 3 peticiones por direcci��
 #### Scenario: Cuarta petici��n
 - **WHEN** la misma IP realiza un cuarto registro dentro de la ventana
 - **THEN** recibe `429` y no se crea ningǧn usuario
+
+### Requirement: Límite de refresh de sesión
+
+El endpoint `POST /api/v1/auth/refresh` SHALL aceptar como máximo 30 peticiones por dirección IP en una ventana de 1 minuto. La petición número 31 dentro de la ventana MUST rechazarse con `429`.
+
+#### Scenario: Exceso en refresh
+- **WHEN** la misma IP realiza 31 peticiones a `POST /api/v1/auth/refresh` dentro de 1 minuto
+- **THEN** la petición 31 recibe `429` con `Retry-After` y `type` `urn:foodstore:error:rate-limit`
+
+### Requirement: Límite de cambio de contraseña
+
+El endpoint `POST /api/v1/users/me/password` SHALL aceptar como máximo 5 peticiones por dirección IP en una ventana de 15 minutos. La sexta petición dentro de la ventana MUST rechazarse con `429`.
+
+#### Scenario: Exceso en cambio de contraseña
+- **WHEN** la misma IP realiza 6 peticiones a `POST /api/v1/users/me/password` dentro de 15 minutos
+- **THEN** la sexta petición recibe `429` con `Retry-After` y `type` `urn:foodstore:error:rate-limit`
 
 ### Requirement: Respuesta al exceder la cuota
 

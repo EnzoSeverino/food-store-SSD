@@ -30,7 +30,7 @@ class PasswordSchema(BaseModel):
 
     @staticmethod
     def validate_password_bytes(value: str) -> str:
-        if len(value.encode("utf-8")) < 8:
+        if len(value) < 8:
             raise ValueError("Password must be at least 8 characters long")
         if len(value.encode("utf-8")) > 72:
             raise ValueError("Password must be at most 72 bytes long")

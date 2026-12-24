@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import ExpiredSignatureError, JWTError
+from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy import select
 
 from app.core.security import decode_token
@@ -27,7 +27,7 @@ async def get_current_user(
         payload = decode_token(token)
     except ExpiredSignatureError:
         raise UnauthorizedError("Token expired") from None
-    except JWTError:
+    except InvalidTokenError:
         raise UnauthorizedError("Invalid token") from None
 
     sub = payload.get("sub")
@@ -42,6 +42,8 @@ async def get_current_user(
         user = await uow.usuarios.get_by_id(user_id)
         if user is None:
             raise UnauthorizedError("User not found")
+        if not user.activo:
+            raise UnauthorizedError("Cuenta desactivada")
         result = await uow.session.execute(
             select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)
         )
@@ -59,7 +61,7 @@ async def get_optional_current_user(
     token = credentials.credentials
     try:
         payload = decode_token(token)
-    except (ExpiredSignatureError, JWTError):
+    except (ExpiredSignatureError, InvalidTokenError):
         return None
 
     sub = payload.get("sub")
@@ -72,7 +74,7 @@ async def get_optional_current_user(
 
     async with UnitOfWork() as uow:
         user = await uow.usuarios.get_by_id(user_id)
-        if user is None:
+        if user is None or not user.activo:
             return None
         result = await uow.session.execute(
             select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)

@@ -24,7 +24,7 @@ The system SHALL allow an authenticated user to retrieve their own profile, incl
 
 ### Requirement: Update own profile data
 
-The system SHALL allow an authenticated user to update their own first name, last name, and email. The system MUST normalize email to lowercase, MUST reject unknown fields, and MUST keep roles unchanged.
+The system SHALL allow an authenticated user to update their own first name, last name, and email. The system MUST normalize email to lowercase, MUST reject unknown fields, and MUST keep roles unchanged. When the email effectively changes (`data.email != user.email`), the system MUST revoke all active refresh tokens of the user in the same transaction.
 
 #### Scenario: Successful profile update
 - **WHEN** an authenticated user submits valid first name, last name, and email values
@@ -48,7 +48,7 @@ The system SHALL allow an authenticated user to update their own first name, las
 
 ### Requirement: Change own password with current-password verification
 
-The system SHALL allow an authenticated user to change their password only when the current password is correct. The new password MUST satisfy the password policy and MUST be stored only as a bcrypt hash.
+The system SHALL allow an authenticated user to change their password only when the current password is correct. The new password MUST satisfy the password policy and MUST be stored only as a bcrypt hash. On success, the system MUST revoke all active refresh tokens of the user in the same transaction.
 
 #### Scenario: Successful password change
 - **WHEN** an authenticated user submits a correct current password and a valid new password

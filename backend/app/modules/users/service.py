@@ -6,6 +6,7 @@ from app.core.security import hash_password, verify_password
 from app.core.uow import UnitOfWork
 from app.modules.auth.schemas import UserResponse
 from app.modules.auth.service import build_user_response, find_user_by_email, get_user_roles
+from app.modules.refreshtokens.service import revoke_all_active
 from app.modules.users.schemas import ChangePasswordRequest, UpdateProfileRequest
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ConflictError, InputValidationError, UnauthorizedError
@@ -35,10 +36,15 @@ async def update_profile(
     if existing is not None and existing.id != user.id:
         raise ConflictError(EMAIL_ALREADY_REGISTERED)
 
+    email_changed = data.email != user.email
+
     try:
         updated = await uow.usuarios.update(user, data.model_dump())
     except IntegrityError as exc:
         raise ConflictError(EMAIL_ALREADY_REGISTERED) from exc
+
+    if email_changed:
+        await revoke_all_active(uow, usuario_id=updated.id)
 
     roles = await get_user_roles(uow, updated.id)
     return build_user_response(updated, roles)
@@ -61,3 +67,4 @@ async def change_password(
         )
 
     await uow.usuarios.update(user, {"password_hash": hash_password(data.new_password)})
+    await revoke_all_active(uow, usuario_id=user.id)

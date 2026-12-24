@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 
+from app.core.rate_limit import limiter
 from app.core.uow import UnitOfWork
 from app.modules.auth.schemas import UserResponse
 from app.modules.users.schemas import ChangePasswordRequest, UpdateProfileRequest
@@ -28,7 +29,9 @@ async def patch_me(
 
 
 @router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("5/15minutes")
 async def post_password(
+    request: Request,
     body: ChangePasswordRequest,
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Response:

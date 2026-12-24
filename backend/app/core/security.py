@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
 
 from app.core.config import get_settings
 
@@ -36,12 +36,17 @@ def create_access_token(
 ) -> str:
     settings = get_settings()
     expire_minutes = expires_minutes if expires_minutes is not None else settings.ACCESS_TOKEN_EXPIRE_MINUTES
-    expire = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=expire_minutes)
     payload: dict[str, Any] = {
         "sub": str(subject),
         "email": email,
         "roles": roles,
+        "iat": now,
         "exp": expire,
+        "jti": str(uuid.uuid4()),
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
@@ -49,7 +54,14 @@ def create_access_token(
 def decode_token(token: str) -> dict[str, Any]:
     settings = get_settings()
     # algorithms must be fixed to HS256 to avoid algorithm confusion.
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+        issuer=settings.JWT_ISSUER,
+        audience=settings.JWT_AUDIENCE,
+        options={"require": ["sub", "exp", "iat", "jti", "iss", "aud"]},
+    )
 
 
 def create_refresh_token() -> str:

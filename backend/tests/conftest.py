@@ -18,6 +18,7 @@ os.environ["BCRYPT_ROUNDS"] = "4"
 from app.core import database as database_module
 from app.core.config import Settings, get_settings
 from app.core.database import create_engine, create_session_factory
+from app.core.rate_limit import limiter
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -90,6 +91,13 @@ async def db_engine(settings, apply_migrations):
     await engine.dispose()
     database_module._engine = None
     database_module._async_session_factory = None
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter() -> None:
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest_asyncio.fixture

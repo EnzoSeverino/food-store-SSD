@@ -14,6 +14,7 @@ from app.modules.auth.schemas import (
 )
 from app.modules.auth.service import (
     authenticate_user,
+    build_token_response,
     build_user_response,
     get_user_roles,
     issue_session_tokens,
@@ -45,7 +46,8 @@ async def login(request: Request, body: LoginRequest) -> TokenResponse:
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh(body: RefreshRequest) -> TokenResponse:
+@limiter.limit("30/minute")
+async def refresh(request: Request, body: RefreshRequest) -> TokenResponse:
     async with UnitOfWork() as uow:
         outcome = await rotate_refresh_token(uow, raw_token=body.refresh_token)
         if outcome.replay_detected or outcome.issued is None:
@@ -54,8 +56,14 @@ async def refresh(body: RefreshRequest) -> TokenResponse:
             user = await uow.usuarios.get_by_id(outcome.issued.entity.usuario_id)
             if user is None:
                 raise UnauthorizedError("User not found")
+            if not user.activo:
+                raise UnauthorizedError("Cuenta desactivada")
             roles = await get_user_roles(uow, user.id)
-            tokens = await issue_session_tokens(uow, user=user, roles=roles)
+            tokens = build_token_response(
+                user=user,
+                roles=roles,
+                refresh_token=outcome.issued.token,
+            )
 
     # Raising after the context commits keeps the replay revocation persisted.
     if tokens is None:

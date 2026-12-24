@@ -57,6 +57,19 @@ def test_register_request_rejects_passwords_longer_than_72_bytes():
         RegisterRequest(**_register_payload(password="a" * 73))
 
 
+@pytest.mark.parametrize("short_password", ["😀😀", "áéíó", "ñ" * 7])
+def test_register_request_rejects_short_multibyte_passwords(short_password):
+    with pytest.raises(ValidationError) as exc_info:
+        RegisterRequest(**_register_payload(password=short_password))
+    fields = {error["loc"][0] for error in exc_info.value.errors()}
+    assert "password" in fields
+
+
+def test_register_request_accepts_8_multibyte_characters_within_72_bytes():
+    request = RegisterRequest(**_register_payload(password="áéíóúñü!"))
+    assert request.password == "áéíóúñü!"
+
+
 def test_login_request_does_not_enforce_the_password_policy():
     request = LoginRequest(email="ADA@Example.COM", password="x")
 

@@ -1,17 +1,17 @@
-﻿import pytest
+﻿from datetime import datetime, timedelta, timezone
 
-from datetime import datetime, timedelta, timezone
-
+import jwt
+import pytest
 from fastapi import APIRouter, Depends
 from httpx import ASGITransport, AsyncClient
-from jose import jwt
+from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.core.uow import UnitOfWork
 from app.main import create_app
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
-from app.shared.dependencies import get_current_user, require_role
+from app.shared.dependencies import get_current_user, get_optional_current_user, require_role
 from tests.support import TEST_ADMIN_PASSWORD_HASH
 
 pytestmark = pytest.mark.usefixtures("clean_tables")
@@ -22,10 +22,12 @@ def _set_env(monkeypatch, database_url: str):
     monkeypatch.setenv("SECRET_KEY", "s" * 64)
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
+    monkeypatch.setenv("JWT_ISSUER", "food-store-api")
+    monkeypatch.setenv("JWT_AUDIENCE", "food-store-client")
     get_settings.cache_clear()
 
 
-async def _seed_user(*, email: str, roles: list[str]) -> int:
+async def _seed_user(*, email: str, roles: list[str], activo: bool = True) -> int:
     async with UnitOfWork() as uow:
         for code in roles:
             if await uow.roles.get_by_id(code) is None:
@@ -36,6 +38,7 @@ async def _seed_user(*, email: str, roles: list[str]) -> int:
                 apellido="User",
                 email=email,
                 password_hash=TEST_ADMIN_PASSWORD_HASH,
+                activo=activo,
             )
         )
         for code in roles:
@@ -90,12 +93,17 @@ async def test_valid_token_with_sufficient_role_returns_200(monkeypatch, setting
 async def test_expired_token_returns_401_with_an_expired_detail(monkeypatch, settings):
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
+    now = datetime.now(timezone.utc)
     expired = jwt.encode(
         {
             "sub": "1",
             "email": "expired@example.com",
             "roles": ["ADMIN"],
-            "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+            "iat": now - timedelta(minutes=31),
+            "exp": now - timedelta(minutes=1),
+            "jti": "expired-jti",
+            "iss": "food-store-api",
+            "aud": "food-store-client",
         },
         "s" * 64,
         algorithm="HS256",
@@ -124,12 +132,17 @@ async def test_expired_token_returns_401_with_an_expired_detail(monkeypatch, set
 async def test_invalid_signature_returns_401_with_an_invalid_detail(monkeypatch, settings):
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
+    now = datetime.now(timezone.utc)
     forged = jwt.encode(
         {
             "sub": "1",
             "email": "forged@example.com",
             "roles": ["ADMIN"],
-            "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
+            "iat": now,
+            "exp": now + timedelta(minutes=30),
+            "jti": "forged-jti",
+            "iss": "food-store-api",
+            "aud": "food-store-client",
         },
         "x" * 64,
         algorithm="HS256",
@@ -163,7 +176,6 @@ async def test_revoking_role_in_db_blocks_access(monkeypatch, settings):
 
     # revoke in DB
     async with UnitOfWork() as uow:
-        from sqlalchemy import text
         await uow.session.execute(
             text("DELETE FROM usuarios_roles WHERE usuario_id=:id AND rol_codigo='ADMIN'"),
             {"id": user_id},
@@ -182,3 +194,60 @@ async def test_revoking_role_in_db_blocks_access(monkeypatch, settings):
         res = await client.get("/api/v1/admin-only", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 403
     assert res.json()["status"] == 403
+
+
+@pytest.mark.asyncio
+async def test_deactivated_user_token_returns_401_on_get_current_user(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    user_id = await _seed_user(email="deact@example.com", roles=["ADMIN"])
+    token = create_access_token(subject=str(user_id), email="deact@example.com", roles=["ADMIN"])
+
+    async with UnitOfWork() as uow:
+        user = await uow.usuarios.get_by_id(user_id)
+        await uow.usuarios.update(user, {"activo": False})
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/protected")
+    async def protected(user=Depends(get_current_user)):
+        return {"ok": True}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/protected", headers={"Authorization": f"Bearer {token}"})
+
+    assert res.status_code == 401
+    assert res.headers.get("www-authenticate") == "Bearer"
+    body = res.json()
+    assert body["status"] == 401
+    assert body["detail"] == "Cuenta desactivada"
+
+
+@pytest.mark.asyncio
+async def test_deactivated_user_token_returns_none_on_get_optional_current_user(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    user_id = await _seed_user(email="deact-opt@example.com", roles=["STOCK"])
+    token = create_access_token(subject=str(user_id), email="deact-opt@example.com", roles=["STOCK"])
+
+    async with UnitOfWork() as uow:
+        user = await uow.usuarios.get_by_id(user_id)
+        await uow.usuarios.update(user, {"activo": False})
+
+    app = create_app()
+    router = APIRouter()
+
+    @router.get("/optional")
+    async def optional(user=Depends(get_optional_current_user)):
+        return {"authenticated": user is not None}
+
+    app.include_router(router, prefix="/api/v1")
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/optional", headers={"Authorization": f"Bearer {token}"})
+
+    assert res.status_code == 200
+    assert res.json() == {"authenticated": False}
