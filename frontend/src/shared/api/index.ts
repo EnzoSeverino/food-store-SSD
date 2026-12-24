@@ -27,6 +27,14 @@ export type {
   AdminUserListResponse,
   UpdateAdminUserPayload,
 } from './usuarios-admin'
+export { getConfiguracion, updateConfiguracion } from './configuracion'
+export type {
+  ActualizarConfiguracionItemPayload,
+  ActualizarConfiguracionPayload,
+  ConfiguracionItem,
+  ConfiguracionResponse,
+  ConfiguracionTipo,
+} from './configuracion'
 export { getMyAddresses, createAddress, updateAddress, deleteAddress, setPrincipalAddress } from './addresses'
 export type { Address, AddressPayload } from './addresses'
 export { getCategories, createCategory, updateCategory, deleteCategory } from './categorias'

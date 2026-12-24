@@ -1,0 +1,34 @@
+# Tasks
+
+## 1. Backend configuration model, catalog and repository
+
+- [x] 1.1 Create `backend/app/modules/configuracion/model.py` with `Configuracion` (`clave` String(50) PK, `valor` String(255) not null, nullable `actualizado_por_id` BigInteger FK `usuarios.id` ON DELETE SET NULL, nullable `actualizado_en` DateTime(timezone=True)) and import it in `backend/app/db/base.py`; verify by importing the model and running `alembic heads`.
+- [x] 1.2 Add an Alembic revision after `f6a7b8c9d0e1` that creates `configuracion` with its PK and FK and drops it in `downgrade()`; verify `alembic upgrade head`, `alembic downgrade -1` and `alembic upgrade head` succeed with a single head and no data seeding.
+- [x] 1.3 Create `backend/app/modules/configuracion/catalog.py` with the ordered `CONFIG_CATALOG` (`costo_envio` decimal default `50.00`; `horario_atencion`, `mensaje_sistema`, `zona_entrega` text with defaults), decimal/text validation and normalization helpers; verify with `backend/tests/modules/configuracion/test_configuracion_catalog.py` covering defaults, ordering, `"60"` → `"60.00"`, negative/three-decimal/non-numeric/overflow rejection, and empty/whitespace/over-200-char text rejection.
+- [x] 1.4 Create `backend/app/modules/configuracion/schemas.py` with `ConfiguracionItemUpdate`, `ActualizarConfiguracionRequest`, `ConfiguracionItemRead` and `ConfiguracionListResponse` using `BaseSchema`; verify with `test_configuracion_schemas.py` covering response null audit serialization, `extra="forbid"` on request and nested items, empty `items` rejection and field bounds.
+- [x] 1.5 Create `backend/app/modules/configuracion/repository.py` with list/get/upsert operations (row locking on existing keys plus PostgreSQL `ON CONFLICT` upsert for missing keys, setting `actualizado_por_id` and `actualizado_en`), register `self.configuracion` in `backend/app/core/uow.py`; verify with `test_configuracion_repository.py` covering insert, update, audit fields, ordering and rollback on failure.
+
+## 2. Backend configuration service, API and shipping cost integration
+
+- [x] 2.1 Create `backend/app/modules/configuracion/service.py` with `listar_configuracion`, `actualizar_configuracion` and `obtener_costo_envio`: merge catalog defaults with stored rows, resolve actor display names, validate all items collecting `items.<i>.clave`/`items.<i>.valor` errors, diff normalized values, update only changed keys atomically and treat unreadable stored values as defaults; verify with `test_configuracion_service.py` covering defaults, all validation failures, duplicate/unknown keys, unchanged audit preservation, multi-key atomic update and invalid stored value fallback.
+- [x] 2.2 Add `backend/app/modules/configuracion/router.py` with `GET` and `PUT /admin/configuracion` protected by `require_role(["ADMIN"])`, mount it under `/api/v1` in `backend/app/main.py`; verify with `backend/tests/modules/configuracion/test_configuracion_routes.py` covering `401` without token, `403` for `CLIENT`/`STOCK`/`PEDIDOS`, `200` for `ADMIN`, GET defaults and persisted audit, PUT unknown key, duplicate key, invalid decimal/text, empty list, unknown field, `"60"` → `"60.00"`, atomic failure and full-list response.
+- [x] 2.3 Update `backend/app/modules/pedidos/service.py` so `crear_pedido` and `validar_pedido` read the shipping cost via `obtener_costo_envio` instead of the `COSTO_ENVIO` constant, keeping `costo_envio` stored per order; verify with `test_config_costo_envio.py` covering configured cost in new orders and pre-checkout, `50.00` fallback when missing/unreadable, and an existing order keeping its stored cost after a later configuration change.
+- [x] 2.4 Add `configuracion` to `DELETE_ORDER` in `backend/tests/conftest.py` for test isolation; verify the full backend suite passes with `TEST_DATABASE_URL` and existing `50.00` expectations remain green.
+- [x] 2.5 Document the `/api/v1/admin/configuracion` endpoints, key catalog/types/defaults, validation errors, audit fields and immediate shipping cost effect in `README.md`; verify documented paths, payloads, status codes and key table match the OpenAPI schema and tests.
+
+## 3. Frontend configuration API client and feature
+
+- [x] 3.1 Create `frontend/src/shared/api/configuracion.ts` with `ConfiguracionItem`, `ConfiguracionResponse`, `ActualizarConfiguracionPayload`, `getConfiguracion` and `updateConfiguracion`, re-export them from `frontend/src/shared/api/index.ts`; verify with `frontend/src/shared/api/configuracion.test.ts` covering methods, paths, payloads and public exports, then run `npm run typecheck`.
+- [x] 3.2 Create `frontend/src/features/system-config/model/` helpers `config-catalog.ts`, `validation.ts`, `errors.ts`, `format.ts` and `use-configuracion.ts` (query key `['admin','configuracion']`, query and mutation setting/invalidating cache); verify with unit tests for validation/normalization/dirty payload, error mapping, audit formatting and hooks using mocked `@/shared/api` and a QueryClient wrapper.
+- [x] 3.3 Create `frontend/src/features/system-config/ui/ConfigField.tsx` and the feature `index.ts`; verify with a component test covering labeled decimal/text inputs, `aria-describedby` hint/error wiring and audit line rendering.
+- [x] 3.4 Create `frontend/src/pages/admin-configuracion/ui/AdminConfiguracionPage.tsx` and `index.ts` with draft state, client-side validation by type, dirty-only save, loading/error/success feedback and audit display; verify with `AdminConfiguracionPage.test.tsx` covering initial render, invalid input blocking the request, only-changed-keys save payload, success updating values and audit, load/save error alerts and loading status.
+
+## 4. Route wiring, documentation and integration verification
+
+- [x] 4.1 Wire `/admin/configuracion` in `frontend/src/app/router.tsx` to `AdminConfiguracionPage`, update `frontend/src/app/router.test.tsx` (ADMIN sees the page instead of the placeholder; `CLIENT`/`STOCK`/`PEDIDOS` see the 403 page) and update the `/admin/configuracion` row in `README.md`; verify router tests pass and `npm run typecheck` and `npm run build` succeed.
+- [x] 4.2 Run end-to-end verification: backend `pytest` with `TEST_DATABASE_URL`, frontend `npm test`, `npm run typecheck`, `npm run build`, Alembic `upgrade head` / `downgrade -1` / `upgrade head` roundtrip, `openspec validate 17-system-config --strict`, and review `git diff --stat` for out-of-scope changes.
+
+## Workflow follow-up
+
+- Archive the change after review and apply are complete; sync the `configuracion`, `pedidos` and `pre-checkout` specs into `openspec/specs/` via the archive workflow.
+- Manual smoke check: an `ADMIN` opens `/admin/configuracion`, updates `costo_envio` and a text key, sees the audit update; a new pre-checkout and order use the new shipping cost; a non-`ADMIN` user sees the 403 page.

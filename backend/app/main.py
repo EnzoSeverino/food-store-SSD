@@ -11,6 +11,7 @@ from app.core.rate_limit import limiter
 from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
 from app.modules.categorias.router import router as categorias_router
+from app.modules.configuracion.router import router as configuracion_router
 from app.modules.direcciones.router import router as direcciones_router
 from app.modules.ingredientes.router import router as ingredientes_router
 from app.modules.metricas.router import router as metricas_router
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(auth_router)
     api_v1.include_router(users_router)
     api_v1.include_router(admin_router)
+    api_v1.include_router(configuracion_router)
     api_v1.include_router(metricas_router)
     api_v1.include_router(direcciones_router)
     api_v1.include_router(categorias_router)

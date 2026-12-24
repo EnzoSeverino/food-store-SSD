@@ -27,6 +27,7 @@ DELETE_ORDER = (
     "historial_estados_pedido",
     "detalles_pedido",
     "pagos",
+    "configuracion",
     "pedidos",
     "usuarios_roles",
     "refresh_tokens",

@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+from decimal import Decimal
+
+from app.core.uow import UnitOfWork
+from app.modules.configuracion.catalog import (
+    CONFIG_CATALOG,
+    DEFAULT_COSTO_ENVIO,
+    normalize_config_value,
+)
+from app.modules.configuracion.model import Configuracion
+from app.modules.configuracion.schemas import (
+    ActualizarConfiguracionRequest,
+    ConfiguracionItemRead,
+    ConfiguracionListResponse,
+)
+from app.modules.pedidos.schemas import money
+from app.shared.auth import AuthenticatedUser
+from app.shared.errors import InputValidationError
+
+INVALID_CONFIG_DATA = "Invalid configuration data."
+
+
+def _effective_value(clave: str, row: Configuracion | None) -> str:
+    default = CONFIG_CATALOG[clave].default
+    if row is None:
+        return default
+    try:
+        return normalize_config_value(clave, row.valor)
+    except ValueError:
+        return default
+
+
+async def _resolve_actor_name(uow: UnitOfWork, usuario_id: int) -> str:
+    user = await uow.usuarios.get_by_id(usuario_id, incluir_eliminados=True)
+    if user is None:
+        return f"Usuario {usuario_id}"
+    return f"{user.nombre} {user.apellido}".strip() or user.email
+
+
+async def _build_items(
+    uow: UnitOfWork,
+    rows_by_clave: dict[str, Configuracion],
+) -> list[ConfiguracionItemRead]:
+    actor_ids = sorted(
+        {
+            row.actualizado_por_id
+            for row in rows_by_clave.values()
+            if row.actualizado_por_id is not None
+        }
+    )
+    actor_names: dict[int, str] = {}
+    for actor_id in actor_ids:
+        actor_names[actor_id] = await _resolve_actor_name(uow, actor_id)
+
+    items: list[ConfiguracionItemRead] = []
+    for clave, entry in CONFIG_CATALOG.items():
+        row = rows_by_clave.get(clave)
+        if row is None:
+            items.append(
+                ConfiguracionItemRead(
+                    clave=clave,
+                    valor=entry.default,
+                    tipo=entry.tipo,
+                    actualizado_por_id=None,
+                    actualizado_por=None,
+                    actualizado_en=None,
+                )
+            )
+            continue
+
+        actor_id = row.actualizado_por_id
+        items.append(
+            ConfiguracionItemRead(
+                clave=clave,
+                valor=_effective_value(clave, row),
+                tipo=entry.tipo,
+                actualizado_por_id=actor_id,
+                actualizado_por=actor_names.get(actor_id) if actor_id is not None else None,
+                actualizado_en=row.actualizado_en,
+            )
+        )
+    return items
+
+
+def _rows_by_clave(rows: list[Configuracion]) -> dict[str, Configuracion]:
+    return {row.clave: row for row in rows if row.clave in CONFIG_CATALOG}
+
+
+async def listar_configuracion(uow: UnitOfWork) -> ConfiguracionListResponse:
+    rows = await uow.configuracion.list_all()
+    return ConfiguracionListResponse(items=await _build_items(uow, _rows_by_clave(rows)))
+
+
+async def actualizar_configuracion(
+    uow: UnitOfWork,
+    *,
+    actor: AuthenticatedUser,
+    data: ActualizarConfiguracionRequest,
+) -> ConfiguracionListResponse:
+    errores: list[dict[str, str]] = []
+    vistos: set[str] = set()
+    validos: dict[str, str] = {}
+
+    for index, item in enumerate(data.items):
+        clave = item.clave
+        if clave not in CONFIG_CATALOG:
+            errores.append(
+                {
+                    "field": f"items.{index}.clave",
+                    "message": f'Unknown configuration key "{clave}".',
+                }
+            )
+            continue
+        if clave in vistos:
+            errores.append(
+                {
+                    "field": f"items.{index}.clave",
+                    "message": f'Duplicate configuration key "{clave}".',
+                }
+            )
+            continue
+        vistos.add(clave)
+        try:
+            validos[clave] = normalize_config_value(clave, item.valor)
+        except ValueError as exc:
+            errores.append({"field": f"items.{index}.valor", "message": str(exc)})
+
+    if errores:
+        raise InputValidationError(INVALID_CONFIG_DATA, errors=errores)
+
+    existing = _rows_by_clave(await uow.configuracion.list_all())
+    cambios = {
+        clave: valor
+        for clave, valor in validos.items()
+        if valor != _effective_value(clave, existing.get(clave))
+    }
+
+    if cambios:
+        await uow.configuracion.apply_changes(cambios, actor_id=actor.id)
+        existing = _rows_by_clave(await uow.configuracion.list_all())
+
+    return ConfiguracionListResponse(items=await _build_items(uow, existing))
+
+
+async def obtener_costo_envio(uow: UnitOfWork) -> Decimal:
+    row = await uow.configuracion.get("costo_envio")
+    valor = row.valor if row is not None else None
+    try:
+        normalized = (
+            normalize_config_value("costo_envio", valor) if valor is not None else DEFAULT_COSTO_ENVIO
+        )
+    except ValueError:
+        normalized = DEFAULT_COSTO_ENVIO
+    return money(Decimal(normalized))

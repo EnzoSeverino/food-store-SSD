@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app.core.uow import UnitOfWork
+from app.modules.configuracion.service import obtener_costo_envio
 from app.modules.pedidos.fsm import (
     TRANSICION_SISTEMA,
     es_terminal,
@@ -22,7 +23,6 @@ from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ConflictError, ForbiddenError, InputValidationError, NotFoundError
 
 ESTADO_INICIAL = "PENDIENTE"
-COSTO_ENVIO = Decimal("50.00")
 ADDRESS_NOT_FOUND = "Address not found."
 ORDER_NOT_FOUND = "Order not found."
 
@@ -168,7 +168,8 @@ async def crear_pedido(uow: UnitOfWork, *, usuario_id: int, data: CrearPedidoReq
             )
         )
     subtotal = money(subtotal)
-    total = money(subtotal + COSTO_ENVIO)
+    costo_envio = await obtener_costo_envio(uow)
+    total = money(subtotal + costo_envio)
 
     pedido = await uow.pedidos.create(
         Pedido(
@@ -178,7 +179,7 @@ async def crear_pedido(uow: UnitOfWork, *, usuario_id: int, data: CrearPedidoReq
             direccion_id=address.id,
             direccion_snapshot=direccion_snapshot,
             notas=_normalize_optional(data.notas),
-            costo_envio=COSTO_ENVIO,
+            costo_envio=costo_envio,
             total=total,
         )
     )
@@ -576,12 +577,13 @@ async def validar_pedido(uow: UnitOfWork, items: list[ValidarItemRequest]) -> di
             )
 
     subtotal = money(subtotal)
-    total = money(subtotal + COSTO_ENVIO)
+    costo_envio = await obtener_costo_envio(uow)
+    total = money(subtotal + costo_envio)
     return {
         "valido": not problemas and not cambios_precio,
         "cambios_precio": cambios_precio,
         "problemas": problemas,
         "subtotal": subtotal,
-        "costo_envio": COSTO_ENVIO,
+        "costo_envio": costo_envio,
         "total": total,
     }

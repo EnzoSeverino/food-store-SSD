@@ -7,7 +7,7 @@ import pytest
 
 from app.core.uow import UnitOfWork
 from app.modules.pedidos.schemas import CrearPedidoRequest
-from app.modules.pedidos.service import COSTO_ENVIO, crear_pedido
+from app.modules.pedidos.service import crear_pedido
 from app.shared.errors import ConflictError, InputValidationError, NotFoundError
 from tests.modules.pedidos.conftest import (
     create_address,
@@ -62,7 +62,7 @@ async def test_crear_pedido_persists_order_lines_snapshots_and_history(db_sessio
     assert result["forma_pago_codigo"] == "MERCADOPAGO"
     assert result["notas"] == "Tocar timbre"
     assert result["subtotal"] == Decimal("2500.00")
-    assert result["costo_envio"] == COSTO_ENVIO
+    assert result["costo_envio"] == Decimal("50.00")
     assert result["total"] == Decimal("2550.00")
     assert result["direccion_snapshot"] == {
         "direccion_id": address.id,

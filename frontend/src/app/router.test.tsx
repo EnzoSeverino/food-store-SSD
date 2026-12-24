@@ -47,6 +47,43 @@ vi.mock('@/shared/api', async (importOriginal) => {
       total: 0,
       items: [],
     }),
+    getConfiguracion: vi.fn().mockResolvedValue({
+      items: [
+        {
+          clave: 'costo_envio',
+          valor: '50.00',
+          tipo: 'decimal',
+          actualizado_por_id: null,
+          actualizado_por: null,
+          actualizado_en: null,
+        },
+        {
+          clave: 'horario_atencion',
+          valor: 'Lunes a domingo de 09:00 a 23:00',
+          tipo: 'texto',
+          actualizado_por_id: null,
+          actualizado_por: null,
+          actualizado_en: null,
+        },
+        {
+          clave: 'mensaje_sistema',
+          valor: 'Bienvenido a Food Store',
+          tipo: 'texto',
+          actualizado_por_id: null,
+          actualizado_por: null,
+          actualizado_en: null,
+        },
+        {
+          clave: 'zona_entrega',
+          valor: 'Ciudad Autónoma de Buenos Aires',
+          tipo: 'texto',
+          actualizado_por_id: null,
+          actualizado_por: null,
+          actualizado_en: null,
+        },
+      ],
+    }),
+    updateConfiguracion: vi.fn(),
     getPedido: vi.fn().mockResolvedValue({
       id: 15,
       estado_codigo: 'EN_PREP',
@@ -236,6 +273,31 @@ describe('role routing', () => {
 
       expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Usuarios' })).not.toBeInTheDocument()
+    },
+  )
+
+  it('renders the admin configuration page for ADMIN without the placeholder', async () => {
+    signInWith(['ADMIN'])
+    renderAt('/admin/configuracion')
+
+    expect(await screen.findByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Costo de envío')).toBeInTheDocument()
+    expect(screen.getByLabelText('Zona de entrega')).toBeInTheDocument()
+    expect(
+      screen.queryByText('La sección Configuración llega con su feature.'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
+  })
+
+  it.each(['CLIENT', 'STOCK', 'PEDIDOS'] as const)(
+    'denies %s access to /admin/configuracion with a 403 page',
+    async (role) => {
+      signInWith([role])
+      renderAt('/admin/configuracion')
+
+      expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Configuración' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Costo de envío')).not.toBeInTheDocument()
     },
   )
 

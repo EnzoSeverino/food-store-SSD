@@ -94,7 +94,7 @@ def test_alembic_heads_unchanged_without_new_migration():
     )
 
     heads = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    assert heads == ["f6a7b8c9d0e1 (head)"]
+    assert heads == ["a7b8c9d0e1f2 (head)"]
 
 
 @pytest.mark.asyncio

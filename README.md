@@ -161,6 +161,49 @@ all count as sales.
 | `GET` | `/api/v1/admin/metricas/productos-top` | Query: `top` (integer `1..100`, default `10`), `desde`, `hasta` | `200` with `{ top, desde, hasta, items }`; each item has `producto_id`, current `nombre`, `cantidad_vendida` and `ingreso_total` (two decimals, sum of `precio_snapshot * cantidad`), ranked by quantity descending, revenue descending and `producto_id` ascending | `400` for invalid `top` or dates; `401`/`403` |
 | `GET` | `/api/v1/admin/metricas/pedidos-por-estado` | Query: `desde`, `hasta` | `200` with `{ desde, hasta, total, items }`; `items` contains one `{ estado_codigo, cantidad }` entry per non-cancelled state in state order, including zero counts, and `total` equals the sum of counts | `400` for dates; `401`/`403` |
 
+#### Admin configuration endpoints
+
+All routes are mounted under `/api/v1` by `app/modules/configuracion/router.py` and require a valid
+Bearer access token with the `ADMIN` role resolved from current database assignments (`401` without a
+valid token, `403` for `CLIENT`, `STOCK` or `PEDIDOS`, with no configuration data returned and no
+change applied). Values live in the key-value `configuracion` table (`clave`, `valor`,
+`actualizado_por_id`, `actualizado_en`); rows exist only for keys an administrator has actually
+changed, so missing rows resolve to the catalog defaults below.
+
+| Method | Path | Request | Success | Errors |
+|--------|------|---------|---------|--------|
+| `GET` | `/api/v1/admin/configuracion` | — | `200` with `{ items }` ordered by `clave`; each item has `clave`, `valor`, `tipo` (`decimal` or `texto`), `actualizado_por_id`, `actualizado_por` (actor display name or email, or `null`) and `actualizado_en` (or `null` when never updated) | `401`/`403` |
+| `PUT` | `/api/v1/admin/configuracion` | `{ "items": [{ "clave", "valor" }] }` (non-empty list of unique recognized keys, string values) | `200` with the full configuration list in the same shape as `GET`, reflecting the new values and audit metadata | `400` with `items.<index>.clave` or `items.<index>.valor` field errors for unknown/duplicate keys or invalid values, and schema errors for an empty `items` list or unknown fields; `401`/`403` |
+
+Key catalog, types and defaults:
+
+| `clave` | `tipo` | Default | Validation and normalization |
+|---------|--------|---------|------------------------------|
+| `costo_envio` | `decimal` | `50.00` | Decimal between `0` and `99999999.99` with at most two decimals (`^\d+(\.\d{1,2})?$` after trimming); negatives, more than two decimals, non-numeric text and overflow return `400`; normalized to two decimals, so `"60"` is stored and returned as `"60.00"` |
+| `horario_atencion` | `texto` | `Lunes a domingo de 09:00 a 23:00` | Trimmed; empty/whitespace-only values and values over 200 characters return `400` |
+| `mensaje_sistema` | `texto` | `Bienvenido a Food Store` | Same text rule as above |
+| `zona_entrega` | `texto` | `Ciudad Autónoma de Buenos Aires` | Same text rule as above |
+
+Rules:
+
+- `PUT` validates the whole list before writing and collects every error into a single `400`
+  (`application/problem+json`): unknown keys report `items.<index>.clave` (`Unknown configuration
+  key "<clave>".`), repeated keys report `items.<index>.clave` (`Duplicate configuration key
+  "<clave>".`), and invalid values report `items.<index>.valor` with the catalog message. Unknown
+  request fields and malformed payloads fail at the schema layer with `400` (for example
+  `body.items`, `body.extra` or `body.items.0.otro`). An invalid batch persists nothing.
+- Only keys whose normalized value actually changed are written, in one transaction. Each written
+  key records `actualizado_por_id` (the acting administrator) and `actualizado_en`; keys sent with
+  their current value keep their previous actor and timestamp. Sending a catalog default for a key
+  with no stored row writes nothing.
+- A stored value that fails catalog validation is treated as unreadable: reads return the catalog
+  default for that key while keeping the row's audit metadata.
+- Configuration is read from the database on every request with no restart or cache invalidation.
+  Order creation and pre-checkout validation use the current `costo_envio` value (falling back to
+  `50.00` when the row is missing or unreadable) and compute `total = subtotal + costo_envio`; the
+  order stores that `costo_envio`, and existing orders keep their stored cost and total after later
+  configuration changes.
+
 #### Product catalog and stock endpoints
 
 All routes are mounted under `/api/v1` by `app/modules/productos/router.py`. Public reads accept a
@@ -368,7 +411,7 @@ tree lives in `frontend/src/app/router.tsx`:
 | `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/placeholder` | Panel de Pedidos, implemented in `13` |
 | `/admin/usuarios` | `ADMIN` | `pages/admin-usuarios` | Admin users panel: list with search/filter/pagination, edit data and roles, activate/deactivate accounts |
 | `/admin/metricas` | `ADMIN` | `pages/admin-metricas` | Admin metrics dashboard: KPIs (sales, orders, registered users), sales evolution, top products and order-state charts with date range and granularity filters |
-| `/admin/configuracion` | `ADMIN` | `pages/placeholder` | Configuraci?n, implemented in `17` |
+| `/admin/configuracion` | `ADMIN` | `pages/admin-configuracion` | Admin configuration panel: typed inputs per key, client-side validation, dirty-only save, audit info and immediate effect on shipping cost |
 | `*` | Public | `pages/not-found` | 404 rendered inside the shell |
 
 Without a session a private route redirects to `/login` with `state.from`; after signing in the app
