@@ -5,7 +5,6 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
 from app.core.rate_limit import limiter
 from app.core.security import create_access_token
 from app.main import create_app
@@ -20,7 +19,6 @@ def direcciones_app(monkeypatch, settings):
     monkeypatch.setenv("SECRET_KEY", settings.SECRET_KEY)
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
     get_settings.cache_clear()
-    reset_database_state()
     limiter.reset()
     try:
         yield create_app()
@@ -34,7 +32,7 @@ def make_client(app, ip: str = "127.0.0.1") -> AsyncClient:
 
 
 @pytest_asyncio.fixture
-async def client(direcciones_app):
+async def client(direcciones_app, clean_tables):
     async with make_client(direcciones_app) as api_client:
         yield api_client
 

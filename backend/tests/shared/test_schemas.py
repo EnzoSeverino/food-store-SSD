@@ -50,7 +50,7 @@ def test_password_too_long_by_bytes_rejected():
 @pytest.mark.asyncio
 async def test_sql_value_stored_literally():
     settings = Settings()
-    engine = create_engine(settings.TEST_DATABASE_URL, use_null_pool=True)
+    engine = create_engine(settings.TEST_DATABASE_URL)
     session_factory = create_session_factory(engine)
     payload = "Robert'); DROP TABLE usuarios;--"
     try:

@@ -8,9 +8,8 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
 from app.core.rate_limit import limiter
-from app.core.security import create_access_token, hash_password
+from app.core.security import create_access_token
 from app.core.uow import UnitOfWork
 from app.main import create_app
 from app.modules.direcciones.model import DireccionEntrega
@@ -20,6 +19,7 @@ from app.modules.pedidos.model import DetallePedido, EstadoPedido, HistorialEsta
 from app.modules.productos.model import Producto, ProductoIngrediente
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from app.shared.repositories.base import BaseRepository
+from tests.support import TEST_PASSWORD_HASH
 
 
 PEDIDOS_BASE = "/api/v1/pedidos"
@@ -48,7 +48,6 @@ def pedidos_app(monkeypatch, settings):
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
     monkeypatch.setenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
     get_settings.cache_clear()
-    reset_database_state()
     limiter.reset()
     try:
         yield create_app()
@@ -62,7 +61,7 @@ def make_client(app, ip: str = "127.0.0.1") -> AsyncClient:
 
 
 @pytest_asyncio.fixture
-async def client(pedidos_app):
+async def client(pedidos_app, clean_tables):
     async with make_client(pedidos_app) as api_client:
         yield api_client
 
@@ -102,7 +101,7 @@ async def seed_pedido_user(
                 nombre="Pedido",
                 apellido="Tester",
                 email=email,
-                password_hash=hash_password("Secret123"),
+                password_hash=TEST_PASSWORD_HASH,
             )
         )
         for codigo in roles:

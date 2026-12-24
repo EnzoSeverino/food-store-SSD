@@ -7,12 +7,14 @@ from httpx import ASGITransport, AsyncClient
 from jose import jwt
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
-from app.core.security import create_access_token, hash_password
+from app.core.security import create_access_token
 from app.core.uow import UnitOfWork
 from app.main import create_app
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from app.shared.dependencies import get_current_user, require_role
+from tests.support import TEST_ADMIN_PASSWORD_HASH
+
+pytestmark = pytest.mark.usefixtures("clean_tables")
 
 
 def _set_env(monkeypatch, database_url: str):
@@ -21,7 +23,6 @@ def _set_env(monkeypatch, database_url: str):
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
     get_settings.cache_clear()
-    reset_database_state()
 
 
 async def _seed_user(*, email: str, roles: list[str]) -> int:
@@ -34,7 +35,7 @@ async def _seed_user(*, email: str, roles: list[str]) -> int:
                 nombre="Test",
                 apellido="User",
                 email=email,
-                password_hash=hash_password("Admin1234!"),
+                password_hash=TEST_ADMIN_PASSWORD_HASH,
             )
         )
         for code in roles:

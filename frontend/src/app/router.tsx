@@ -3,6 +3,7 @@
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
+import { AdminMetricasPage } from '@/pages/admin-metricas'
 import { AdminUsuariosPage } from '@/pages/admin-usuarios'
 import { CarritoPage } from '@/pages/carrito'
 import { CategoriasPage } from '@/pages/categorias'
@@ -54,6 +55,9 @@ function routeElement(item: NavItem): RouteObject['element'] {
   }
   if (item.path === '/admin/usuarios') {
     return <AdminUsuariosPage />
+  }
+  if (item.path === '/admin/metricas') {
+    return <AdminMetricasPage />
   }
 
   return (

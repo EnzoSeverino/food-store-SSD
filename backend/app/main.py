@@ -13,6 +13,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.categorias.router import router as categorias_router
 from app.modules.direcciones.router import router as direcciones_router
 from app.modules.ingredientes.router import router as ingredientes_router
+from app.modules.metricas.router import router as metricas_router
 from app.modules.pagos.router import router as pagos_router
 from app.modules.pedidos.router import router as pedidos_router
 from app.modules.productos.router import router as productos_router
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     api_v1.include_router(auth_router)
     api_v1.include_router(users_router)
     api_v1.include_router(admin_router)
+    api_v1.include_router(metricas_router)
     api_v1.include_router(direcciones_router)
     api_v1.include_router(categorias_router)
     api_v1.include_router(ingredientes_router)

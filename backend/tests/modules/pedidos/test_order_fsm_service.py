@@ -4,7 +4,6 @@ import uuid
 
 import pytest
 
-from app.core.security import hash_password
 from app.core.uow import UnitOfWork
 from app.modules.pedidos.service import avanzar_estado, obtener_historial
 from app.modules.productos.repository import ProductoRepository
@@ -18,6 +17,7 @@ from tests.modules.pedidos.conftest import (
     seed_catalogs,
     seed_pedido_user,
 )
+from tests.support import TEST_PASSWORD_HASH
 
 
 def _email(prefix: str) -> str:
@@ -778,7 +778,7 @@ async def test_obtener_historial_resolves_soft_deleted_users_and_email_fallback(
                 nombre="",
                 apellido="",
                 email=_email("fallback"),
-                password_hash=hash_password("Secret123"),
+                password_hash=TEST_PASSWORD_HASH,
             )
         )
     pedido = await create_order(owner_id, session_factory=db_session_factory)

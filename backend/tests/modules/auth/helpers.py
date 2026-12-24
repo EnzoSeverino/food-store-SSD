@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from app.core.security import hash_password
 from app.core.uow import UnitOfWork
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
+from tests.support import password_hash_for
 
 
 async def seed_role(codigo: str = "CLIENT") -> None:
@@ -26,7 +26,7 @@ async def seed_user(
                 nombre="Seed",
                 apellido="User",
                 email=email,
-                password_hash=hash_password(password),
+                password_hash=password_hash_for(password),
             )
         )
         for codigo in roles:

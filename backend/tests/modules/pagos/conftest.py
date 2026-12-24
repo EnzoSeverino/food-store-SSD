@@ -8,7 +8,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
 from app.core.rate_limit import limiter
 from app.main import create_app
 from app.modules.pagos.gateway import MercadoPagoOrderResult
@@ -120,7 +119,6 @@ def pagos_app(monkeypatch, settings):
     monkeypatch.setenv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET)
     monkeypatch.setenv("MP_NOTIFICATION_URL", "")
     get_settings.cache_clear()
-    reset_database_state()
     limiter.reset()
     try:
         yield create_app()
@@ -129,14 +127,14 @@ def pagos_app(monkeypatch, settings):
 
 
 @pytest.fixture
-async def client(pagos_app):
+async def client(pagos_app, clean_tables):
     transport = ASGITransport(app=pagos_app, raise_app_exceptions=False, client=("127.0.0.1", 12345))
     async with AsyncClient(transport=transport, base_url="http://test") as api_client:
         yield api_client
 
 
 @pytest.fixture
-async def empty_secret_client(monkeypatch, settings):
+async def empty_secret_client(monkeypatch, settings, clean_tables):
     monkeypatch.setenv("DATABASE_URL", settings.TEST_DATABASE_URL)
     monkeypatch.setenv("SECRET_KEY", settings.SECRET_KEY)
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
@@ -146,7 +144,6 @@ async def empty_secret_client(monkeypatch, settings):
     monkeypatch.setenv("MP_WEBHOOK_SECRET", "")
     monkeypatch.setenv("MP_NOTIFICATION_URL", "")
     get_settings.cache_clear()
-    reset_database_state()
     limiter.reset()
     app = create_app()
     transport = ASGITransport(app=app, raise_app_exceptions=False, client=("127.0.0.1", 12345))

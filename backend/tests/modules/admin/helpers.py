@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.core.security import hash_password
 from app.core.uow import UnitOfWork
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
+from tests.support import password_hash_for
 
 
 async def seed_role(codigo: str = "ADMIN", *, session_factory=None) -> None:
@@ -60,7 +60,7 @@ async def seed_admin_user(
             nombre=nombre,
             apellido=apellido,
             email=email,
-            password_hash=hash_password(password),
+            password_hash=password_hash_for(password),
             activo=activo,
             deleted_at=datetime.now(timezone.utc) if deleted else None,
         )

@@ -4,7 +4,6 @@ import uuid
 
 import pytest
 
-from app.core.security import hash_password
 from app.core.uow import UnitOfWork
 from app.modules.direcciones.schemas import AddressCreateRequest, AddressUpdateRequest
 from app.modules.direcciones.service import (
@@ -17,6 +16,7 @@ from app.modules.direcciones.service import (
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from app.shared.errors import NotFoundError
 from tests.modules.direcciones.helpers import address_payload
+from tests.support import TEST_PASSWORD_HASH
 
 
 def _email(prefix: str) -> str:
@@ -29,7 +29,7 @@ async def _seed_user(db_session_factory, *, email: str, roles: tuple[str, ...] =
             if await uow.roles.get_by_id(codigo) is None:
                 await uow.roles.create(Rol(codigo=codigo, descripcion=codigo))
         user = await uow.usuarios.create(
-            Usuario(nombre="Seed", apellido="User", email=email, password_hash=hash_password("Secret123"))
+            Usuario(nombre="Seed", apellido="User", email=email, password_hash=TEST_PASSWORD_HASH)
         )
         for codigo in roles:
             await uow.usuarios_roles.create(UsuarioRol(usuario_id=user.id, rol_codigo=codigo))

@@ -3,8 +3,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
-from app.core.security import hash_password
 from app.core.uow import UnitOfWork
 from app.modules.refreshtokens.service import (
     issue_refresh_token,
@@ -13,6 +11,9 @@ from app.modules.refreshtokens.service import (
 )
 from app.modules.usuarios.model import Usuario
 from app.shared.errors import UnauthorizedError
+from tests.support import TEST_PASSWORD_HASH
+
+pytestmark = pytest.mark.usefixtures("clean_tables")
 
 
 def _set_env(monkeypatch, database_url: str) -> None:
@@ -22,7 +23,6 @@ def _set_env(monkeypatch, database_url: str) -> None:
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
     monkeypatch.setenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
     get_settings.cache_clear()
-    reset_database_state()
 
 
 async def _seed_user(email: str = "refresh@example.com") -> int:
@@ -32,7 +32,7 @@ async def _seed_user(email: str = "refresh@example.com") -> int:
                 nombre="Refresh",
                 apellido="Tester",
                 email=email,
-                password_hash=hash_password("Secret123"),
+                password_hash=TEST_PASSWORD_HASH,
             )
         )
         return user.id

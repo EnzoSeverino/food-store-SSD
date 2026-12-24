@@ -5,7 +5,6 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
 from app.core.rate_limit import limiter
 from app.main import create_app
 
@@ -21,7 +20,6 @@ def auth_app(monkeypatch, settings):
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
     monkeypatch.setenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
     get_settings.cache_clear()
-    reset_database_state()
     limiter.reset()
     try:
         yield create_app()
@@ -39,6 +37,6 @@ def make_client(app, ip: str = "127.0.0.1") -> AsyncClient:
 
 
 @pytest_asyncio.fixture
-async def client(auth_app):
+async def client(auth_app, clean_tables):
     async with make_client(auth_app) as api_client:
         yield api_client

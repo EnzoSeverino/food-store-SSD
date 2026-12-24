@@ -32,3 +32,9 @@ def test_72_bytes_ok_73_rejected():
 
 def test_verify_returns_false_on_corrupt_hash():
     assert verify_password("whatever", "not-a-bcrypt-hash") is False
+
+
+def test_hash_password_uses_the_configured_bcrypt_cost():
+    hashed = hash_password("Admin1234!")
+
+    assert hashed.startswith("$2b$04$")

@@ -20,6 +20,33 @@ vi.mock('@/shared/api', async (importOriginal) => {
     getProducts: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 12 }),
     getPedidos: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
     getAdminUsers: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
+    getMetricasResumen: vi.fn().mockResolvedValue({
+      desde: null,
+      hasta: null,
+      total_ventas: 0,
+      cantidad_pedidos: 0,
+      usuarios_registrados: 0,
+      pedidos_por_estado: [],
+      productos_top: [],
+    }),
+    getMetricasVentas: vi.fn().mockResolvedValue({
+      granularidad: 'dia',
+      desde: null,
+      hasta: null,
+      puntos: [],
+    }),
+    getMetricasProductosTop: vi.fn().mockResolvedValue({
+      top: 10,
+      desde: null,
+      hasta: null,
+      items: [],
+    }),
+    getMetricasPedidosPorEstado: vi.fn().mockResolvedValue({
+      desde: null,
+      hasta: null,
+      total: 0,
+      items: [],
+    }),
     getPedido: vi.fn().mockResolvedValue({
       id: 15,
       estado_codigo: 'EN_PREP',
@@ -157,14 +184,37 @@ describe('role routing', () => {
     expect(screen.getByRole('banner')).toBeInTheDocument()
   })
 
-  it('renders the ADMIN placeholder route inside the shell', async () => {
+  it('renders the admin metrics dashboard for ADMIN without the placeholder', async () => {
     signInWith(['ADMIN'])
     renderAt('/admin/metricas')
 
-    expect(await screen.findByRole('heading', { name: /M.tricas/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Métricas' })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Desde')).toBeInTheDocument()
+    expect(screen.getByLabelText('Granularidad')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No hay ventas para el período seleccionado.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('La sección Métricas llega con su feature.'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
+
+  it.each(['CLIENT', 'STOCK', 'PEDIDOS'] as const)(
+    'denies %s access to /admin/metricas with a 403 page',
+    async (role) => {
+      signInWith([role])
+      renderAt('/admin/metricas')
+
+      expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Desde')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('La sección Métricas llega con su feature.'),
+      ).not.toBeInTheDocument()
+    },
+  )
 
   it('renders the admin users page for ADMIN without the placeholder', async () => {
     signInWith(['ADMIN'])

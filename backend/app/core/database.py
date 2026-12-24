@@ -3,7 +3,6 @@
 from collections.abc import AsyncIterator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -11,11 +10,11 @@ _engine = None
 _async_session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
-def create_engine(database_url: str | None = None, *, use_null_pool: bool = False):
-    kwargs: dict = {"pool_pre_ping": True}
-    if use_null_pool:
-        kwargs["poolclass"] = NullPool
-    return create_async_engine(database_url or get_settings().DATABASE_URL, **kwargs)
+def create_engine(database_url: str | None = None):
+    return create_async_engine(
+        database_url or get_settings().DATABASE_URL,
+        pool_pre_ping=True,
+    )
 
 
 def create_session_factory(bind=None) -> async_sessionmaker[AsyncSession]:

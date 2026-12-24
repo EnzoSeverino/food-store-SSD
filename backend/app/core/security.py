@@ -16,7 +16,7 @@ ALGORITHM = "HS256"
 
 def hash_password(password: str) -> str:
     password_bytes = password.encode("utf-8")
-    hashed = bcrypt.hashpw(password_bytes, bcrypt.gensalt(rounds=12))
+    hashed = bcrypt.hashpw(password_bytes, bcrypt.gensalt(rounds=get_settings().BCRYPT_ROUNDS))
     return hashed.decode("utf-8")
 
 

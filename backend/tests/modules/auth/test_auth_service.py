@@ -1,8 +1,7 @@
 import pytest
 
 from app.core.config import get_settings
-from app.core.database import reset_database_state
-from app.core.security import decode_token, hash_password, verify_password
+from app.core.security import decode_token, verify_password
 from app.core.uow import UnitOfWork
 from app.modules.auth import service as auth_service
 from app.modules.auth.schemas import RegisterRequest
@@ -15,6 +14,9 @@ from app.modules.auth.service import (
 )
 from app.modules.usuarios.model import Rol, Usuario
 from app.shared.errors import ConflictError, ForbiddenError, UnauthorizedError
+from tests.support import TEST_PASSWORD_HASH
+
+pytestmark = pytest.mark.usefixtures("clean_tables")
 
 
 def _set_env(monkeypatch, database_url: str) -> None:
@@ -24,7 +26,6 @@ def _set_env(monkeypatch, database_url: str) -> None:
     monkeypatch.setenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
     monkeypatch.setenv("REFRESH_TOKEN_EXPIRE_DAYS", "7")
     get_settings.cache_clear()
-    reset_database_state()
 
 
 async def _seed_role(codigo: str = CLIENT_ROLE) -> None:
@@ -203,7 +204,7 @@ async def test_issue_session_tokens_returns_access_and_refresh_tokens(monkeypatc
                 nombre="Ada",
                 apellido="Lovelace",
                 email="ada@example.com",
-                password_hash=hash_password("Secret123"),
+                password_hash=TEST_PASSWORD_HASH,
             )
         )
 

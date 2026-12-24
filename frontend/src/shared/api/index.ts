@@ -99,6 +99,25 @@ export type {
   ValidarPedidoPayload,
 } from './pedidos'
 export {
+  getMetricasResumen,
+  getMetricasVentas,
+  getMetricasProductosTop,
+  getMetricasPedidosPorEstado,
+} from './metricas'
+export type {
+  MetricGranularidad,
+  MetricRangeParams,
+  MetricVentasParams,
+  MetricProductosTopParams,
+  MetricProductoTop,
+  MetricEstadoItem,
+  MetricResumen,
+  MetricVentaPunto,
+  MetricVentasResponse,
+  MetricProductosTopResponse,
+  MetricPedidosPorEstadoResponse,
+} from './metricas'
+export {
   ApiError,
   isApiError,
   toApiError,

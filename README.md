@@ -140,6 +140,27 @@ Rules:
   with detail `Cuenta desactivada` and no tokens; a wrong password still returns the shared `401`
   invalid-credentials error.
 
+#### Admin metrics endpoints
+
+All routes are mounted under `/api/v1` by `app/modules/metricas/router.py` and require a valid
+Bearer access token with the `ADMIN` role resolved from current database assignments (`401` without
+a valid token, `403` for `CLIENT`, `STOCK` or `PEDIDOS`, with no metric data returned). Endpoints are
+read-only and accept optional `desde` and `hasta` ISO dates (`YYYY-MM-DD`). The range is inclusive in
+UTC: orders (and users) with `created_at` from the start of `desde` through the end of `hasta` are
+counted, an omitted bound is unbounded, and `desde > hasta` returns `400` with a `hasta` field error
+(`Start date must be on or before end date.`). Malformed dates, unknown `granularidad` values and
+invalid `top` values return `400` (`application/problem+json` with `errors` entries such as
+`query.desde`, `query.granularidad` or `query.top`). Every sales aggregate counts only orders whose
+state is not `CANCELADO`; orders in `PENDIENTE`, `CONFIRMADO`, `EN_PREP`, `EN_CAMINO` and `ENTREGADO`
+all count as sales.
+
+| Method | Path | Request | Success | Errors |
+|--------|------|---------|---------|--------|
+| `GET` | `/api/v1/admin/metricas/resumen` | Query: `desde`, `hasta` | `200` with `{ desde, hasta, total_ventas, cantidad_pedidos, usuarios_registrados, pedidos_por_estado, productos_top }`; `total_ventas` sums counted `pedidos.total` (two decimals), `usuarios_registrados` counts non-deleted users registered in the range regardless of `activo`, `pedidos_por_estado` lists the five non-cancelled states in state order and `productos_top` returns up to five ranked products | `400` with `hasta` or `query.*` field errors; `401`/`403` |
+| `GET` | `/api/v1/admin/metricas/ventas` | Query: `granularidad` (`dia` default, `semana` or `mes`), `desde`, `hasta` | `200` with `{ granularidad, desde, hasta, puntos }`; each point has `periodo` (`YYYY-MM-DD` UTC bucket start), `monto_total` (two decimals) and `cantidad_pedidos`; buckets use UTC `DATE_TRUNC` (weeks start Monday, months on day 1), are ordered ascending and periods without counted orders are omitted | `400` for invalid `granularidad` or dates; `401`/`403` |
+| `GET` | `/api/v1/admin/metricas/productos-top` | Query: `top` (integer `1..100`, default `10`), `desde`, `hasta` | `200` with `{ top, desde, hasta, items }`; each item has `producto_id`, current `nombre`, `cantidad_vendida` and `ingreso_total` (two decimals, sum of `precio_snapshot * cantidad`), ranked by quantity descending, revenue descending and `producto_id` ascending | `400` for invalid `top` or dates; `401`/`403` |
+| `GET` | `/api/v1/admin/metricas/pedidos-por-estado` | Query: `desde`, `hasta` | `200` with `{ desde, hasta, total, items }`; `items` contains one `{ estado_codigo, cantidad }` entry per non-cancelled state in state order, including zero counts, and `total` equals the sum of counts | `400` for dates; `401`/`403` |
+
 #### Product catalog and stock endpoints
 
 All routes are mounted under `/api/v1` by `app/modules/productos/router.py`. Public reads accept a
@@ -346,7 +367,7 @@ tree lives in `frontend/src/app/router.tsx`:
 | `/gestion/stock` | `STOCK`, `ADMIN` | `pages/gestion-stock` | Stock management: quantity adjustments and availability toggle |
 | `/gestion/pedidos` | `PEDIDOS`, `ADMIN` | `pages/placeholder` | Panel de Pedidos, implemented in `13` |
 | `/admin/usuarios` | `ADMIN` | `pages/admin-usuarios` | Admin users panel: list with search/filter/pagination, edit data and roles, activate/deactivate accounts |
-| `/admin/metricas` | `ADMIN` | `pages/placeholder` | M?tricas, implemented in `16` |
+| `/admin/metricas` | `ADMIN` | `pages/admin-metricas` | Admin metrics dashboard: KPIs (sales, orders, registered users), sales evolution, top products and order-state charts with date range and granularity filters |
 | `/admin/configuracion` | `ADMIN` | `pages/placeholder` | Configuraci?n, implemented in `17` |
 | `*` | Public | `pages/not-found` | 404 rendered inside the shell |
 

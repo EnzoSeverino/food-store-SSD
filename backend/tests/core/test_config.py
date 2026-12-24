@@ -61,3 +61,24 @@ def test_mercadopago_settings_accept_values():
     assert settings.MP_PUBLIC_KEY == "TEST-public"
     assert settings.MP_WEBHOOK_SECRET == "secret-123"
     assert settings.MP_NOTIFICATION_URL == "https://example.com/api/v1/pagos/webhook"
+
+
+def test_bcrypt_rounds_default_is_12_for_production(monkeypatch):
+    monkeypatch.delenv("BCRYPT_ROUNDS", raising=False)
+    settings = Settings(_env_file=None, **_base())
+
+    assert settings.BCRYPT_ROUNDS == 12
+
+
+def test_bcrypt_rounds_can_be_configured_via_environment(monkeypatch):
+    monkeypatch.setenv("BCRYPT_ROUNDS", "4")
+    settings = Settings(_env_file=None, **_base())
+
+    assert settings.BCRYPT_ROUNDS == 4
+
+
+def test_bcrypt_rounds_rejects_out_of_range_values():
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **_base(BCRYPT_ROUNDS=3))
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **_base(BCRYPT_ROUNDS=32))
