@@ -1,15 +1,13 @@
-import { CardPayment, initMercadoPago } from '@mercadopago/sdk-react'
-import { useEffect, useMemo, useState } from 'react'
+import { CardPayment } from '@mercadopago/sdk-react'
+
+import type { PagoResponse } from '@/shared/api'
 
 import {
-  errorMessageFor,
-  toApiError,
-  type PagoResponse,
-  type PaymentTypeId,
-} from '@/shared/api'
-import { getMpPublicKey } from '@/shared/config/env'
+  resetMercadoPagoSdkInitForTests,
+  useCardPaymentController,
+} from '../model/use-card-payment-controller'
 
-import { useCrearPago } from '../model/use-payments'
+export { resetMercadoPagoSdkInitForTests }
 
 export interface CardPaymentPanelProps {
   pedidoId: number
@@ -17,55 +15,10 @@ export interface CardPaymentPanelProps {
   onSuccess?: (pago: PagoResponse) => void
 }
 
-interface BrickFormData {
-  token: string
-  payment_method_id: string
-  payment_type_id?: string
-  installments: number
-  issuer_id?: string
-}
-
-const VALID_PAYMENT_TYPES = new Set<PaymentTypeId>([
-  'credit_card',
-  'debit_card',
-  'prepaid_card',
-])
-
-function isValidPaymentTypeId(value: string | undefined): value is PaymentTypeId {
-  return value !== undefined && VALID_PAYMENT_TYPES.has(value as PaymentTypeId)
-}
-
-let initializedPublicKey: string | null = null
-
-export function resetMercadoPagoSdkInitForTests(): void {
-  initializedPublicKey = null
-}
-
 export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPanelProps) {
-  const publicKey = useMemo(() => getMpPublicKey(), [])
-  const [sdkReady, setSdkReady] = useState(() =>
-    Boolean(publicKey && initializedPublicKey === publicKey),
-  )
-  const [brickReady, setBrickReady] = useState(false)
-  const [brickError, setBrickError] = useState<string | null>(null)
-  const [apiError, setApiError] = useState<string | null>(null)
-  const mutation = useCrearPago()
+  const controller = useCardPaymentController({ pedidoId, monto, onSuccess })
 
-  const initialization = useMemo(() => ({ amount: monto }), [monto])
-
-  useEffect(() => {
-    if (!publicKey) {
-      setSdkReady(false)
-      return
-    }
-    if (initializedPublicKey !== publicKey) {
-      initMercadoPago(publicKey, { locale: 'es-AR' })
-      initializedPublicKey = publicKey
-    }
-    setSdkReady(true)
-  }, [publicKey])
-
-  if (!publicKey) {
+  if (!controller.publicKey) {
     return (
       <p
         role="alert"
@@ -77,63 +30,43 @@ export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPane
     )
   }
 
-  async function handleSubmit(formData: BrickFormData) {
-    setApiError(null)
-    try {
-      const pago = await mutation.mutateAsync({
-        pedido_id: pedidoId,
-        card_token: formData.token,
-        payment_method_id: formData.payment_method_id,
-        ...(isValidPaymentTypeId(formData.payment_type_id)
-          ? { payment_type_id: formData.payment_type_id }
-          : {}),
-        installments: formData.installments,
-        ...(formData.issuer_id ? { issuer_id: formData.issuer_id } : {}),
-      })
-      onSuccess?.(pago)
-    } catch (error) {
-      const mapped = errorMessageFor(toApiError(error))
-      setApiError(mapped.fields[0]?.message ?? mapped.message)
-    }
-  }
-
   return (
     <div className="space-y-3">
-      {!brickReady ? (
+      {!controller.brickReady ? (
         <p role="status" className="text-sm text-slate-600">
           Cargando formulario de pago...
         </p>
       ) : null}
 
-      {mutation.isPending ? (
+      {controller.isPending ? (
         <p role="status" className="text-sm text-slate-700">
           Procesando pago...
         </p>
       ) : null}
 
-      {apiError ? (
+      {controller.apiError ? (
         <p role="alert" className="text-sm text-red-700">
-          {apiError}
+          {controller.apiError}
         </p>
       ) : null}
 
-      {brickError ? (
+      {controller.brickError ? (
         <p role="alert" className="text-sm text-red-700">
-          {brickError}
+          {controller.brickError}
         </p>
       ) : null}
 
-      {sdkReady ? (
+      {controller.sdkReady ? (
         <div
-          aria-busy={mutation.isPending || undefined}
-          className={mutation.isPending ? 'pointer-events-none opacity-60' : undefined}
+          aria-busy={controller.isPending || undefined}
+          className={controller.isPending ? 'pointer-events-none opacity-60' : undefined}
         >
           <CardPayment
-            initialization={initialization}
+            initialization={controller.initialization}
             locale="es-AR"
-            onReady={() => setBrickReady(true)}
-            onError={() => setBrickError('No se pudo cargar el formulario de pago de MercadoPago.')}
-            onSubmit={handleSubmit}
+            onReady={controller.handleReady}
+            onError={controller.handleError}
+            onSubmit={controller.handleSubmit}
           />
         </div>
       ) : null}

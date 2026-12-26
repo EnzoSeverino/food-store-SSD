@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId } from 'react'
 
 import {
   ROLE_LABELS,
@@ -7,96 +7,15 @@ import {
   UserEditForm,
   UserStatusBadge,
   formatRegistrationDate,
-  mapAdminUserError,
-  useAdminUsers,
-  useSetAdminUserStatus,
-  useUpdateAdminUser,
 } from '@/features/users-admin'
-import type { AdminUser, AdminUserListParams, UpdateAdminUserPayload } from '@/shared/api'
-import { useDebouncedValue } from '@/shared/lib'
 import type { Role } from '@/shared/stores/auth-store'
 import { Button, Input, Modal, Skeleton } from '@/shared/ui'
 
-const PAGE_SIZE = 10
-const SEARCH_DEBOUNCE_MS = 300
+import { useAdminUsuariosController } from '../model/use-admin-usuarios-controller'
 
 export function AdminUsuariosPage() {
   const rolFilterId = useId()
-
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
-  const [rol, setRol] = useState<Role | ''>('')
-  const [skip, setSkip] = useState(0)
-  const [editingUser, setEditingUser] = useState<AdminUser | null>(null)
-  const [statusUser, setStatusUser] = useState<AdminUser | null>(null)
-
-  useEffect(() => {
-    setSkip(0)
-  }, [rol, debouncedSearch])
-
-  const params: AdminUserListParams = { skip, limit: PAGE_SIZE }
-  if (debouncedSearch) {
-    params.busqueda = debouncedSearch
-  }
-  if (rol) {
-    params.rol = rol
-  }
-
-  const { data, isLoading, isError, error } = useAdminUsers(params)
-  const updateMutation = useUpdateAdminUser()
-  const statusMutation = useSetAdminUserStatus()
-
-  const items = data?.items ?? []
-  const total = data?.total ?? 0
-  const canPrev = skip > 0
-  const canNext = skip + PAGE_SIZE < total
-  const listError = mapAdminUserError(error).form
-  const statusDeactivating = statusUser?.activo ?? false
-  const statusError = mapAdminUserError(statusMutation.error).form
-
-  function openEdit(user: AdminUser) {
-    updateMutation.reset()
-    setEditingUser(user)
-  }
-
-  function closeEdit() {
-    setEditingUser(null)
-  }
-
-  function openStatus(user: AdminUser) {
-    statusMutation.reset()
-    setStatusUser(user)
-  }
-
-  function closeStatus() {
-    setStatusUser(null)
-  }
-
-  async function handleEditSubmit(values: UpdateAdminUserPayload) {
-    if (!editingUser) {
-      return
-    }
-
-    try {
-      await updateMutation.mutateAsync({ id: editingUser.id, payload: values })
-      setEditingUser(null)
-    } catch {
-      // The mutation error is rendered inside the edit form.
-    }
-  }
-
-  async function handleStatusConfirm() {
-    if (!statusUser) {
-      return
-    }
-
-    try {
-      await statusMutation.mutateAsync({ id: statusUser.id, activo: !statusUser.activo })
-      setStatusUser(null)
-    } catch {
-      // The mutation error is rendered inside the confirmation modal.
-    }
-  }
+  const controller = useAdminUsuariosController()
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">
@@ -112,8 +31,8 @@ export function AdminUsuariosPage() {
           <Input
             label="Buscar usuario"
             name="busqueda"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={controller.search}
+            onChange={(event) => controller.setSearch(event.target.value)}
             placeholder="Ej: Ada o ada@example.com"
             hint="Nombre, apellido o email."
           />
@@ -125,8 +44,8 @@ export function AdminUsuariosPage() {
           </label>
           <select
             id={rolFilterId}
-            value={rol}
-            onChange={(event) => setRol(event.target.value as Role | '')}
+            value={controller.rol}
+            onChange={(event) => controller.setRol(event.target.value as Role | '')}
             className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             <option value="">Todos</option>
@@ -140,7 +59,7 @@ export function AdminUsuariosPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {isLoading ? (
+        {controller.isLoading ? (
           <div aria-busy="true" className="space-y-3">
             <p role="status" className="text-sm text-slate-600">
               Cargando usuarios...
@@ -150,15 +69,15 @@ export function AdminUsuariosPage() {
           </div>
         ) : null}
 
-        {!isLoading && isError ? (
+        {!controller.isLoading && controller.isError ? (
           <p role="alert" className="text-sm text-red-700">
-            {listError ?? 'Ocurrió un error inesperado.'}
+            {controller.listError ?? 'Ocurrió un error inesperado.'}
           </p>
         ) : null}
 
-        {!isLoading && !isError && data ? (
+        {!controller.isLoading && !controller.isError && controller.hasData ? (
           <>
-            {items.length === 0 ? (
+            {controller.items.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-700">
                 No hay usuarios para mostrar.
               </p>
@@ -188,7 +107,7 @@ export function AdminUsuariosPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {items.map((user) => (
+                    {controller.items.map((user) => (
                       <tr key={user.id}>
                         <td className="px-4 py-3 font-medium text-slate-900">
                           {`${user.nombre} ${user.apellido}`}
@@ -212,7 +131,7 @@ export function AdminUsuariosPage() {
                               variant="secondary"
                               size="sm"
                               aria-label={`Editar usuario ${user.nombre} ${user.apellido}`}
-                              onClick={() => openEdit(user)}
+                              onClick={() => controller.openEdit(user)}
                             >
                               Editar
                             </Button>
@@ -221,7 +140,7 @@ export function AdminUsuariosPage() {
                               variant={user.activo ? 'danger' : 'primary'}
                               size="sm"
                               aria-label={`${user.activo ? 'Desactivar' : 'Activar'} usuario ${user.nombre} ${user.apellido}`}
-                              onClick={() => openStatus(user)}
+                              onClick={() => controller.openStatus(user)}
                             >
                               {user.activo ? 'Desactivar' : 'Activar'}
                             </Button>
@@ -235,21 +154,21 @@ export function AdminUsuariosPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-slate-600">Total: {total} usuarios</p>
+              <p className="text-sm text-slate-600">Total: {controller.total} usuarios</p>
               <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!canPrev}
-                  onClick={() => setSkip((current) => Math.max(0, current - PAGE_SIZE))}
+                  disabled={!controller.canPrev}
+                  onClick={controller.goPrev}
                 >
                   Anterior
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!canNext}
-                  onClick={() => setSkip((current) => current + PAGE_SIZE)}
+                  disabled={!controller.canNext}
+                  onClick={controller.goNext}
                 >
                   Siguiente
                 </Button>
@@ -259,60 +178,60 @@ export function AdminUsuariosPage() {
         ) : null}
       </div>
 
-      <Modal isOpen={editingUser !== null} onClose={closeEdit} title="Editar usuario">
-        {editingUser ? (
+      <Modal isOpen={controller.editingUser !== null} onClose={controller.closeEdit} title="Editar usuario">
+        {controller.editingUser ? (
           <UserEditForm
-            key={editingUser.id}
+            key={controller.editingUser.id}
             initialValues={{
-              nombre: editingUser.nombre,
-              apellido: editingUser.apellido,
-              email: editingUser.email,
-              roles: editingUser.roles,
+              nombre: controller.editingUser.nombre,
+              apellido: controller.editingUser.apellido,
+              email: controller.editingUser.email,
+              roles: controller.editingUser.roles,
             }}
-            onSubmit={handleEditSubmit}
-            onCancel={closeEdit}
-            error={updateMutation.error}
-            isSubmitting={updateMutation.isPending}
+            onSubmit={controller.handleEditSubmit}
+            onCancel={controller.closeEdit}
+            error={controller.updateError}
+            isSubmitting={controller.isUpdating}
           />
         ) : null}
       </Modal>
 
       <Modal
-        isOpen={statusUser !== null}
-        onClose={closeStatus}
-        title={statusDeactivating ? 'Desactivar usuario' : 'Activar usuario'}
+        isOpen={controller.statusUser !== null}
+        onClose={controller.closeStatus}
+        title={controller.statusDeactivating ? 'Desactivar usuario' : 'Activar usuario'}
       >
-        {statusUser ? (
+        {controller.statusUser ? (
           <div className="flex flex-col gap-4">
             <p className="text-sm text-slate-700">
-              {statusDeactivating
-                ? `¿Seguro que querés desactivar a ${statusUser.nombre} ${statusUser.apellido}? Sus sesiones activas se revocarán y no podrá iniciar sesión.`
-                : `¿Seguro que querés activar a ${statusUser.nombre} ${statusUser.apellido}? Podrá iniciar sesión nuevamente.`}
+              {controller.statusDeactivating
+                ? `¿Seguro que querés desactivar a ${controller.statusUser.nombre} ${controller.statusUser.apellido}? Sus sesiones activas se revocarán y no podrá iniciar sesión.`
+                : `¿Seguro que querés activar a ${controller.statusUser.nombre} ${controller.statusUser.apellido}? Podrá iniciar sesión nuevamente.`}
             </p>
 
-            {statusError ? (
+            {controller.statusError ? (
               <p
                 role="alert"
                 className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
               >
-                {statusError}
+                {controller.statusError}
               </p>
             ) : null}
 
             <div className="flex gap-3">
               <Button
                 type="button"
-                variant={statusDeactivating ? 'danger' : 'primary'}
-                loading={statusMutation.isPending}
-                onClick={() => void handleStatusConfirm()}
+                variant={controller.statusDeactivating ? 'danger' : 'primary'}
+                loading={controller.isUpdatingStatus}
+                onClick={() => void controller.handleStatusConfirm()}
               >
-                {statusDeactivating ? 'Desactivar' : 'Activar'}
+                {controller.statusDeactivating ? 'Desactivar' : 'Activar'}
               </Button>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={closeStatus}
-                disabled={statusMutation.isPending}
+                onClick={controller.closeStatus}
+                disabled={controller.isUpdatingStatus}
               >
                 Cancelar
               </Button>

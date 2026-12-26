@@ -1,68 +1,22 @@
-import { useEffect, useId, useState } from 'react'
+import { useId } from 'react'
 
 import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
-import { PaymentStatusSection } from '@/features/payments'
 import {
   PedidoDetailView,
   PedidoEstadoBadge,
   formatOrderDate,
-  usePedidoDetail,
-  usePedidos,
 } from '@/features/order-visibility'
-import {
-  errorMessageFor,
-  toApiError,
-  type EstadoPedidoCodigo,
-  type PedidoListParams,
-} from '@/shared/api'
-import { ESTADO_LABELS, formatPrice, useDebouncedValue } from '@/shared/lib'
-import { useAuthStore } from '@/shared/stores/auth-store'
+import { PaymentStatusSection } from '@/features/payments'
+import { errorMessageFor, toApiError, type EstadoPedidoCodigo } from '@/shared/api'
+import { ESTADO_LABELS, formatPrice } from '@/shared/lib'
 import { Button, Input, Skeleton } from '@/shared/ui'
 
-const PAGE_SIZE = 10
-const SEARCH_DEBOUNCE_MS = 300
+import { useGestionPedidosController } from '../model/use-gestion-pedidos-controller'
 
 export function GestionPedidosPage() {
   const estadoId = useId()
-  const user = useAuthStore((state) => state.user)
-  const roles = user?.roles ?? []
-
-  const [estado, setEstado] = useState<EstadoPedidoCodigo | ''>('')
-  const [desde, setDesde] = useState('')
-  const [hasta, setHasta] = useState('')
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
-  const [skip, setSkip] = useState(0)
-  const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null)
-
-  useEffect(() => {
-    setSkip(0)
-  }, [estado, desde, hasta, debouncedSearch])
-
-  const params: PedidoListParams = { skip, limit: PAGE_SIZE }
-  if (estado) {
-    params.estado = estado
-  }
-  if (desde) {
-    params.desde = desde
-  }
-  if (hasta) {
-    params.hasta = hasta
-  }
-  if (debouncedSearch) {
-    params.busqueda = debouncedSearch
-  }
-
-  const hasInvalidDateRange = Boolean(desde && hasta && desde > hasta)
-  const { data, isLoading, isError, error } = usePedidos(params, {
-    enabled: !hasInvalidDateRange,
-  })
-  const detailQuery = usePedidoDetail(selectedPedidoId)
-
-  const items = data?.items ?? []
-  const total = data?.total ?? 0
-  const canPrev = skip > 0
-  const canNext = skip + PAGE_SIZE < total
+  const controller = useGestionPedidosController()
+  const { detailQuery } = controller
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">
@@ -80,8 +34,8 @@ export function GestionPedidosPage() {
           </label>
           <select
             id={estadoId}
-            value={estado}
-            onChange={(event) => setEstado(event.target.value as EstadoPedidoCodigo | '')}
+            value={controller.estado}
+            onChange={(event) => controller.setEstado(event.target.value as EstadoPedidoCodigo | '')}
             className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             <option value="">Todos</option>
@@ -98,8 +52,8 @@ export function GestionPedidosPage() {
             label="Desde"
             name="desde"
             type="date"
-            value={desde}
-            onChange={(event) => setDesde(event.target.value)}
+            value={controller.desde}
+            onChange={(event) => controller.setDesde(event.target.value)}
           />
         </div>
 
@@ -108,8 +62,8 @@ export function GestionPedidosPage() {
             label="Hasta"
             name="hasta"
             type="date"
-            value={hasta}
-            onChange={(event) => setHasta(event.target.value)}
+            value={controller.hasta}
+            onChange={(event) => controller.setHasta(event.target.value)}
           />
         </div>
 
@@ -117,8 +71,8 @@ export function GestionPedidosPage() {
           <Input
             label="Buscar pedido o cliente"
             name="busqueda"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={controller.search}
+            onChange={(event) => controller.setSearch(event.target.value)}
             placeholder="Ej: 15 o Ada"
             hint="Número de pedido o nombre del cliente."
           />
@@ -126,13 +80,13 @@ export function GestionPedidosPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {hasInvalidDateRange ? (
+        {controller.hasInvalidDateRange ? (
           <p role="alert" className="text-sm text-red-700">
             El rango de fechas no es válido.
           </p>
         ) : null}
 
-        {isLoading && !hasInvalidDateRange ? (
+        {controller.isLoading && !controller.hasInvalidDateRange ? (
           <div aria-busy="true" className="space-y-3">
             <p role="status" className="text-sm text-slate-600">
               Cargando pedidos...
@@ -142,15 +96,15 @@ export function GestionPedidosPage() {
           </div>
         ) : null}
 
-        {!hasInvalidDateRange && !isLoading && isError ? (
+        {!controller.hasInvalidDateRange && !controller.isLoading && controller.isError ? (
           <p role="alert" className="text-sm text-red-700">
-            {errorMessageFor(toApiError(error)).message}
+            {errorMessageFor(toApiError(controller.error)).message}
           </p>
         ) : null}
 
-        {!hasInvalidDateRange && !isLoading && !isError && data ? (
+        {!controller.hasInvalidDateRange && !controller.isLoading && !controller.isError ? (
           <>
-            {items.length === 0 ? (
+            {controller.items.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-700">
                 No hay pedidos para mostrar.
               </p>
@@ -183,7 +137,7 @@ export function GestionPedidosPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {items.map((pedido) => (
+                    {controller.items.map((pedido) => (
                       <tr key={pedido.id}>
                         <td className="px-4 py-3 font-medium text-slate-900">#{pedido.id}</td>
                         <td className="px-4 py-3 text-slate-700">
@@ -205,7 +159,7 @@ export function GestionPedidosPage() {
                             variant="secondary"
                             size="sm"
                             aria-label={`Ver detalle del pedido #${pedido.id}`}
-                            onClick={() => setSelectedPedidoId(pedido.id)}
+                            onClick={() => controller.setSelectedPedidoId(pedido.id)}
                           >
                             Ver detalle
                           </Button>
@@ -218,21 +172,21 @@ export function GestionPedidosPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-slate-600">Total: {total} pedidos</p>
+              <p className="text-sm text-slate-600">Total: {controller.total} pedidos</p>
               <div className="flex gap-2">
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!canPrev}
-                  onClick={() => setSkip((current) => Math.max(0, current - PAGE_SIZE))}
+                  disabled={!controller.canPrev}
+                  onClick={controller.goPrev}
                 >
                   Anterior
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!canNext}
-                  onClick={() => setSkip((current) => current + PAGE_SIZE)}
+                  disabled={!controller.canNext}
+                  onClick={controller.goNext}
                 >
                   Siguiente
                 </Button>
@@ -242,7 +196,7 @@ export function GestionPedidosPage() {
         ) : null}
       </div>
 
-      {selectedPedidoId !== null ? (
+      {controller.selectedPedidoId !== null ? (
         <section aria-label="Detalle del pedido seleccionado" className="mt-8 space-y-6">
           {detailQuery.isLoading ? (
             <div aria-busy="true" className="space-y-3">
@@ -269,10 +223,10 @@ export function GestionPedidosPage() {
                 showAction={false}
               />
               <OrderStateActions
-                pedidoId={selectedPedidoId}
+                pedidoId={controller.selectedPedidoId}
                 estadoActual={detailQuery.data.estado_codigo}
                 formaPagoCodigo={detailQuery.data.forma_pago_codigo}
-                roles={roles}
+                roles={controller.roles}
               />
               <div>
                 <h3 className="mb-3 text-sm font-semibold text-slate-800">Historial de estados</h3>

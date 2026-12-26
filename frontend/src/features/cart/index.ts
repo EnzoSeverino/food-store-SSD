@@ -1,3 +1,4 @@
+export { useAddToCart } from './model/use-add-to-cart'
 export {
   removeLine,
   updateLineQuantity,
@@ -5,6 +6,7 @@ export {
   useCartItems,
   useCartTotal,
 } from './model/use-cart'
+export { useCartController } from './model/use-cart-controller'
 export { AddToCartControl } from './ui/AddToCartControl'
 export type { AddToCartControlProps } from './ui/AddToCartControl'
 export { CartDrawer } from './ui/CartDrawer'

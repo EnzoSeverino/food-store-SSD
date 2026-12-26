@@ -1,27 +1,31 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { formatPrice } from '@/shared/lib'
-import { useUiStore } from '@/shared/stores/ui-store'
 import { Button } from '@/shared/ui'
 
-import { useCartItems, useCartTotal } from '../model/use-cart'
+import { useCartController } from '../model/use-cart-controller'
 import { CartItemRow } from './CartItemRow'
 import { ClearCartDialog } from './ClearCartDialog'
 
 export function CartSummary() {
-  const items = useCartItems()
-  const total = useCartTotal()
-  const closeCartDrawer = useUiStore((state) => state.closeCartDrawer)
-  const [clearDialogOpen, setClearDialogOpen] = useState(false)
+  const {
+    items,
+    total,
+    isEmpty,
+    clearDialogOpen,
+    openClearDialog,
+    closeClearDialog,
+    closeCartDrawer,
+  } = useCartController()
 
-  if (items.length === 0) {
+  if (isEmpty) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
         <p className="font-medium text-slate-900">Tu carrito está vacío.</p>
         <p className="mt-1 text-sm">Agregá productos del catálogo para armar tu pedido.</p>
         <Link
           to="/"
+          onClick={closeCartDrawer}
           className="mt-4 inline-block text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
         >
           Ir al catálogo
@@ -44,7 +48,7 @@ export function CartSummary() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
         <p className="text-base font-semibold text-slate-900">Total: {formatPrice(total)}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" onClick={() => setClearDialogOpen(true)}>
+          <Button type="button" variant="secondary" onClick={openClearDialog}>
             Vaciar carrito
           </Button>
           <Link
@@ -57,7 +61,7 @@ export function CartSummary() {
         </div>
       </div>
 
-      <ClearCartDialog isOpen={clearDialogOpen} onClose={() => setClearDialogOpen(false)} />
+      <ClearCartDialog isOpen={clearDialogOpen} onClose={closeClearDialog} />
     </div>
   )
 }

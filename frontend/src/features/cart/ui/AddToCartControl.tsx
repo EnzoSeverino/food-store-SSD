@@ -1,61 +1,25 @@
-import { useState, type ChangeEvent } from 'react'
+import type { ChangeEvent } from 'react'
 
 import type { PublicProductDetail } from '@/shared/api'
-import { cartProductFromDetail, useCartStore } from '@/shared/stores/cart-store'
-import { useUiStore } from '@/shared/stores/ui-store'
 import { Button, Input } from '@/shared/ui'
+
+import { useAddToCart } from '../model/use-add-to-cart'
 
 export interface AddToCartControlProps {
   product: PublicProductDetail
 }
 
 export function AddToCartControl({ product }: AddToCartControlProps) {
-  const addItem = useCartStore((state) => state.addItem)
-  const pushToast = useUiStore((state) => state.pushToast)
-  const [quantity, setQuantity] = useState('1')
-  const [excluded, setExcluded] = useState<number[]>([])
-  const [quantityError, setQuantityError] = useState<string | null>(null)
-
-  const removableIngredients = product.ingredientes.filter((ingredient) => ingredient.es_removible)
-  const canAdd = product.disponible && product.hay_stock
-
-  const handleToggleExclusion = (ingredientId: number) => {
-    setExcluded((current) =>
-      current.includes(ingredientId)
-        ? current.filter((id) => id !== ingredientId)
-        : [...current, ingredientId],
-    )
-  }
-
-  const handleAdd = () => {
-    const parsedQuantity = Number(quantity)
-
-    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
-      setQuantityError('Ingresá una cantidad entera mayor o igual a 1.')
-      return
-    }
-
-    if (!canAdd) {
-      return
-    }
-
-    setQuantityError(null)
-
-    const selectedIngredients = removableIngredients.filter((ingredient) =>
-      excluded.includes(ingredient.id),
-    )
-    const exclusiones = selectedIngredients.map((ingredient) => ingredient.id)
-    const exclusionesNombres = Object.fromEntries(
-      selectedIngredients.map((ingredient) => [ingredient.id, ingredient.nombre]),
-    )
-
-    addItem(
-      cartProductFromDetail(product),
-      parsedQuantity,
-      exclusiones.length > 0 ? { exclusiones, exclusionesNombres } : null,
-    )
-    pushToast({ message: `${product.nombre} se agregó al carrito.`, variant: 'success' })
-  }
+  const {
+    quantity,
+    setQuantity,
+    excluded,
+    quantityError,
+    removableIngredients,
+    canAdd,
+    toggleExclusion,
+    handleAdd,
+  } = useAddToCart(product)
 
   return (
     <div className="space-y-4">
@@ -84,7 +48,7 @@ export function AddToCartControl({ product }: AddToCartControlProps) {
                 <input
                   type="checkbox"
                   checked={excluded.includes(ingredient.id)}
-                  onChange={() => handleToggleExclusion(ingredient.id)}
+                  onChange={() => toggleExclusion(ingredient.id)}
                   className="size-4 rounded border-slate-300 text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 />
                 {ingredient.nombre}

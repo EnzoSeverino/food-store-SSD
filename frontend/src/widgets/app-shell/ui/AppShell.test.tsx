@@ -3,9 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { navGroupsForRoles } from '@/shared/config/navigation'
+import { CartDrawer, useCartItemCount } from '@/features/cart'
+import {
+  homePathForRoles,
+  isItemVisible,
+  navGroupsForRoles,
+  navItemForPath,
+} from '@/shared/config/navigation'
 import { useCartStore } from '@/shared/stores/cart-store'
-import { LEGACY_UI_STORAGE_KEY } from '@/shared/stores/ui-store'
+import { LEGACY_UI_STORAGE_KEY, useUiStore } from '@/shared/stores/ui-store'
 import type { Role } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -18,26 +24,55 @@ interface RenderOptions {
   onLogout?: () => void
 }
 
+function ConnectedShell({
+  roles = [],
+  authenticated = true,
+  onLogout = vi.fn(),
+}: Omit<RenderOptions, 'path'>) {
+  const user = authenticated
+    ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles }
+    : null
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen)
+  const toggleSidebar = useUiStore((state) => state.toggleSidebar)
+  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen)
+  const openCartDrawer = useUiStore((state) => state.openCartDrawer)
+  const cartItemCount = useCartItemCount()
+  const cartNavItem = navItemForPath('/carrito')
+  const showCart =
+    authenticated &&
+    user !== null &&
+    cartNavItem !== undefined &&
+    isItemVisible(cartNavItem, user.roles)
+
+  return (
+    <AppShell
+      groups={navGroupsForRoles(roles)}
+      isAuthenticated={authenticated}
+      user={user}
+      homePath={user ? homePathForRoles(user.roles) : '/'}
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={toggleSidebar}
+      onCloseSidebar={() => setSidebarOpen(false)}
+      showCart={showCart}
+      cartItemCount={cartItemCount}
+      onOpenCart={openCartDrawer}
+      cartDrawer={showCart ? <CartDrawer /> : null}
+      onLogout={onLogout}
+    >
+      <p>Contenido de la página</p>
+    </AppShell>
+  )
+}
+
 function renderShell({
   roles = [],
   authenticated = true,
   path = '/',
   onLogout = vi.fn(),
 }: RenderOptions = {}) {
-  const user = authenticated
-    ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles }
-    : null
-
   render(
     <MemoryRouter initialEntries={[path]}>
-      <AppShell
-        groups={navGroupsForRoles(roles)}
-        isAuthenticated={authenticated}
-        user={user}
-        onLogout={onLogout}
-      >
-        <p>Contenido de la página</p>
-      </AppShell>
+      <ConnectedShell roles={roles} authenticated={authenticated} onLogout={onLogout} />
     </MemoryRouter>,
   )
 

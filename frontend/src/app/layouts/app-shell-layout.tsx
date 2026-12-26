@@ -2,8 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useLogout } from '@/features/auth'
-import { navGroupsForRoles } from '@/shared/config/navigation'
+import { CartDrawer, useCartItemCount } from '@/features/cart'
+import {
+  homePathForRoles,
+  isItemVisible,
+  navGroupsForRoles,
+  navItemForPath,
+} from '@/shared/config/navigation'
 import { useAuthStore } from '@/shared/stores/auth-store'
+import { useUiStore } from '@/shared/stores/ui-store'
 import { AppShell } from '@/widgets/app-shell'
 
 export function AppShellLayout() {
@@ -13,7 +20,19 @@ export function AppShellLayout() {
   const [logoutPending, setLogoutPending] = useState(false)
   const user = useAuthStore((state) => state.user)
   const isAuthenticated = useAuthStore((state) => Boolean(state.accessToken && state.user))
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen)
+  const toggleSidebar = useUiStore((state) => state.toggleSidebar)
+  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen)
+  const openCartDrawer = useUiStore((state) => state.openCartDrawer)
+  const cartItemCount = useCartItemCount()
   const groups = useMemo(() => navGroupsForRoles(user?.roles ?? []), [user?.roles])
+  const homePath = user ? homePathForRoles(user.roles) : '/'
+  const cartNavItem = navItemForPath('/carrito')
+  const showCart =
+    isAuthenticated &&
+    user !== null &&
+    cartNavItem !== undefined &&
+    isItemVisible(cartNavItem, user.roles)
 
   const handleLogout = () => {
     setLogoutPending(true)
@@ -38,6 +57,14 @@ export function AppShellLayout() {
       groups={groups}
       isAuthenticated={isAuthenticated}
       user={user}
+      homePath={homePath}
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={toggleSidebar}
+      onCloseSidebar={() => setSidebarOpen(false)}
+      showCart={showCart}
+      cartItemCount={cartItemCount}
+      onOpenCart={openCartDrawer}
+      cartDrawer={showCart ? <CartDrawer /> : null}
       onLogout={handleLogout}
     >
       <Outlet />

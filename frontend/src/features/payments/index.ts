@@ -18,7 +18,15 @@ export {
   usePago,
 } from './model/use-payments'
 export type { UsePagoOptions } from './model/use-payments'
-export { CardPaymentPanel, resetMercadoPagoSdkInitForTests } from './ui/CardPaymentPanel'
+export {
+  resetMercadoPagoSdkInitForTests,
+  useCardPaymentController,
+} from './model/use-card-payment-controller'
+export type {
+  BrickFormData,
+  UseCardPaymentControllerOptions,
+} from './model/use-card-payment-controller'
+export { CardPaymentPanel } from './ui/CardPaymentPanel'
 export type { CardPaymentPanelProps } from './ui/CardPaymentPanel'
 export { PaymentResultView } from './ui/PaymentResultView'
 export type { PaymentResultViewProps } from './ui/PaymentResultView'
