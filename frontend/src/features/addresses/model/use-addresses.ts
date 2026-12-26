@@ -4,12 +4,13 @@ import {
   createAddress,
   deleteAddress,
   getMyAddresses,
+  queryKeys,
   setPrincipalAddress,
   updateAddress,
   type AddressPayload,
 } from '@/shared/api'
 
-export const ADDRESSES_QUERY_KEY = ['direcciones', 'me'] as const
+export const ADDRESSES_QUERY_KEY = queryKeys.direcciones.me
 
 export const addressesQuery = queryOptions({
   queryKey: ADDRESSES_QUERY_KEY,

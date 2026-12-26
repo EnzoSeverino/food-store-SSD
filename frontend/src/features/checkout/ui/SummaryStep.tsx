@@ -1,6 +1,6 @@
 import type { Address, ValidacionPedidoResponse } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
-import { lineSubtotal, type CartItem } from '@/shared/stores/cart-store'
+import { formatCartExclusions, lineSubtotal, type CartItem } from '@/shared/stores/cart-store'
 
 import { paymentMethodLabel } from '../model/use-checkout'
 import { PriceDriftNotice } from './PriceDriftNotice'
@@ -65,6 +65,7 @@ export function SummaryStep({
         <ul className="mt-3 space-y-3" aria-label="Productos del pedido">
           {items.map((item) => {
             const exclusiones = item.personalizacion?.exclusiones ?? []
+            const exclusionLabels = formatCartExclusions(item.personalizacion)
             const key = `${item.productoId}|${exclusiones.join(',')}|${item.personalizacion?.nota ?? ''}`
 
             return (
@@ -75,9 +76,9 @@ export function SummaryStep({
                     <p className="mt-1 text-sm text-slate-600">
                       Cantidad: {item.cantidad} × {formatPrice(item.producto.precio)}
                     </p>
-                    {exclusiones.length > 0 ? (
+                    {exclusionLabels.length > 0 ? (
                       <p className="mt-1 text-sm text-slate-600">
-                        Exclusiones: {exclusiones.join(', ')}
+                        Exclusiones: {exclusionLabels.join(', ')}
                       </p>
                     ) : null}
                     {item.personalizacion?.nota ? (

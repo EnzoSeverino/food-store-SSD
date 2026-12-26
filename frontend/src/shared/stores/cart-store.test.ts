@@ -6,6 +6,7 @@ import {
   CART_STORAGE_KEY,
   cartLineKey,
   cartProductFromDetail,
+  formatCartExclusions,
   lineSubtotal,
   subtotalCents,
   useCartStore,
@@ -213,5 +214,56 @@ describe('cartStore', () => {
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useCartStore.getState().items).toHaveLength(1)
     expect(useCartStore.getState().items[0].cantidad).toBe(2)
+  })
+
+  it('ignores non-finite quantities (NaN, Infinity, -Infinity) in addItem and updateQuantity', () => {
+    useCartStore.getState().addItem(burger, Number.NaN)
+    useCartStore.getState().addItem(burger, Number.POSITIVE_INFINITY)
+    useCartStore.getState().addItem(burger, Number.NEGATIVE_INFINITY)
+    expect(useCartStore.getState().items).toHaveLength(0)
+
+    useCartStore.getState().addItem(burger, 2)
+    useCartStore.getState().updateQuantity(burger.id, Number.NaN)
+    useCartStore.getState().updateQuantity(burger.id, Number.POSITIVE_INFINITY)
+    useCartStore.getState().updateQuantity(burger.id, Number.NEGATIVE_INFINITY)
+
+    expect(useCartStore.getState().items).toHaveLength(1)
+    expect(useCartStore.getState().items[0].cantidad).toBe(2)
+    expect(useCartStore.getState().totalItems()).toBe(2)
+    expect(useCartStore.getState().totalPrice()).toBe(25)
+  })
+
+  it('updates product metadata and merges exclusion names when re-adding the same line', () => {
+    useCartStore.getState().addItem(burger, 1, { exclusiones: [5] })
+    const updatedBurger: CartProduct = {
+      id: burger.id,
+      nombre: 'Hamburguesa Especial',
+      precio: 15,
+      imagenUrl: '/burger-v2.png',
+    }
+
+    useCartStore.getState().addItem(updatedBurger, 2, {
+      exclusiones: [5],
+      exclusionesNombres: { 5: 'Cebolla' },
+    })
+
+    const items = useCartStore.getState().items
+    expect(items).toHaveLength(1)
+    expect(items[0].cantidad).toBe(3)
+    expect(items[0].producto).toEqual(updatedBurger)
+    expect(items[0].personalizacion).toEqual({
+      exclusiones: [5],
+      exclusionesNombres: { 5: 'Cebolla' },
+    })
+  })
+
+  it('formats exclusion names with id fallback for legacy lines', () => {
+    expect(
+      formatCartExclusions({
+        exclusiones: [5, 8],
+        exclusionesNombres: { 5: 'Cebolla' },
+      }),
+    ).toEqual(['Cebolla', '8'])
+    expect(formatCartExclusions(null)).toEqual([])
   })
 })

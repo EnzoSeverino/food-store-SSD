@@ -1,6 +1,15 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+import { cn } from '@/shared/lib'
+
+const MODAL_SIZES = {
+  md: 'max-w-md',
+  lg: 'max-w-2xl',
+} as const
+
+export type ModalSize = keyof typeof MODAL_SIZES
+
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',
@@ -15,9 +24,10 @@ export interface ModalProps {
   onClose: () => void
   title: string
   children: ReactNode
+  size?: ModalSize
 }
 
-export function Modal({ isOpen, onClose, title, children }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   const titleId = useId()
@@ -108,7 +118,10 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl outline-none"
+        className={cn(
+          'max-h-[90vh] w-full overflow-y-auto rounded-xl bg-white p-6 shadow-xl outline-none',
+          MODAL_SIZES[size],
+        )}
       >
         <h2 id={titleId} className="text-lg font-semibold text-slate-900">
           {title}

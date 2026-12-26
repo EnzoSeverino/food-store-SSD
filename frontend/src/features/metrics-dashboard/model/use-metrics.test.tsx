@@ -2,12 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/shared/api', () => ({
-  getMetricasResumen: vi.fn(),
-  getMetricasVentas: vi.fn(),
-  getMetricasProductosTop: vi.fn(),
-  getMetricasPedidosPorEstado: vi.fn(),
-}))
+vi.mock('@/shared/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/api')>()
+  return {
+    ...actual,
+    getMetricasResumen: vi.fn(),
+    getMetricasVentas: vi.fn(),
+    getMetricasProductosTop: vi.fn(),
+    getMetricasPedidosPorEstado: vi.fn(),
+  }
+})
 
 import {
   getMetricasPedidosPorEstado,

@@ -26,13 +26,14 @@ export type {
   AdminUserListResponse,
   UpdateAdminUserPayload,
 } from './usuarios-admin'
-export { getConfiguracion, updateConfiguracion } from './configuracion'
+export { getConfiguracion, getPublicConfiguracion, updateConfiguracion } from './configuracion'
 export type {
   ActualizarConfiguracionItemPayload,
   ActualizarConfiguracionPayload,
   ConfiguracionItem,
   ConfiguracionResponse,
   ConfiguracionTipo,
+  PublicConfiguracion,
 } from './configuracion'
 export { getMyAddresses, createAddress, updateAddress, deleteAddress, setPrincipalAddress } from './addresses'
 export type { Address, AddressPayload } from './addresses'
@@ -43,6 +44,8 @@ export type { Ingredient, IngredientListResponse, IngredientPayload } from './in
 export {
   getProducts,
   getProduct,
+  getManagementProducts,
+  getManagementProduct,
   getCatalogAllergens,
   createProduct,
   updateProduct,
@@ -136,7 +139,8 @@ export {
 } from './problems'
 export type { FieldError, ProblemDetails } from './problems'
 export { crearPago, getPago } from './pagos'
-export type { CrearPagoPayload, PagoResponse, PagoStatus } from './pagos'
+export type { CrearPagoPayload, PagoResponse, PagoStatus, PaymentTypeId } from './pagos'
+export { queryKeys } from './query-keys'
 export { ERROR_MESSAGES, errorMessageFor } from './error-messages'
 export type { ErrorMessage } from './error-messages'
 export { shouldToast, toastError } from './error-toast'

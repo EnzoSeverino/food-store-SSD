@@ -58,7 +58,10 @@ export function GestionPedidosPage() {
     params.busqueda = debouncedSearch
   }
 
-  const { data, isLoading, isError, error } = usePedidos(params)
+  const hasInvalidDateRange = Boolean(desde && hasta && desde > hasta)
+  const { data, isLoading, isError, error } = usePedidos(params, {
+    enabled: !hasInvalidDateRange,
+  })
   const detailQuery = usePedidoDetail(selectedPedidoId)
   const historyQuery = useOrderHistory(selectedPedidoId)
 
@@ -129,7 +132,13 @@ export function GestionPedidosPage() {
       </div>
 
       <div className="mt-6 space-y-4">
-        {isLoading ? (
+        {hasInvalidDateRange ? (
+          <p role="alert" className="text-sm text-red-700">
+            El rango de fechas no es válido.
+          </p>
+        ) : null}
+
+        {isLoading && !hasInvalidDateRange ? (
           <div aria-busy="true" className="space-y-3">
             <p role="status" className="text-sm text-slate-600">
               Cargando pedidos...
@@ -139,13 +148,13 @@ export function GestionPedidosPage() {
           </div>
         ) : null}
 
-        {!isLoading && isError ? (
+        {!hasInvalidDateRange && !isLoading && isError ? (
           <p role="alert" className="text-sm text-red-700">
             {errorMessageFor(toApiError(error)).message}
           </p>
         ) : null}
 
-        {!isLoading && !isError && data ? (
+        {!hasInvalidDateRange && !isLoading && !isError && data ? (
           <>
             {items.length === 0 ? (
               <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-700">
@@ -268,6 +277,7 @@ export function GestionPedidosPage() {
               <OrderStateActions
                 pedidoId={selectedPedidoId}
                 estadoActual={detailQuery.data.estado_codigo}
+                formaPagoCodigo={detailQuery.data.forma_pago_codigo}
                 roles={roles}
               />
               <div>

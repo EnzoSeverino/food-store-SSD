@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 
 import { formatPrice } from '@/shared/lib'
-import { lineSubtotal, type CartItem } from '@/shared/stores/cart-store'
+import { formatCartExclusions, lineSubtotal, type CartItem } from '@/shared/stores/cart-store'
 
 import { removeLine, updateLineQuantity } from '../model/use-cart'
 
@@ -35,7 +35,7 @@ export function CartItemRow({ item }: CartItemRowProps) {
     setDraftQuantity(String(item.cantidad))
   }
 
-  const exclusions = item.personalizacion?.exclusiones ?? []
+  const exclusions = formatCartExclusions(item.personalizacion)
 
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-4">

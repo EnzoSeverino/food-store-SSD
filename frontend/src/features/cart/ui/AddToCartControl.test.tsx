@@ -59,7 +59,7 @@ describe('AddToCartControl', () => {
         precio: 1200,
         imagenUrl: 'https://img.test/pizza.png',
       },
-      personalizacion: { exclusiones: [11] },
+      personalizacion: { exclusiones: [11], exclusionesNombres: { 11: 'Tomate' } },
     })
     expect(useUiStore.getState().toasts).toHaveLength(1)
     expect(useUiStore.getState().toasts[0].message).toContain('Pizza Margarita')
@@ -123,7 +123,10 @@ describe('AddToCartControl', () => {
     const items = useCartStore.getState().items
     expect(items).toHaveLength(1)
     expect(items[0].cantidad).toBe(5)
-    expect(items[0].personalizacion).toEqual({ exclusiones: [11] })
+    expect(items[0].personalizacion).toEqual({
+      exclusiones: [11],
+      exclusionesNombres: { 11: 'Tomate' },
+    })
   })
 
   it('shows a hint and adds without customization when there are no removable ingredients', async () => {

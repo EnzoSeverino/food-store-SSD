@@ -1,16 +1,24 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sdkMocks = vi.hoisted(() => ({
   initMercadoPago: vi.fn(),
+  initializationRefs: [] as Array<{ amount: number }>,
   formData: {
     token: 'tok-1',
     payment_method_id: 'master',
     installments: 3,
     issuer_id: 'issuer-9',
-  } as { token: string; payment_method_id: string; installments: number; issuer_id?: string },
+  } as {
+    token: string
+    payment_method_id: string
+    payment_type_id?: string
+    installments: number
+    issuer_id?: string
+  },
 }))
 
 vi.mock('@mercadopago/sdk-react', () => ({
@@ -20,20 +28,23 @@ vi.mock('@mercadopago/sdk-react', () => ({
     onSubmit: (data: typeof sdkMocks.formData) => Promise<void>
     onReady?: () => void
     onError?: (error: { type: string }) => void
-  }) => (
-    <div data-testid="card-payment-brick">
-      <span data-testid="brick-amount">{props.initialization.amount}</span>
-      <button type="button" onClick={() => props.onReady?.()}>
-        brick-ready
-      </button>
-      <button type="button" onClick={() => props.onError?.({ type: 'fatal' })}>
-        brick-error
-      </button>
-      <button type="button" onClick={() => void props.onSubmit(sdkMocks.formData)}>
-        brick-submit
-      </button>
-    </div>
-  ),
+  }) => {
+    sdkMocks.initializationRefs.push(props.initialization)
+    return (
+      <div data-testid="card-payment-brick">
+        <span data-testid="brick-amount">{props.initialization.amount}</span>
+        <button type="button" onClick={() => props.onReady?.()}>
+          brick-ready
+        </button>
+        <button type="button" onClick={() => props.onError?.({ type: 'fatal' })}>
+          brick-error
+        </button>
+        <button type="button" onClick={() => void props.onSubmit(sdkMocks.formData)}>
+          brick-submit
+        </button>
+      </div>
+    )
+  },
 }))
 
 const envMocks = vi.hoisted(() => ({
@@ -58,7 +69,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
 
 import { ApiError, crearPago, type PagoResponse } from '@/shared/api'
 
-import { CardPaymentPanel } from './CardPaymentPanel'
+import { CardPaymentPanel, resetMercadoPagoSdkInitForTests } from './CardPaymentPanel'
 
 const mockedCrearPago = vi.mocked(crearPago)
 
@@ -87,6 +98,8 @@ function renderPanel(overrides: { onSuccess?: (pago: PagoResponse) => void } = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetMercadoPagoSdkInitForTests()
+  sdkMocks.initializationRefs = []
   envMocks.getMpPublicKey.mockReturnValue('TEST-public-key')
   sdkMocks.formData = {
     token: 'tok-1',
@@ -218,6 +231,59 @@ describe('CardPaymentPanel', () => {
     await actor.click(screen.getByRole('button', { name: 'brick-error' }))
     expect(screen.getByRole('alert')).toHaveTextContent(
       'No se pudo cargar el formulario de pago de MercadoPago.',
+    )
+  })
+
+  it('forwards payment_type_id from the brick when valid', async () => {
+    const actor = userEvent.setup()
+    sdkMocks.formData = {
+      token: 'tok-debit',
+      payment_method_id: 'debvisa',
+      payment_type_id: 'debit_card',
+      installments: 1,
+    }
+    mockedCrearPago.mockResolvedValue(approvedPago)
+    renderPanel()
+
+    await actor.click(screen.getByRole('button', { name: 'brick-submit' }))
+
+    await waitFor(() =>
+      expect(mockedCrearPago).toHaveBeenCalledWith({
+        pedido_id: 15,
+        card_token: 'tok-debit',
+        payment_method_id: 'debvisa',
+        payment_type_id: 'debit_card',
+        installments: 1,
+      }),
+    )
+  })
+
+  it('initializes the SDK once per public key under StrictMode and memoizes initialization', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
+    })
+    const { rerender } = render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <CardPaymentPanel pedidoId={15} monto={2550} />
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+
+    expect(sdkMocks.initMercadoPago).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <CardPaymentPanel pedidoId={16} monto={2550} />
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+
+    expect(sdkMocks.initMercadoPago).toHaveBeenCalledTimes(1)
+    expect(sdkMocks.initializationRefs.length).toBeGreaterThanOrEqual(2)
+    expect(sdkMocks.initializationRefs[0]).toBe(
+      sdkMocks.initializationRefs[sdkMocks.initializationRefs.length - 1],
     )
   })
 })

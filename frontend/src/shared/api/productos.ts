@@ -137,6 +137,25 @@ export async function getProduct<T = PublicProductDetail>(
   return data
 }
 
+export async function getManagementProducts(
+  params?: ProductListParams,
+): Promise<ManagementProductListResponse> {
+  const { data } = await api.get<ManagementProductListResponse>('/gestion/productos', {
+    params,
+  })
+  return data
+}
+
+export async function getManagementProduct(
+  id: number,
+  params?: { incluir_eliminados?: boolean },
+): Promise<ManagementProductDetail> {
+  const { data } = await api.get<ManagementProductDetail>(`/gestion/productos/${id}`, {
+    params,
+  })
+  return data
+}
+
 export async function getCatalogAllergens(): Promise<CatalogAllergen[]> {
   const { data } = await api.get<CatalogAllergen[]>('/productos/alergenos')
   return data

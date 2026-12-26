@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useCategories } from '@/features/categories'
 import { useIngredients } from '@/features/ingredients'
@@ -82,6 +82,8 @@ export function GestionProductosPage() {
   const [includeDeleted, setIncludeDeleted] = useState(false)
   const [mode, setMode] = useState<Mode>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  const [isFormDirty, setIsFormDirty] = useState(false)
+  const hydratedEditProductIdRef = useRef<number | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ManagementProductSummary | null>(null)
@@ -107,10 +109,17 @@ export function GestionProductosPage() {
 
   const editDetailQuery = useManagementProduct(mode?.kind === 'edit' ? mode.product.id : 0, true)
   useEffect(() => {
-    if (mode?.kind === 'edit' && editDetailQuery.data) {
+    if (
+      mode?.kind === 'edit' &&
+      editDetailQuery.data &&
+      editDetailQuery.data.id === mode.product.id &&
+      !isFormDirty &&
+      hydratedEditProductIdRef.current !== mode.product.id
+    ) {
+      hydratedEditProductIdRef.current = mode.product.id
       setForm(toFormState(editDetailQuery.data))
     }
-  }, [mode, editDetailQuery.data])
+  }, [mode, editDetailQuery.data, isFormDirty])
 
   const createMutation = useCreateProduct()
   const updateMutation = useUpdateProduct()
@@ -126,6 +135,8 @@ export function GestionProductosPage() {
   function openCreate() {
     setMode({ kind: 'create' })
     setForm(EMPTY_FORM)
+    setIsFormDirty(false)
+    hydratedEditProductIdRef.current = null
     setFormError(null)
     setFieldError(null)
   }
@@ -133,6 +144,8 @@ export function GestionProductosPage() {
   function openEdit(product: ManagementProductSummary) {
     setMode({ kind: 'edit', product })
     setForm(toFormState(product))
+    setIsFormDirty(false)
+    hydratedEditProductIdRef.current = null
     setFormError(null)
     setFieldError(null)
   }
@@ -140,15 +153,19 @@ export function GestionProductosPage() {
   function closeModal() {
     setMode(null)
     setForm(EMPTY_FORM)
+    setIsFormDirty(false)
+    hydratedEditProductIdRef.current = null
     setFormError(null)
     setFieldError(null)
   }
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setIsFormDirty(true)
     setForm((current) => ({ ...current, [key]: value }))
   }
 
   function toggleCategory(categoryId: number) {
+    setIsFormDirty(true)
     setForm((current) => {
       const exists = current.categorias.find((c) => c.categoria_id === categoryId)
       if (exists) {
@@ -166,6 +183,7 @@ export function GestionProductosPage() {
   }
 
   function setPrincipalCategory(categoryId: number) {
+    setIsFormDirty(true)
     setForm((current) => ({
       ...current,
       categorias: current.categorias.map((c) => ({ ...c, es_principal: c.categoria_id === categoryId })),
@@ -173,6 +191,7 @@ export function GestionProductosPage() {
   }
 
   function toggleIngredient(ingredientId: number) {
+    setIsFormDirty(true)
     setForm((current) => {
       const exists = current.ingredientes.find((i) => i.ingrediente_id === ingredientId)
       if (exists) {
@@ -183,6 +202,7 @@ export function GestionProductosPage() {
   }
 
   function toggleIngredientRemovable(ingredientId: number) {
+    setIsFormDirty(true)
     setForm((current) => ({
       ...current,
       ingredientes: current.ingredientes.map((i) =>
@@ -196,6 +216,10 @@ export function GestionProductosPage() {
     setFormError(null)
     setFieldError(null)
 
+    if (mode?.kind === 'edit' && !editDetailQuery.isSuccess) {
+      return
+    }
+
     const nombre = form.nombre.trim()
     const descripcion = form.descripcion.trim()
     const imagen_url = form.imagen_url.trim()
@@ -206,7 +230,9 @@ export function GestionProductosPage() {
     if (!descripcion) return setFieldError('La descripción es requerida.')
     if (!imagen_url) return setFieldError('La imagen es requerida.')
     if (!Number.isFinite(precio) || precio <= 0) return setFieldError('El precio debe ser mayor a 0.')
-    if (!Number.isInteger(stock) || stock < 0) return setFieldError('El stock debe ser un entero mayor o igual a 0.')
+    if (mode?.kind !== 'edit' && (!Number.isInteger(stock) || stock < 0)) {
+      return setFieldError('El stock debe ser un entero mayor o igual a 0.')
+    }
 
     try {
       if (mode?.kind === 'edit') {
@@ -361,11 +387,21 @@ export function GestionProductosPage() {
         </div>
       </div>
 
-      <Modal isOpen={mode !== null} onClose={closeModal} title={mode?.kind === 'edit' ? 'Editar producto' : 'Nuevo producto'}>
+      <Modal
+        isOpen={mode !== null}
+        onClose={closeModal}
+        title={mode?.kind === 'edit' ? 'Editar producto' : 'Nuevo producto'}
+        size="lg"
+      >
         <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
           {formError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p> : null}
           {fieldError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{fieldError}</p> : null}
           {mode?.kind === 'edit' && editDetailQuery.isLoading ? <p className="text-sm text-slate-600">Cargando producto...</p> : null}
+          {mode?.kind === 'edit' && editDetailQuery.isError ? (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              No se pudo cargar el detalle del producto.
+            </p>
+          ) : null}
           <Input label="Nombre" name="nombre" value={form.nombre} onChange={(e) => setField('nombre', e.target.value)} required />
           <label className="flex flex-col gap-1 text-sm font-medium text-slate-800">
             Descripción
@@ -445,7 +481,13 @@ export function GestionProductosPage() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={closeModal}>Cancelar</Button>
-            <Button type="submit" loading={isSaving}>{mode?.kind === 'edit' ? 'Guardar cambios' : 'Crear producto'}</Button>
+            <Button
+              type="submit"
+              loading={isSaving}
+              disabled={isSaving || (mode?.kind === 'edit' && !editDetailQuery.isSuccess)}
+            >
+              {mode?.kind === 'edit' ? 'Guardar cambios' : 'Crear producto'}
+            </Button>
           </div>
         </form>
       </Modal>

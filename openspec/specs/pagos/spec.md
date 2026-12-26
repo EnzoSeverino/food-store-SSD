@@ -158,12 +158,17 @@ A client MAY retry a rejected or cancelled payment by calling `POST /api/v1/pago
 
 ### Requirement: Payment page and card tokenization UI
 
-The `/pagar/:pedidoId` route for `CLIENT` and `ADMIN` SHALL show the order amount and, for a `PENDIENTE` `MERCADOPAGO` order, render the MercadoPago CardPayment brick using the public key. Submitting MUST send only `pedido_id` and the brick's tokenized fields to payment creation, navigate to the result page, and never collect or transmit raw card data to our API. Non-MercadoPago orders, non-pending orders, and a missing public key MUST show explicit states.
+The `/pagar/:pedidoId` route for `CLIENT` and `ADMIN` SHALL show the order amount and, for a `PENDIENTE` `MERCADOPAGO` order without an active payment attempt, render the MercadoPago CardPayment brick using the public key (initializing the SDK idempotently). Submitting MUST send only `pedido_id` and the brick's tokenized fields (including `payment_type_id` when provided by the brick) to payment creation, navigate to the result page, and never collect or transmit raw card data to our API. If the order already has an active attempt (`pending` or `in_process`), `/pagar/:pedidoId` MUST redirect to `/pagar/:pedidoId/resultado` without mounting the brick. Non-MercadoPago orders, non-pending orders, and a missing public key MUST show explicit states.
 
 #### Scenario: Card payment submission
 - **GIVEN** a `PENDIENTE` `MERCADOPAGO` order and a configured public key
 - **WHEN** the client completes the CardPayment brick and submits
-- **THEN** the payment request contains `pedido_id`, `card_token`, `payment_method_id`, and installment fields only, and the app navigates to `/pagar/:pedidoId/resultado`
+- **THEN** the payment request contains `pedido_id`, `card_token`, `payment_method_id`, optional `payment_type_id`, and installment fields only, and the app navigates to `/pagar/:pedidoId/resultado`
+
+#### Scenario: Active payment attempt redirects to result
+- **GIVEN** a `PENDIENTE` `MERCADOPAGO` order whose latest attempt is `pending` or `in_process`
+- **WHEN** the client opens `/pagar/:pedidoId`
+- **THEN** the page redirects to `/pagar/:pedidoId/resultado` without rendering the CardPayment brick
 
 #### Scenario: Non-MercadoPago or closed order
 - **WHEN** the client opens `/pagar/:pedidoId` for an `EFECTIVO`/`TRANSFERENCIA` order or a non-`PENDIENTE` order
@@ -171,7 +176,7 @@ The `/pagar/:pedidoId` route for `CLIENT` and `ADMIN` SHALL show the order amoun
 
 ### Requirement: Payment result page with polling
 
-The `/pagar/:pedidoId/resultado` route SHALL derive the displayed state from the canonical payment query. While the attempt is `pending` or `in_process`, it MUST poll the payment status and show a waiting message. `approved` MUST show success with the updated order state, `rejected` MUST show the failure detail and a retry action, and `cancelled` MUST offer retry without creating a new order. Polling MUST stop on terminal statuses and load errors MUST be shown.
+The `/pagar/:pedidoId/resultado` route SHALL derive the displayed state from the canonical payment query. While the attempt is `pending` or `in_process`, it MUST poll the payment status and show a waiting message. Polling MUST tolerate transient network or server (`5xx`) errors without permanently halting while an active attempt is already loaded, MUST stop on terminal statuses (`approved`, `rejected`, `cancelled`), definitive errors (`401`/`403`/`404`), or after a maximum polling window (3 minutes) offering a manual `"Actualizar estado"` action to resume polling. When the attempt reaches a terminal status, the page MUST invalidate the order detail, orders list, product catalog, and admin metrics caches so the displayed order state stays synchronized. `approved` MUST show success with the updated order state, `rejected` MUST show the failure detail and a retry action, and `cancelled` MUST offer retry without creating a new order. Initial load errors MUST be shown.
 
 #### Scenario: Success after approval
 - **GIVEN** a payment attempt that becomes `approved`

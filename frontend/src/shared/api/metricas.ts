@@ -33,6 +33,8 @@ export interface MetricResumen {
   hasta: string | null
   total_ventas: number
   cantidad_pedidos: number
+  pendientes_cantidad?: number
+  pendientes_monto?: number
   usuarios_registrados: number
   pedidos_por_estado: MetricEstadoItem[]
   productos_top: MetricProductoTop[]

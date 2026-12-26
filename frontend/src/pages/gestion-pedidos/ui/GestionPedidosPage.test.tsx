@@ -594,4 +594,50 @@ describe('GestionPedidosPage', () => {
     expect(within(paymentSection).getByText('Todavía no hay intentos de pago.')).toBeInTheDocument()
     expect(within(paymentSection).queryByRole('link')).not.toBeInTheDocument()
   })
+
+  it('offers manual confirmation for PENDIENTE EFECTIVO orders and hides it for MERCADOPAGO', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...confirmedDetail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    const actor = userEvent.setup()
+    const { unmount } = renderPage()
+
+    await selectOrder15(actor)
+    const region = await screen.findByRole('region', { name: 'Detalle del pedido seleccionado' })
+    expect(await within(region).findByRole('button', { name: 'Confirmar pedido' })).toBeInTheDocument()
+    unmount()
+
+    mockedGetPedido.mockResolvedValue({
+      ...confirmedDetail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: null,
+    })
+    renderPage()
+    await selectOrder15(actor)
+    const mpRegion = await screen.findByRole('region', { name: 'Detalle del pedido seleccionado' })
+    await within(mpRegion).findByRole('heading', { name: 'Pedido #15' })
+    expect(within(mpRegion).queryByRole('button', { name: 'Confirmar pedido' })).not.toBeInTheDocument()
+  })
+
+  it('does not fetch pedidos when desde is after hasta', async () => {
+    renderPage()
+    await screen.findByText('#15')
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-25' } })
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        expect.objectContaining({ desde: '2026-12-25' }),
+      ),
+    )
+    mockedGetPedidos.mockClear()
+
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-20' } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El rango de fechas no es válido.')
+    expect(mockedGetPedidos).not.toHaveBeenCalled()
+  })
 })

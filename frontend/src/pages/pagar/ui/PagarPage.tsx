@@ -1,7 +1,7 @@
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { usePedidoDetail } from '@/features/order-visibility'
-import { CardPaymentPanel } from '@/features/payments'
+import { CardPaymentPanel, isActivePaymentStatus } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
 import { Skeleton } from '@/shared/ui'
@@ -99,6 +99,10 @@ export function PagarPage() {
         </div>
       </section>
     )
+  }
+
+  if (data.pago && isActivePaymentStatus(data.pago.mp_status)) {
+    return <Navigate to={`/pagar/${data.id}/resultado`} replace />
   }
 
   return (

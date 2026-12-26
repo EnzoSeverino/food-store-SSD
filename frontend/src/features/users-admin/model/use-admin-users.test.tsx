@@ -127,7 +127,14 @@ describe('useUpdateAdminUser', () => {
     await waitFor(() => expect(mockedMe).toHaveBeenCalled())
     expect(useAuthStore.getState().user?.roles).toEqual(['ADMIN'])
     expect(useAuthStore.getState().user?.nombre).toBe('Updated')
+    expect(useAuthStore.getState().user).toEqual({
+      id: 8,
+      nombre: 'Updated',
+      email: 'grace@example.com',
+      roles: ['ADMIN'],
+    })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ADMIN_USERS_QUERY_KEY })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['users', 'me'] })
   })
 
   it('does not refresh the session when another user is edited', async () => {

@@ -77,7 +77,7 @@ const validResponse: ValidacionPedidoResponse = {
 const createdOrder: PedidoCreateResponse = {
   id: 42,
   estado_codigo: 'PENDIENTE',
-  forma_pago_codigo: 'EFECTIVO',
+  forma_pago_codigo: 'MERCADOPAGO',
   subtotal: 25,
   costo_envio: 50,
   total: 75,
@@ -306,7 +306,7 @@ describe('Checkout wizard flow', () => {
     expect(screen.getByText('Exclusiones: Cebolla')).toBeInTheDocument()
     expect(screen.getByText(/Av\. Siempre Viva 742, 2B/)).toBeInTheDocument()
     expect(screen.getByText('Efectivo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ir a pagar' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
   })
 

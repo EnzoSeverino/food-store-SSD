@@ -34,6 +34,7 @@ describe('pagos api', () => {
       pedido_id: 15,
       card_token: 'card-token-abc',
       payment_method_id: 'master',
+      payment_type_id: 'debit_card' as const,
       installments: 1,
       issuer_id: 'issuer-9',
     }
@@ -42,6 +43,21 @@ describe('pagos api', () => {
 
     expect(mockedApi.post).toHaveBeenCalledWith('/pagos/crear', payload)
     expect(result).toEqual(pago)
+  })
+
+  it('preserves v2 incidence fields returned by /pagos/{pedidoId}', async () => {
+    const withIncidence: PagoResponse = {
+      ...pago,
+      requiere_reembolso: true,
+      incidencia_motivo: 'Insufficient stock after payment approval',
+    }
+    mockedApi.get.mockResolvedValueOnce({ data: withIncidence } as never)
+
+    const result = await getPago(15)
+
+    expect(mockedApi.get).toHaveBeenCalledWith('/pagos/15')
+    expect(result.requiere_reembolso).toBe(true)
+    expect(result.incidencia_motivo).toBe('Insufficient stock after payment approval')
   })
 
   it('gets the latest payment attempt from /pagos/{pedidoId}', async () => {

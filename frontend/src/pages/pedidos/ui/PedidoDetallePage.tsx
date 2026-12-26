@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
 
-import { OrderHistoryTimeline } from '@/features/order-fsm'
+import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import { PedidoDetailView, usePedidoDetail } from '@/features/order-visibility'
 import { PaymentStatusSection } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
+import { useAuthStore } from '@/shared/stores/auth-store'
 import { Skeleton } from '@/shared/ui'
 
 function parsePedidoId(raw: string | undefined): number | null {
@@ -30,6 +31,7 @@ function BackToOrdersLink() {
 export function PedidoDetallePage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
   const parsedId = parsePedidoId(pedidoId)
+  const user = useAuthStore((state) => state.user)
   const { data, isLoading, isError, error } = usePedidoDetail(parsedId)
 
   if (parsedId === null) {
@@ -79,6 +81,9 @@ export function PedidoDetallePage() {
     )
   }
 
+  const isOwner = user !== null && user.id === data.cliente.id
+  const canOwnerCancelPending = isOwner && data.estado_codigo === 'PENDIENTE'
+
   return (
     <section className="mx-auto max-w-4xl px-4 py-10">
       <BackToOrdersLink />
@@ -89,6 +94,17 @@ export function PedidoDetallePage() {
       <div className="mt-6">
         <PaymentStatusSection pedido={data} pago={data.pago} />
       </div>
+      {canOwnerCancelPending ? (
+        <div className="mt-6">
+          <OrderStateActions
+            pedidoId={data.id}
+            estadoActual={data.estado_codigo}
+            roles={user.roles}
+            isOwner={isOwner}
+            allowAdvance={false}
+          />
+        </div>
+      ) : null}
       <div className="mt-8">
         <h3 className="mb-3 text-sm font-semibold text-slate-800">Historial de estados</h3>
         <OrderHistoryTimeline history={data.historial} />

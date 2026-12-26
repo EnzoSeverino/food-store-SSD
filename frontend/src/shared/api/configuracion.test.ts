@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from './client'
 import {
   getConfiguracion,
+  getPublicConfiguracion,
   updateConfiguracion,
   type ConfiguracionResponse,
+  type PublicConfiguracion,
 } from './configuracion'
 import * as publicApi from './index'
 
@@ -66,8 +68,24 @@ describe('configuracion api client', () => {
     expect(result).toBe(response)
   })
 
+  it('gets the public operational configuration with GET /configuracion/publica', async () => {
+    const publicConfig: PublicConfiguracion = {
+      costo_envio: 50,
+      horario_atencion: 'Lunes a domingo 09:00 a 23:00',
+      mensaje_sistema: 'Abierto',
+      zona_entrega: 'CABA',
+    }
+    mockedApi.get.mockResolvedValueOnce({ data: publicConfig } as never)
+
+    const result = await getPublicConfiguracion()
+
+    expect(mockedApi.get).toHaveBeenCalledWith('/configuracion/publica')
+    expect(result).toEqual(publicConfig)
+  })
+
   it('re-exports the configuration functions from the shared api entry point', () => {
     expect(publicApi.getConfiguracion).toBe(getConfiguracion)
+    expect(publicApi.getPublicConfiguracion).toBe(getPublicConfiguracion)
     expect(publicApi.updateConfiguracion).toBe(updateConfiguracion)
   })
 })

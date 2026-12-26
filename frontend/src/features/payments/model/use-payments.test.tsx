@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PagoResponse, PagoStatus } from '@/shared/api'
 
+import { ApiError, crearPago, getPago } from '@/shared/api'
+
 import {
   PAYMENT_POLLING_INTERVAL_MS,
+  PAYMENT_POLLING_MAX_DURATION_MS,
   pagoQueryKey,
   paymentRefetchInterval,
   useCrearPago,
@@ -21,8 +24,6 @@ vi.mock('@/shared/api', async (importOriginal) => {
     crearPago: vi.fn(),
   }
 })
-
-import { crearPago, getPago } from '@/shared/api'
 
 const mockedGetPago = vi.mocked(getPago)
 const mockedCrearPago = vi.mocked(crearPago)
@@ -74,6 +75,23 @@ describe('payment query keys and polling interval', () => {
     expect(paymentRefetchInterval(true, 'cancelled')).toBe(false)
     expect(paymentRefetchInterval(true, undefined)).toBe(false)
     expect(paymentRefetchInterval(true, 'pending', 'error')).toBe(false)
+    expect(
+      paymentRefetchInterval(
+        true,
+        'pending',
+        'error',
+        new ApiError({ status: 404, type: 'urn:foodstore:error:not-found', title: 'Not Found' }),
+      ),
+    ).toBe(false)
+    expect(
+      paymentRefetchInterval(
+        true,
+        'pending',
+        'error',
+        new ApiError({ status: 503, type: 'urn:foodstore:error:unavailable', title: 'Unavailable' }),
+      ),
+    ).toBe(PAYMENT_POLLING_INTERVAL_MS)
+    expect(paymentRefetchInterval(true, 'pending', 'success', undefined, true)).toBe(false)
     expect(paymentRefetchInterval(false, 'pending')).toBe(false)
   })
 })
@@ -133,10 +151,78 @@ describe('usePago', () => {
     })
     expect(mockedGetPago).toHaveBeenCalledTimes(2)
   })
+
+  it('stops polling after max duration and resumes when restartPolling is called', async () => {
+    vi.useFakeTimers()
+    mockedGetPago.mockResolvedValue(pagoWith('pending'))
+    const { wrapper } = buildWrapper()
+
+    const { result } = renderHook(
+      () => usePago(15, { polling: true, maxDurationMs: PAYMENT_POLLING_INTERVAL_MS * 2 }),
+      { wrapper },
+    )
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(mockedGetPago).toHaveBeenCalledTimes(1)
+    expect(result.current.isPollingTimedOut).toBe(false)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAYMENT_POLLING_INTERVAL_MS * 2 + 100)
+    })
+    expect(result.current.isPollingTimedOut).toBe(true)
+    const callsAtTimeout = mockedGetPago.mock.calls.length
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAYMENT_POLLING_MAX_DURATION_MS)
+    })
+    expect(mockedGetPago).toHaveBeenCalledTimes(callsAtTimeout)
+
+    await act(async () => {
+      result.current.restartPolling()
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(result.current.isPollingTimedOut).toBe(false)
+    expect(mockedGetPago.mock.calls.length).toBeGreaterThan(callsAtTimeout)
+  })
+
+  it('tolerates transient 5xx errors during active polling', async () => {
+    vi.useFakeTimers()
+    mockedGetPago
+      .mockResolvedValueOnce(pagoWith('pending'))
+      .mockRejectedValueOnce(
+        new ApiError({ status: 503, type: 'urn:foodstore:error:unavailable', title: 'Unavailable' }),
+      )
+      .mockResolvedValueOnce(pagoWith('approved'))
+    const { wrapper } = buildWrapper()
+
+    const { result } = renderHook(() => usePago(15, { polling: true }), { wrapper })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(result.current.data?.mp_status).toBe('pending')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAYMENT_POLLING_INTERVAL_MS)
+      await Promise.resolve()
+    })
+    expect(mockedGetPago).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAYMENT_POLLING_INTERVAL_MS)
+      await Promise.resolve()
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    expect(mockedGetPago).toHaveBeenCalledTimes(3)
+    expect(result.current.data?.mp_status).toBe('approved')
+  })
 })
 
 describe('useCrearPago', () => {
-  it('creates the payment and invalidates payments for the order and orders queries', async () => {
+  it('creates the payment and invalidates payments, orders, products and metrics queries', async () => {
     const approved = pagoWith('approved')
     mockedCrearPago.mockResolvedValue(approved)
     const { queryClient, wrapper } = buildWrapper()
@@ -157,5 +243,7 @@ describe('useCrearPago', () => {
     expect(mockedCrearPago).toHaveBeenCalledWith(payload)
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['pagos', 15] })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['pedidos'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['productos'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['admin', 'metricas'] })
   })
 })

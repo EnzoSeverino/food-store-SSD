@@ -102,6 +102,8 @@ describe('order fsm hooks', () => {
 
     expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, { nuevo_estado: 'EN_PREP' })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['pedidos'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['productos'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['admin', 'metricas'] })
     await waitFor(() => expect(result.current.advance.isSuccess).toBe(true))
     expect(result.current.advance.data?.estado_codigo).toBe('EN_PREP')
   })

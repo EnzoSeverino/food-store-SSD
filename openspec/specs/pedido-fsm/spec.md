@@ -195,7 +195,7 @@ The `/gestion/pedidos` page for `PEDIDOS` and `ADMIN` SHALL let users load an or
 #### Scenario: Advance action available per state
 - **GIVEN** a loaded `CONFIRMADO` order and a `PEDIDOS` user on `/gestion/pedidos`
 - **WHEN** the page renders the FSM controls
-- **THEN** an advance action to `EN_PREP` is offered and, for `PENDIENTE`, no manual confirm action is offered
+- **THEN** an advance action to `EN_PREP` is offered; for `PENDIENTE`, `"Confirmar pedido"` (`PENDIENTE -> CONFIRMADO`) is offered only when `forma_pago_codigo !== 'MERCADOPAGO'` (`EFECTIVO`/`TRANSFERENCIA`), and no manual confirm action is offered for `MERCADOPAGO`
 
 #### Scenario: Advance requires confirmation
 - **GIVEN** a loaded `CONFIRMADO` order
@@ -216,3 +216,17 @@ The `/gestion/pedidos` page for `PEDIDOS` and `ADMIN` SHALL let users load an or
 - **GIVEN** a loaded `EN_PREP` order
 - **WHEN** the page is used by `PEDIDOS` versus `ADMIN`
 - **THEN** `PEDIDOS` is not offered the cancel action and `ADMIN` is offered it
+
+### Requirement: Client pending order cancellation UI
+
+The `/pedidos/:pedidoId` page SHALL allow the owning `CLIENT` (or owning `ADMIN`) to cancel their own `PENDIENTE` order via the shared cancellation dialog requiring a non-empty motive. The cancel action MUST NOT be offered for non-`PENDIENTE` orders or orders owned by another user.
+
+#### Scenario: Owner cancels pending order from detail page
+- **GIVEN** an authenticated `CLIENT` viewing their own `PENDIENTE` order on `/pedidos/:pedidoId`
+- **WHEN** the user opens `"Cancelar pedido"`, enters a non-empty motive and confirms
+- **THEN** the app sends `PATCH /api/v1/pedidos/{id}/estado` with `nuevo_estado = CANCELADO` and the motive, updating the order view on success
+
+#### Scenario: Cancel action hidden for non-pending or foreign orders
+- **GIVEN** an order in `CONFIRMADO` or higher, or owned by another user
+- **WHEN** `/pedidos/:pedidoId` renders
+- **THEN** no `"Cancelar pedido"` action is offered

@@ -5,6 +5,7 @@ import {
   getMetricasProductosTop,
   getMetricasResumen,
   getMetricasVentas,
+  queryKeys,
   type MetricPedidosPorEstadoResponse,
   type MetricProductosTopParams,
   type MetricProductosTopResponse,
@@ -14,26 +15,26 @@ import {
   type MetricVentasResponse,
 } from '@/shared/api'
 
-export const METRICAS_QUERY_KEY = ['admin', 'metricas'] as const
+export const METRICAS_QUERY_KEY = queryKeys.admin.metricas.all
 
 export interface MetricsQueryOptions {
   enabled?: boolean
 }
 
 export function metricasResumenQueryKey(params: MetricRangeParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'resumen', params] as const
+  return queryKeys.admin.metricas.resumen(params)
 }
 
 export function metricasVentasQueryKey(params: MetricVentasParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'ventas', params] as const
+  return queryKeys.admin.metricas.ventas(params)
 }
 
 export function metricasProductosTopQueryKey(params: MetricProductosTopParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'productos-top', params] as const
+  return queryKeys.admin.metricas.productosTop(params)
 }
 
 export function metricasPedidosPorEstadoQueryKey(params: MetricRangeParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'pedidos-por-estado', params] as const
+  return queryKeys.admin.metricas.pedidosPorEstado(params)
 }
 
 export function useMetricasResumen(

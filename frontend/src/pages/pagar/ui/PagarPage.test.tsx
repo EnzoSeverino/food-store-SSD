@@ -54,6 +54,7 @@ import {
   type PedidoDetailResponse,
   type PagoResponse,
 } from '@/shared/api'
+import { resetMercadoPagoSdkInitForTests } from '@/features/payments'
 import { formatPrice } from '@/shared/lib'
 
 import { PagarPage } from './PagarPage'
@@ -137,6 +138,7 @@ function renderPage(path = '/pagar/15') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetMercadoPagoSdkInitForTests()
   envMocks.getMpPublicKey.mockReturnValue('TEST-public-key')
   sdkMocks.formData = {
     token: 'tok-1',
@@ -245,4 +247,36 @@ describe('PagarPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('VITE_MERCADOPAGO_PUBLIC_KEY')
     expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
   })
+
+  it.each(['pending', 'in_process'] as const)(
+    'redirects to result page without mounting the brick when an attempt is %s',
+    async (status) => {
+      mockedGetPedido.mockResolvedValue(
+        buildDetail({
+          pago: { ...approvedPago, mp_status: status, mp_status_detail: 'waiting' },
+        }),
+      )
+
+      const router = renderPage()
+
+      expect(await screen.findByText('resultado page')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/pagar/15/resultado')
+      expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['rejected', 'cancelled'] as const)(
+    'mounts the brick for retry when the latest attempt is %s',
+    async (status) => {
+      mockedGetPedido.mockResolvedValue(
+        buildDetail({
+          pago: { ...approvedPago, mp_status: status, mp_status_detail: 'retry' },
+        }),
+      )
+
+      renderPage()
+
+      expect(await screen.findByTestId('card-payment-brick')).toBeInTheDocument()
+    },
+  )
 })

@@ -35,10 +35,16 @@ function Harness({
   estadoInicial,
   roles,
   pedidoId = 15,
+  formaPagoCodigo,
+  isOwner,
+  allowAdvance,
 }: {
   estadoInicial: EstadoPedidoCodigo
   roles: Role[]
   pedidoId?: number
+  formaPagoCodigo?: string
+  isOwner?: boolean
+  allowAdvance?: boolean
 }) {
   const [estado, setEstado] = useState<EstadoPedidoCodigo>(estadoInicial)
 
@@ -49,20 +55,27 @@ function Harness({
         pedidoId={pedidoId}
         estadoActual={estado}
         roles={roles}
+        formaPagoCodigo={formaPagoCodigo}
+        isOwner={isOwner}
+        allowAdvance={allowAdvance}
         onSuccess={(result) => setEstado(result.estado_codigo)}
       />
     </div>
   )
 }
 
-function renderHarness(estadoInicial: EstadoPedidoCodigo, roles: Role[]) {
+function renderHarness(
+  estadoInicial: EstadoPedidoCodigo,
+  roles: Role[],
+  options: { formaPagoCodigo?: string; isOwner?: boolean; allowAdvance?: boolean } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <Harness estadoInicial={estadoInicial} roles={roles} />
+      <Harness estadoInicial={estadoInicial} roles={roles} {...options} />
     </QueryClientProvider>,
   )
 }
@@ -213,6 +226,54 @@ describe('OrderStateActions', () => {
       expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, {
         nuevo_estado: 'CANCELADO',
         motivo: 'Problema en cocina',
+      }),
+    )
+  })
+
+  it.each(['EFECTIVO', 'TRANSFERENCIA'])(
+    'allows PEDIDOS to manually confirm a PENDIENTE %s order',
+    async (formaPagoCodigo) => {
+      mockedAvanzarEstado.mockResolvedValue(responseFor('CONFIRMADO'))
+      const user = userEvent.setup()
+      renderHarness('PENDIENTE', ['PEDIDOS'], { formaPagoCodigo })
+
+      await user.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
+      await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+      await waitFor(() =>
+        expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, { nuevo_estado: 'CONFIRMADO' }),
+      )
+      await waitFor(() =>
+        expect(screen.getByTestId('estado-actual')).toHaveTextContent('CONFIRMADO'),
+      )
+    },
+  )
+
+  it('never offers manual confirmation for a PENDIENTE MERCADOPAGO order', () => {
+    renderHarness('PENDIENTE', ['ADMIN'], { formaPagoCodigo: 'MERCADOPAGO' })
+
+    expect(screen.queryByRole('button', { name: 'Confirmar pedido' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancelar pedido' })).toBeInTheDocument()
+  })
+
+  it('allows an owning CLIENT to cancel a PENDIENTE order with a motive', async () => {
+    mockedAvanzarEstado.mockResolvedValue(responseFor('CANCELADO'))
+    const user = userEvent.setup()
+    renderHarness('PENDIENTE', ['CLIENT'], {
+      formaPagoCodigo: 'EFECTIVO',
+      isOwner: true,
+      allowAdvance: false,
+    })
+
+    expect(screen.queryByRole('button', { name: 'Confirmar pedido' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar pedido' }))
+    await user.type(screen.getByLabelText('Motivo de cancelación'), 'Cambié de opinión')
+    await user.click(screen.getByRole('button', { name: 'Confirmar cancelación' }))
+
+    await waitFor(() =>
+      expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, {
+        nuevo_estado: 'CANCELADO',
+        motivo: 'Cambié de opinión',
       }),
     )
   })

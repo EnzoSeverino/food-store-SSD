@@ -251,6 +251,101 @@ describe('PagoResultadoPage', () => {
     expect(mockedGetPedido).not.toHaveBeenCalled()
   })
 
+  it('invalidates order detail when payment transitions from pending to approved so state updates', async () => {
+    vi.useFakeTimers()
+    mockedGetPago
+      .mockReset()
+      .mockResolvedValueOnce(buildPago('pending'))
+      .mockResolvedValue(buildPago('approved', { mp_status_detail: 'accredited' }))
+    mockedGetPedido
+      .mockReset()
+      .mockResolvedValueOnce(buildDetail({ estado_codigo: 'PENDIENTE' }))
+      .mockResolvedValue(buildDetail({ estado_codigo: 'CONFIRMADO' }))
+
+    renderPage()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(screen.getByRole('heading', { name: 'Pago pendiente de confirmación' })).toBeInTheDocument()
+    expect(screen.getAllByText('Pendiente')).toHaveLength(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+      await Promise.resolve()
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(20)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(screen.getByRole('heading', { name: 'Pago aprobado' })).toBeInTheDocument()
+    expect(screen.getByText('Confirmado')).toBeInTheDocument()
+    expect(mockedGetPedido.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('shows manual refresh action after polling times out and resumes polling when clicked', async () => {
+    vi.useFakeTimers()
+    mockedGetPago.mockReset().mockResolvedValue(buildPago('pending'))
+    mockedGetPedido.mockReset().mockResolvedValue(buildDetail({ estado_codigo: 'PENDIENTE' }))
+
+    renderPage()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20)
+    })
+    expect(screen.getByText('Actualizaremos el estado automáticamente.')).toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(180_100)
+    })
+    const refreshButton = screen.getByRole('button', { name: 'Actualizar estado' })
+    expect(refreshButton).toBeInTheDocument()
+
+    const callsBefore = mockedGetPago.mock.calls.length
+    await act(async () => {
+      refreshButton.click()
+      await vi.advanceTimersByTimeAsync(20)
+    })
+    expect(mockedGetPago.mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+
+  it('keeps the pending view visible and shows a warning on transient polling errors', async () => {
+    vi.useFakeTimers()
+    mockedGetPago
+      .mockReset()
+      .mockResolvedValueOnce(buildPago('pending'))
+      .mockRejectedValueOnce(
+        new ApiError({ status: 503, type: 'urn:foodstore:error:unavailable', title: 'Unavailable' }),
+      )
+      .mockResolvedValueOnce(buildPago('approved'))
+    mockedGetPedido.mockReset().mockResolvedValue(buildDetail({ estado_codigo: 'PENDIENTE' }))
+
+    renderPage()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20)
+    })
+    expect(screen.getByRole('heading', { name: 'Pago pendiente de confirmación' })).toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(20)
+    })
+    expect(screen.getByRole('heading', { name: 'Pago pendiente de confirmación' })).toBeInTheDocument()
+    expect(screen.getByText(/Seguiremos intentando automáticamente/)).toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(20)
+    })
+    expect(screen.getByRole('heading', { name: 'Pago aprobado' })).toBeInTheDocument()
+  })
+
   it('shows a loading state while fetching the payment status', () => {
     let resolvePago: (value: PagoResponse) => void = () => undefined
     mockedGetPago.mockImplementationOnce(

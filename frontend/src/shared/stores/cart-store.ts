@@ -12,6 +12,7 @@ export interface CartProduct {
 
 export interface CartCustomization {
   exclusiones: number[]
+  exclusionesNombres?: Record<number, string>
   nota?: string
 }
 
@@ -58,14 +59,73 @@ export function normalizeCustomization(
     return null
   }
 
-  const exclusiones = [...new Set(personalizacion.exclusiones)].sort((a, b) => a - b)
+  const exclusiones = [
+    ...new Set(
+      personalizacion.exclusiones.filter(
+        (id) => Number.isFinite(id) && Number.isInteger(id) && id > 0,
+      ),
+    ),
+  ].sort((a, b) => a - b)
   const nota = personalizacion.nota?.trim()
 
   if (exclusiones.length === 0 && !nota) {
     return null
   }
 
-  return { exclusiones, ...(nota ? { nota } : {}) }
+  let exclusionesNombres: Record<number, string> | undefined
+  if (personalizacion.exclusionesNombres) {
+    const cleaned: Record<number, string> = {}
+    for (const id of exclusiones) {
+      const rawName = personalizacion.exclusionesNombres[id]
+      const trimmed = typeof rawName === 'string' ? rawName.trim() : ''
+      if (trimmed) {
+        cleaned[id] = trimmed
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      exclusionesNombres = cleaned
+    }
+  }
+
+  return {
+    exclusiones,
+    ...(exclusionesNombres ? { exclusionesNombres } : {}),
+    ...(nota ? { nota } : {}),
+  }
+}
+
+export function formatCartExclusions(
+  personalizacion: CartCustomization | null | undefined,
+): string[] {
+  const exclusiones = personalizacion?.exclusiones ?? []
+  const nombres = personalizacion?.exclusionesNombres
+
+  return exclusiones.map((id) => {
+    const rawName = nombres?.[id]
+    const trimmed = typeof rawName === 'string' ? rawName.trim() : ''
+    return trimmed || String(id)
+  })
+}
+
+function mergeCustomizationMetadata(
+  existing: CartCustomization | null,
+  incoming: CartCustomization | null,
+): CartCustomization | null {
+  if (!existing) {
+    return incoming
+  }
+  if (!incoming) {
+    return existing
+  }
+  const mergedNombres: Record<number, string> = {
+    ...(existing.exclusionesNombres ?? {}),
+    ...(incoming.exclusionesNombres ?? {}),
+  }
+  return normalizeCustomization({
+    exclusiones: existing.exclusiones,
+    ...(Object.keys(mergedNombres).length > 0 ? { exclusionesNombres: mergedNombres } : {}),
+    ...(existing.nota ? { nota: existing.nota } : {}),
+  })
 }
 
 export function cartLineKey(
@@ -103,6 +163,10 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       addItem: (producto, cantidad, personalizacion) => {
+        if (!Number.isFinite(cantidad)) {
+          return
+        }
+
         const delta = Math.trunc(cantidad)
 
         if (delta <= 0) {
@@ -117,7 +181,14 @@ export const useCartStore = create<CartState>()(
         if (existing) {
           set({
             items: items.map((item) =>
-              lineKeyOf(item) === key ? { ...item, cantidad: item.cantidad + delta } : item,
+              lineKeyOf(item) === key
+                ? {
+                    ...item,
+                    producto,
+                    cantidad: item.cantidad + delta,
+                    personalizacion: mergeCustomizationMetadata(item.personalizacion, normalized),
+                  }
+                : item,
             ),
           })
           return
@@ -145,6 +216,10 @@ export const useCartStore = create<CartState>()(
         set({ items: get().items.filter((item) => lineKeyOf(item) !== key) })
       },
       updateQuantity: (productoId, cantidad, personalizacion = null) => {
+        if (!Number.isFinite(cantidad)) {
+          return
+        }
+
         const key = cartLineKey(productoId, personalizacion)
         const nextQuantity = Math.trunc(cantidad)
 

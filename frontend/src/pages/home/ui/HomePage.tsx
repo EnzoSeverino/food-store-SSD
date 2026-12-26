@@ -124,15 +124,23 @@ export function HomePage() {
     (debouncedPrecioMax !== '' && Number.isNaN(maxValue)) ||
     (minValue !== undefined && maxValue !== undefined && minValue > maxValue)
 
-  const productsQuery = useProducts({
-    skip,
-    limit: PAGE_SIZE,
-    categoria: categoria === '' ? undefined : categoria,
-    busqueda: debouncedBusqueda || undefined,
-    precio_min: minValue !== undefined && !Number.isNaN(minValue) ? minValue : undefined,
-    precio_max: maxValue !== undefined && !Number.isNaN(maxValue) ? maxValue : undefined,
-    excluir_alergenos: excludedAllergens.length > 0 ? excludedAllergens.join(',') : undefined,
-  })
+  const serializedAllergens = useMemo(
+    () => [...excludedAllergens].sort((a, b) => a - b).join(','),
+    [excludedAllergens],
+  )
+
+  const productsQuery = useProducts(
+    {
+      skip,
+      limit: PAGE_SIZE,
+      categoria: categoria === '' ? undefined : categoria,
+      busqueda: debouncedBusqueda || undefined,
+      precio_min: minValue !== undefined && !Number.isNaN(minValue) ? minValue : undefined,
+      precio_max: maxValue !== undefined && !Number.isNaN(maxValue) ? maxValue : undefined,
+      excluir_alergenos: serializedAllergens || undefined,
+    },
+    { enabled: !hasInvalidRange },
+  )
 
   const items = productsQuery.data?.items ?? []
   const total = productsQuery.data?.total ?? 0

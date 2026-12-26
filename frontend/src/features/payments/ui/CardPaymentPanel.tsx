@@ -1,7 +1,12 @@
 import { CardPayment, initMercadoPago } from '@mercadopago/sdk-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-import { errorMessageFor, toApiError, type PagoResponse } from '@/shared/api'
+import {
+  errorMessageFor,
+  toApiError,
+  type PagoResponse,
+  type PaymentTypeId,
+} from '@/shared/api'
 import { getMpPublicKey } from '@/shared/config/env'
 
 import { useCrearPago } from '../model/use-payments'
@@ -15,26 +20,52 @@ export interface CardPaymentPanelProps {
 interface BrickFormData {
   token: string
   payment_method_id: string
+  payment_type_id?: string
   installments: number
   issuer_id?: string
 }
 
+const VALID_PAYMENT_TYPES = new Set<PaymentTypeId>([
+  'credit_card',
+  'debit_card',
+  'prepaid_card',
+])
+
+function isValidPaymentTypeId(value: string | undefined): value is PaymentTypeId {
+  return value !== undefined && VALID_PAYMENT_TYPES.has(value as PaymentTypeId)
+}
+
+let initializedPublicKey: string | null = null
+
+export function resetMercadoPagoSdkInitForTests(): void {
+  initializedPublicKey = null
+}
+
 export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPanelProps) {
   const publicKey = useMemo(() => getMpPublicKey(), [])
+  const [sdkReady, setSdkReady] = useState(() =>
+    Boolean(publicKey && initializedPublicKey === publicKey),
+  )
   const [brickReady, setBrickReady] = useState(false)
   const [brickError, setBrickError] = useState<string | null>(null)
   const [apiError, setApiError] = useState<string | null>(null)
   const mutation = useCrearPago()
 
-  const sdkInitialized = useMemo(() => {
+  const initialization = useMemo(() => ({ amount: monto }), [monto])
+
+  useEffect(() => {
     if (!publicKey) {
-      return false
+      setSdkReady(false)
+      return
     }
-    initMercadoPago(publicKey, { locale: 'es-AR' })
-    return true
+    if (initializedPublicKey !== publicKey) {
+      initMercadoPago(publicKey, { locale: 'es-AR' })
+      initializedPublicKey = publicKey
+    }
+    setSdkReady(true)
   }, [publicKey])
 
-  if (!publicKey || !sdkInitialized) {
+  if (!publicKey) {
     return (
       <p
         role="alert"
@@ -53,6 +84,9 @@ export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPane
         pedido_id: pedidoId,
         card_token: formData.token,
         payment_method_id: formData.payment_method_id,
+        ...(isValidPaymentTypeId(formData.payment_type_id)
+          ? { payment_type_id: formData.payment_type_id }
+          : {}),
         installments: formData.installments,
         ...(formData.issuer_id ? { issuer_id: formData.issuer_id } : {}),
       })
@@ -89,18 +123,20 @@ export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPane
         </p>
       ) : null}
 
-      <div
-        aria-busy={mutation.isPending || undefined}
-        className={mutation.isPending ? 'pointer-events-none opacity-60' : undefined}
-      >
-        <CardPayment
-          initialization={{ amount: monto }}
-          locale="es-AR"
-          onReady={() => setBrickReady(true)}
-          onError={() => setBrickError('No se pudo cargar el formulario de pago de MercadoPago.')}
-          onSubmit={handleSubmit}
-        />
-      </div>
+      {sdkReady ? (
+        <div
+          aria-busy={mutation.isPending || undefined}
+          className={mutation.isPending ? 'pointer-events-none opacity-60' : undefined}
+        >
+          <CardPayment
+            initialization={initialization}
+            locale="es-AR"
+            onReady={() => setBrickReady(true)}
+            onError={() => setBrickError('No se pudo cargar el formulario de pago de MercadoPago.')}
+            onSubmit={handleSubmit}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

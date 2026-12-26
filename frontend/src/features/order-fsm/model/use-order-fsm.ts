@@ -3,13 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   avanzarEstado,
   obtenerHistorial,
+  queryKeys,
   type AvanzarEstadoPayload,
   type HistorialEstadoPedido,
   type PedidoEstadoResponse,
 } from '@/shared/api'
 
 export function orderHistoryQueryKey(pedidoId: number | null) {
-  return ['pedidos', pedidoId, 'historial'] as const
+  return queryKeys.pedidos.history(pedidoId)
 }
 
 export function useOrderHistory(pedidoId: number | null) {
@@ -31,6 +32,12 @@ export function useAvanzarEstado(pedidoId: number | null) {
 
       return avanzarEstado(pedidoId, payload)
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pedidos'] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.metricas.all }),
+      ])
+    },
   })
 }

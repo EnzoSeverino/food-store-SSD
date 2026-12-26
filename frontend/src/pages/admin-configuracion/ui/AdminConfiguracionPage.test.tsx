@@ -69,13 +69,15 @@ function renderPage() {
     defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
   })
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <AdminConfiguracionPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+
+  return { ...view, queryClient }
 }
 
 function apiError(status: number): ApiError {
@@ -273,5 +275,44 @@ describe('AdminConfiguracionPage', () => {
     expect(mockedUpdateConfiguracion).toHaveBeenCalledWith({
       items: [{ clave: 'costo_envio', valor: '75.00' }],
     })
+  })
+
+  it('does not overwrite dirty drafts on background refetch and resets dirty after save', async () => {
+    const user = userEvent.setup()
+    const { queryClient } = renderPage()
+
+    const zonaInput = await screen.findByLabelText('Zona de entrega')
+    await user.clear(zonaInput)
+    await user.type(zonaInput, 'Córdoba')
+
+    mockedGetConfiguracion.mockResolvedValueOnce({
+      items: baseItems().map((item) =>
+        item.clave === 'zona_entrega' ? { ...item, valor: 'Mendoza' } : item,
+      ),
+    })
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'configuracion'] })
+
+    await waitFor(() => expect(mockedGetConfiguracion).toHaveBeenCalledTimes(2))
+    expect(screen.getByLabelText('Zona de entrega')).toHaveValue('Córdoba')
+
+    const savedItems = baseItems().map((item) =>
+      item.clave === 'zona_entrega' ? { ...item, valor: 'Córdoba' } : item,
+    )
+    mockedUpdateConfiguracion.mockResolvedValueOnce({ items: savedItems })
+    mockedGetConfiguracion.mockResolvedValueOnce({ items: savedItems })
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByText(CONFIG_SAVED_MESSAGE)).toBeInTheDocument()
+    expect(screen.getByLabelText('Zona de entrega')).toHaveValue('Córdoba')
+
+    const refreshedItems = baseItems().map((item) =>
+      item.clave === 'zona_entrega' ? { ...item, valor: 'Rosario' } : item,
+    )
+    mockedGetConfiguracion.mockResolvedValueOnce({ items: refreshedItems })
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'configuracion'] })
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Zona de entrega')).toHaveValue('Rosario'),
+    )
   })
 })

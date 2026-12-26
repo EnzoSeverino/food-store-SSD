@@ -9,7 +9,7 @@ export interface ConfigErrorView {
   fields: Record<string, string>
 }
 
-const ITEM_FIELD_PATTERN = /^items\.(\d+)\.(clave|valor)$/
+const ITEM_FIELD_PATTERN = /^(?:body\.)?items\.(\d+)\.(clave|valor)$/
 
 export function mapConfigError(
   error: unknown,

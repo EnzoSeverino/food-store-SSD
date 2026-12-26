@@ -5,6 +5,8 @@ import {
   createProduct,
   deleteProduct,
   getCatalogAllergens,
+  getManagementProduct,
+  getManagementProducts,
   getProduct,
   getProducts,
   replaceProductCategories,
@@ -98,5 +100,22 @@ describe('productos api', () => {
     })
     expect(mockedApi.patch).toHaveBeenCalledWith('/productos/1/disponibilidad', { disponible: false })
     expect(mockedApi.patch).toHaveBeenCalledWith('/productos/1/stock', { cantidad: -1, operacion: 'incremento' })
+  })
+
+  it('lists and gets products from dedicated management endpoints', async () => {
+    mockedApi.get
+      .mockResolvedValueOnce({ data: { items: [], total: 0, skip: 0, limit: 10 } } as never)
+      .mockResolvedValueOnce({ data: { id: 5, nombre: 'Burger', stock_cantidad: 3 } } as never)
+
+    await getManagementProducts({ skip: 0, limit: 10, incluir_eliminados: true })
+    const detail = await getManagementProduct(5, { incluir_eliminados: true })
+
+    expect(mockedApi.get).toHaveBeenNthCalledWith(1, '/gestion/productos', {
+      params: { skip: 0, limit: 10, incluir_eliminados: true },
+    })
+    expect(mockedApi.get).toHaveBeenNthCalledWith(2, '/gestion/productos/5', {
+      params: { incluir_eliminados: true },
+    })
+    expect(detail.stock_cantidad).toBe(3)
   })
 })

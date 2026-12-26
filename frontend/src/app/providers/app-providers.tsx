@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import type { ComponentProps, ReactNode } from 'react'
 import { RouterProvider } from 'react-router-dom'
 
+import { AppErrorBoundary } from './error-boundary'
 import { queryClient as defaultQueryClient } from './query-client'
 import { SessionBootstrap } from './session-bootstrap'
 import { ThemeSync } from './theme-sync'
@@ -21,11 +22,13 @@ export function AppProviders({
   queryClient = defaultQueryClient,
 }: AppProvidersProps) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SessionBootstrap />
-      <ThemeSync />
-      <ToasterContainer />
-      {router ? <RouterProvider router={router} /> : children}
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <SessionBootstrap />
+        <ThemeSync />
+        <ToasterContainer />
+        {router ? <RouterProvider router={router} /> : children}
+      </QueryClientProvider>
+    </AppErrorBoundary>
   )
 }

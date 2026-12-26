@@ -5,13 +5,14 @@ import {
   deleteIngredient,
   getCatalogAllergens,
   getIngredients,
+  queryKeys,
   updateIngredient,
   type CatalogAllergen,
   type IngredientPayload,
 } from '@/shared/api'
 
-export const INGREDIENTS_QUERY_KEY = ['ingredientes'] as const
-export const CATALOG_ALLERGENS_QUERY_KEY = ['catalogo', 'alergenos'] as const
+export const INGREDIENTS_QUERY_KEY = queryKeys.ingredientes.all
+export const CATALOG_ALLERGENS_QUERY_KEY = queryKeys.catalogo.alergenos
 
 export interface IngredientsListParams {
   skip: number
@@ -21,7 +22,7 @@ export interface IngredientsListParams {
 
 export function ingredientsQuery(params: IngredientsListParams) {
   return queryOptions({
-    queryKey: [...INGREDIENTS_QUERY_KEY, params] as const,
+    queryKey: queryKeys.ingredientes.list({ ...params }),
     queryFn: () => getIngredients(params),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
@@ -48,6 +49,7 @@ async function invalidateIngredientQueries(queryClient: ReturnType<typeof useQue
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY }),
     queryClient.invalidateQueries({ queryKey: CATALOG_ALLERGENS_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
   ])
 }
 

@@ -126,7 +126,18 @@ describe('OrderConfirmation', () => {
     expect(screen.getByText((_, el) => el?.textContent === 'Total').closest('div')).toHaveTextContent(
       '$ 2.550,00',
     )
-    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ir a pagar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
+  })
+
+  it.each([
+    { label: 'EFECTIVO PENDIENTE', override: { forma_pago_codigo: 'EFECTIVO', estado_codigo: 'PENDIENTE' as const } },
+    { label: 'TRANSFERENCIA PENDIENTE', override: { forma_pago_codigo: 'TRANSFERENCIA', estado_codigo: 'PENDIENTE' as const } },
+    { label: 'MERCADOPAGO CONFIRMADO', override: { forma_pago_codigo: 'MERCADOPAGO', estado_codigo: 'CONFIRMADO' as const } },
+  ])('hides Ir a pagar for $label orders', ({ override }) => {
+    renderConfirmation({ ...pedidoDetail, ...override })
+
+    expect(screen.queryByRole('button', { name: 'Ir a pagar' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
   })
 

@@ -9,6 +9,10 @@ export interface AdvanceAction {
   label: string
 }
 
+export interface CanCancelOptions {
+  isOwner?: boolean
+}
+
 const MANAGEMENT_ROLES: readonly Role[] = ['PEDIDOS', 'ADMIN']
 
 const ADVANCE_ACTIONS: Partial<Record<EstadoPedidoCodigo, AdvanceAction>> = {
@@ -36,16 +40,35 @@ export function currentStateFromHistory(
 export function advanceActionFor(
   estado: EstadoPedidoCodigo | string,
   roles: readonly Role[] = [],
+  formaPagoCodigo?: string | null,
 ): AdvanceAction | null {
   if (!hasAnyRole(roles, MANAGEMENT_ROLES)) {
+    return null
+  }
+
+  if (estado === 'PENDIENTE') {
+    if (formaPagoCodigo && formaPagoCodigo !== 'MERCADOPAGO') {
+      return { nuevoEstado: 'CONFIRMADO', label: 'Confirmar pedido' }
+    }
     return null
   }
 
   return ADVANCE_ACTIONS[estado as EstadoPedidoCodigo] ?? null
 }
 
-export function canCancel(estado: EstadoPedidoCodigo | string, roles: readonly Role[] = []): boolean {
-  if (estado === 'PENDIENTE' || estado === 'CONFIRMADO') {
+export function canCancel(
+  estado: EstadoPedidoCodigo | string,
+  roles: readonly Role[] = [],
+  options?: CanCancelOptions,
+): boolean {
+  if (estado === 'PENDIENTE') {
+    if (hasAnyRole(roles, MANAGEMENT_ROLES)) {
+      return true
+    }
+    return Boolean(options?.isOwner && hasAnyRole(roles, ['CLIENT']))
+  }
+
+  if (estado === 'CONFIRMADO') {
     return hasAnyRole(roles, MANAGEMENT_ROLES)
   }
 
@@ -59,17 +82,19 @@ export function canCancel(estado: EstadoPedidoCodigo | string, roles: readonly R
 export function nextStatusOptions(
   estado: EstadoPedidoCodigo | string,
   roles: readonly Role[] = [],
+  formaPagoCodigo?: string | null,
+  options?: CanCancelOptions,
 ): EstadoPedidoCodigo[] {
-  const options: EstadoPedidoCodigo[] = []
-  const action = advanceActionFor(estado, roles)
+  const optionsList: EstadoPedidoCodigo[] = []
+  const action = advanceActionFor(estado, roles, formaPagoCodigo)
 
   if (action) {
-    options.push(action.nuevoEstado)
+    optionsList.push(action.nuevoEstado)
   }
 
-  if (canCancel(estado, roles)) {
-    options.push('CANCELADO')
+  if (canCancel(estado, roles, options)) {
+    optionsList.push('CANCELADO')
   }
 
-  return options
+  return optionsList
 }

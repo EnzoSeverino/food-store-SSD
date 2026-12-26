@@ -1,11 +1,13 @@
 import { api } from './client'
 
 export type PagoStatus = 'pending' | 'in_process' | 'approved' | 'rejected' | 'cancelled'
+export type PaymentTypeId = 'credit_card' | 'debit_card' | 'prepaid_card'
 
 export interface CrearPagoPayload {
   pedido_id: number
   card_token: string
   payment_method_id: string
+  payment_type_id?: PaymentTypeId
   installments?: number
   issuer_id?: string
 }
@@ -18,6 +20,8 @@ export interface PagoResponse {
   mp_status_detail: string | null
   external_reference: string
   monto: number
+  requiere_reembolso?: boolean
+  incidencia_motivo?: string | null
   created_at: string
   updated_at: string
 }

@@ -16,6 +16,9 @@ export interface PaymentResultViewProps {
   orderState?: string
   retryHref?: string
   onRetry?: () => void
+  pollingTimedOut?: boolean
+  isRefreshing?: boolean
+  onRefresh?: () => void
 }
 
 const RESULT_TITLES = {
@@ -35,6 +38,9 @@ export function PaymentResultView({
   orderState,
   retryHref,
   onRetry,
+  pollingTimedOut = false,
+  isRefreshing = false,
+  onRefresh,
 }: PaymentResultViewProps) {
   const kind = paymentResultKind(pago.mp_status)
   const title =
@@ -85,9 +91,22 @@ export function PaymentResultView({
       </dl>
 
       {kind === 'pending' ? (
-        <p role="status" className="mt-4 text-sm text-slate-600">
-          Actualizaremos el estado automáticamente.
-        </p>
+        pollingTimedOut ? (
+          <div className="mt-4 space-y-3">
+            <p role="status" className="text-sm text-amber-800">
+              La confirmación está demorando más de lo habitual. Podés actualizar el estado manualmente.
+            </p>
+            {onRefresh ? (
+              <Button type="button" variant="secondary" loading={isRefreshing} onClick={onRefresh}>
+                Actualizar estado
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <p role="status" className="mt-4 text-sm text-slate-600">
+            Actualizaremos el estado automáticamente.
+          </p>
+        )
       ) : null}
 
       {showRetry ? (

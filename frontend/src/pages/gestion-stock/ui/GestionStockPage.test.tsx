@@ -13,15 +13,15 @@ vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
   return {
     ...actual,
-    getProducts: vi.fn(),
+    getManagementProducts: vi.fn(),
     updateProductStock: vi.fn(),
     updateProductAvailability: vi.fn(),
   }
 })
 
-import { getProducts, updateProductAvailability, updateProductStock } from '@/shared/api'
+import { getManagementProducts, updateProductAvailability, updateProductStock } from '@/shared/api'
 
-const mockedGetProducts = vi.mocked(getProducts)
+const mockedGetProducts = vi.mocked(getManagementProducts)
 const mockedUpdateStock = vi.mocked(updateProductStock)
 const mockedUpdateAvailability = vi.mocked(updateProductAvailability)
 
@@ -37,6 +37,7 @@ const listPage = {
       precio_base: 1200,
       disponible: true,
       stock_cantidad: 5,
+      hay_stock: true,
       deleted_at: null,
     },
   ],

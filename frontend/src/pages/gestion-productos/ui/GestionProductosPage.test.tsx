@@ -13,8 +13,8 @@ vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
   return {
     ...actual,
-    getProducts: vi.fn(),
-    getProduct: vi.fn(),
+    getManagementProducts: vi.fn(),
+    getManagementProduct: vi.fn(),
     createProduct: vi.fn(),
     updateProduct: vi.fn(),
     deleteProduct: vi.fn(),
@@ -28,13 +28,13 @@ import {
   deleteProduct,
   getCategories,
   getIngredients,
-  getProduct,
-  getProducts,
+  getManagementProduct,
+  getManagementProducts,
   updateProduct,
 } from '@/shared/api'
 
-const mockedGetProducts = vi.mocked(getProducts)
-const mockedGetProduct = vi.mocked(getProduct)
+const mockedGetProducts = vi.mocked(getManagementProducts)
+const mockedGetProduct = vi.mocked(getManagementProduct)
 const mockedCreateProduct = vi.mocked(createProduct)
 const mockedUpdateProduct = vi.mocked(updateProduct)
 const mockedDeleteProduct = vi.mocked(deleteProduct)
@@ -53,6 +53,7 @@ const listPage = {
       precio_base: 1200,
       disponible: true,
       stock_cantidad: 5,
+      hay_stock: true,
       deleted_at: null,
     },
   ],
@@ -69,13 +70,14 @@ const detail = {
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <GestionProductosPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return { ...view, queryClient }
 }
 
 beforeEach(() => {
@@ -186,5 +188,81 @@ describe('GestionProductosPage', () => {
     await user.click(screen.getByRole('button', { name: 'Crear producto' }))
 
     expect(await screen.findByText('Duplicate')).toBeInTheDocument()
+  })
+
+  it('disables submit while edit detail is loading and on error', async () => {
+    let resolveDetail: (value: never) => void = () => undefined
+    mockedGetProduct.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveDetail = resolve }),
+    )
+    const user = userEvent.setup()
+    const { queryClient } = renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Editar Pizza' }))
+    expect(screen.getByText('Cargando producto...')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+
+    resolveDetail(detail as never)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled(),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    queryClient.removeQueries({ queryKey: ['productos', 'management', 'detail', 1] })
+    mockedGetProduct.mockRejectedValueOnce(new Error('network'))
+    await user.click(screen.getByRole('button', { name: 'Editar Pizza' }))
+
+    expect(await screen.findByText('No se pudo cargar el detalle del producto.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+  })
+
+  it('does not validate stock_cantidad in edit mode', async () => {
+    mockedGetProducts.mockResolvedValueOnce({
+      ...listPage,
+      items: [{ ...listPage.items[0], stock_cantidad: -5 }],
+    })
+    mockedGetProduct.mockResolvedValueOnce({ ...detail, stock_cantidad: -5 } as never)
+    mockedUpdateProduct.mockResolvedValueOnce({ ...detail, nombre: 'Pizza Editada' } as never)
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Editar Pizza' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled(),
+    )
+    const nameInput = screen.getByLabelText('Nombre')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Pizza Editada')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() =>
+      expect(mockedUpdateProduct).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ nombre: 'Pizza Editada' }),
+      ),
+    )
+  })
+
+  it('does not overwrite dirty edit form fields on background refetch', async () => {
+    const user = userEvent.setup()
+    const { queryClient } = renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Editar Pizza' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled(),
+    )
+
+    const nameInput = screen.getByLabelText('Nombre')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Borrador local')
+
+    mockedGetProduct.mockResolvedValueOnce({ ...detail, nombre: 'Pizza Remota' } as never)
+    await queryClient.invalidateQueries({ queryKey: ['productos', 'management', 'detail', 1] })
+
+    await waitFor(() => expect(mockedGetProduct).toHaveBeenCalledTimes(2))
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Borrador local')
   })
 })

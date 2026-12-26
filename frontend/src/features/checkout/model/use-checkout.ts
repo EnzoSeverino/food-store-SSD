@@ -1,7 +1,8 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import {
   crearPedido,
+  queryKeys,
   validarPedido,
   type CambioPrecio,
   type CrearPedidoPayload,
@@ -89,8 +90,17 @@ export function useValidarPedido() {
 }
 
 export function useCrearPedido() {
+  const queryClient = useQueryClient()
+
   return useMutation<PedidoCreateResponse, Error, CrearPedidoPayload>({
     mutationFn: (payload) => crearPedido(payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.metricas.all }),
+      ])
+    },
   })
 }
 

@@ -16,6 +16,9 @@ export interface OrderStateActionsProps {
   pedidoId: number
   estadoActual: EstadoPedidoCodigo | string
   roles: readonly Role[]
+  formaPagoCodigo?: string | null
+  isOwner?: boolean
+  allowAdvance?: boolean
   onSuccess?: (result: PedidoEstadoResponse) => void
 }
 
@@ -31,10 +34,15 @@ export function OrderStateActions({
   pedidoId,
   estadoActual,
   roles,
+  formaPagoCodigo,
+  isOwner = false,
+  allowAdvance = true,
   onSuccess,
 }: OrderStateActionsProps) {
-  const advanceAction = advanceActionFor(estadoActual, roles)
-  const cancelAllowed = canCancel(estadoActual, roles)
+  const advanceAction = allowAdvance
+    ? advanceActionFor(estadoActual, roles, formaPagoCodigo)
+    : null
+  const cancelAllowed = canCancel(estadoActual, roles, { isOwner })
   const mutation = useAvanzarEstado(pedidoId)
   const motiveId = useId()
   const [modal, setModal] = useState<ModalKind>(null)

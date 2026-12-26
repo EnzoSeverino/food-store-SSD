@@ -46,6 +46,8 @@ function exclusionLabel(item: OrderItem): string | null {
 
 export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
   const navigate = useNavigate()
+  const canGoToPayment =
+    pedido.forma_pago_codigo === 'MERCADOPAGO' && pedido.estado_codigo === 'PENDIENTE'
 
   const handleGoToPayment = () => {
     usePaymentStore.getState().startCheckout(pedido.id)
@@ -132,9 +134,11 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Button type="button" onClick={handleGoToPayment}>
-          Ir a pagar
-        </Button>
+        {canGoToPayment ? (
+          <Button type="button" onClick={handleGoToPayment}>
+            Ir a pagar
+          </Button>
+        ) : null}
         <Button type="button" variant="secondary" onClick={handleViewDetail}>
           Ver detalle del pedido
         </Button>

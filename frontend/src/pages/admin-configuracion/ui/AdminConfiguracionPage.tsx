@@ -22,16 +22,17 @@ export function AdminConfiguracionPage() {
   const { data, isLoading, isError, error } = useConfiguracion()
   const updateMutation = useUpdateConfiguracion()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [isDirty, setIsDirty] = useState(false)
   const [saveError, setSaveError] = useState<ConfigErrorView>(EMPTY_ERRORS)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const items = data?.items ?? []
 
   useEffect(() => {
-    if (data) {
+    if (data && !isDirty) {
       setDrafts(draftsFrom(data.items))
     }
-  }, [data])
+  }, [data, isDirty])
 
   const clientErrors: Record<string, string> = {}
   for (const item of items) {
@@ -49,6 +50,7 @@ export function AdminConfiguracionPage() {
   const loadError = mapConfigError(error).form
 
   function handleChange(clave: string, value: string) {
+    setIsDirty(true)
     setDrafts((current) => ({ ...current, [clave]: value }))
     setSuccessMessage(null)
     setSaveError(EMPTY_ERRORS)
@@ -65,7 +67,9 @@ export function AdminConfiguracionPage() {
     setSaveError(EMPTY_ERRORS)
 
     try {
-      await updateMutation.mutateAsync(payload)
+      const response = await updateMutation.mutateAsync(payload)
+      setDrafts(draftsFrom(response.items))
+      setIsDirty(false)
       setSuccessMessage(CONFIG_SAVED_MESSAGE)
     } catch (submitError) {
       setSaveError(mapConfigError(submitError, payload))

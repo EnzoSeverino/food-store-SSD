@@ -3,15 +3,16 @@
 import {
   createProduct,
   deleteProduct,
+  getManagementProduct,
+  getManagementProducts,
   getProduct,
   getProducts,
+  queryKeys,
   replaceProductCategories,
   replaceProductIngredients,
   updateProduct,
   updateProductAvailability,
   updateProductStock,
-  type ManagementProductDetail,
-  type ManagementProductSummary,
   type ProductCategoriesReplacePayload,
   type ProductCreatePayload,
   type ProductIngredientsReplacePayload,
@@ -22,40 +23,71 @@ import {
   type PublicProductSummary,
 } from '@/shared/api'
 
-export const PRODUCTS_QUERY_KEY = ['productos'] as const
+export const PRODUCTS_QUERY_KEY = queryKeys.productos.all
 
-export function productsListQuery<T = PublicProductSummary>(params: ProductListParams = {}) {
+export interface ProductsQueryOptions {
+  enabled?: boolean
+}
+
+export function productsListQuery(params: ProductListParams = {}) {
   return queryOptions({
-    queryKey: [...PRODUCTS_QUERY_KEY, 'list', params] as const,
-    queryFn: () => getProducts<T>(params),
+    queryKey: queryKeys.productos.public.list(params),
+    queryFn: () => getProducts<PublicProductSummary>(params),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })
 }
 
-export function productDetailQuery<T = PublicProductDetail>(id: number, incluirEliminados = false) {
+export function productDetailQuery(id: number) {
   return queryOptions({
-    queryKey: [...PRODUCTS_QUERY_KEY, 'detail', id, { incluirEliminados }] as const,
-    queryFn: () => getProduct<T>(id, { incluir_eliminados: incluirEliminados }),
+    queryKey: queryKeys.productos.public.detail(id),
+    queryFn: () => getProduct<PublicProductDetail>(id),
     enabled: Number.isInteger(id) && id > 0,
     staleTime: 30_000,
   })
 }
 
-export function useProducts(params: ProductListParams = {}) {
-  return useQuery(productsListQuery<PublicProductSummary>(params))
+export function managementProductsListQuery(params: ProductListParams = {}) {
+  return queryOptions({
+    queryKey: queryKeys.productos.management.list(params),
+    queryFn: () => getManagementProducts(params),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  })
 }
 
-export function useManagementProducts(params: ProductListParams = {}) {
-  return useQuery(productsListQuery<ManagementProductSummary>(params))
+export function managementProductDetailQuery(id: number, incluirEliminados = false) {
+  return queryOptions({
+    queryKey: queryKeys.productos.management.detail(id, incluirEliminados),
+    queryFn: () => getManagementProduct(id, { incluir_eliminados: incluirEliminados }),
+    enabled: Number.isInteger(id) && id > 0,
+    staleTime: 30_000,
+  })
 }
 
-export function useProduct(id: number, incluirEliminados = false) {
-  return useQuery(productDetailQuery<PublicProductDetail>(id, incluirEliminados))
+export function useProducts(params: ProductListParams = {}, options: ProductsQueryOptions = {}) {
+  return useQuery({
+    ...productsListQuery(params),
+    enabled: options.enabled ?? true,
+  })
+}
+
+export function useManagementProducts(
+  params: ProductListParams = {},
+  options: ProductsQueryOptions = {},
+) {
+  return useQuery({
+    ...managementProductsListQuery(params),
+    enabled: options.enabled ?? true,
+  })
+}
+
+export function useProduct(id: number) {
+  return useQuery(productDetailQuery(id))
 }
 
 export function useManagementProduct(id: number, incluirEliminados = false) {
-  return useQuery(productDetailQuery<ManagementProductDetail>(id, incluirEliminados))
+  return useQuery(managementProductDetailQuery(id, incluirEliminados))
 }
 
 function invalidateProducts(queryClient: ReturnType<typeof useQueryClient>) {

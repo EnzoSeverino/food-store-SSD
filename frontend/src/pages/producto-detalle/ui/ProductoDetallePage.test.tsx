@@ -103,7 +103,7 @@ describe('ProductoDetallePage', () => {
     expect(items[0]).toMatchObject({
       productoId: 1,
       cantidad: 2,
-      personalizacion: { exclusiones: [11] },
+      personalizacion: { exclusiones: [11], exclusionesNombres: { 11: 'Tomate' } },
     })
   })
 

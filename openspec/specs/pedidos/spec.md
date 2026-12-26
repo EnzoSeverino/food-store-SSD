@@ -156,15 +156,19 @@ The checkout MUST call order creation only when the user confirms the summary. `
 
 ### Requirement: Order confirmation screen
 
-After a successful creation, the checkout SHALL show a confirmation screen with the order number, item summary, total, delivery address snapshot, and status `PENDIENTE - Esperando pago`. It MUST include an action to go to payment and an action to view the order detail.
+After a successful creation, the checkout SHALL show a confirmation screen with the order number, item summary, total, delivery address snapshot, and status `PENDIENTE - Esperando pago`. It MUST always include an action to view the order detail, and MUST include the `"Ir a pagar"` action only when `forma_pago_codigo === 'MERCADOPAGO'` and `estado_codigo === 'PENDIENTE'`.
 
 #### Scenario: Confirmation content
 - **WHEN** an order is created successfully
 - **THEN** the confirmation shows the order number, each item with quantity and snapshot price, the total, the address snapshot and the status `PENDIENTE - Esperando pago`
 
-#### Scenario: Post-confirmation actions
-- **WHEN** the user is on the confirmation screen
+#### Scenario: Post-confirmation actions for MercadoPago pending order
+- **WHEN** the user is on the confirmation screen for a `PENDIENTE` `MERCADOPAGO` order
 - **THEN** a "Ir a pagar" action navigates to the payment route for that order and a "Ver detalle del pedido" action navigates to the order detail route
+
+#### Scenario: No payment action for cash, transfer, or non-pending orders
+- **WHEN** the user is on the confirmation screen for an `EFECTIVO` or `TRANSFERENCIA` order, or a rehydrated order that is no longer `PENDIENTE`
+- **THEN** `"Ir a pagar"` is not shown and `"Ver detalle del pedido"` remains available
 
 ### Requirement: Checkout entry point from cart
 

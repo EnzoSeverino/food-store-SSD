@@ -1,15 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ApiError,
+  avanzarEstado,
   getPedido,
   type HistorialEstadoPedido,
   type PedidoDetailResponse,
 } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
+import { useAuthStore } from '@/shared/stores/auth-store'
 
 import { PedidoDetallePage } from './PedidoDetallePage'
 
@@ -18,6 +21,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     getPedido: vi.fn(),
+    avanzarEstado: vi.fn(),
   }
 })
 
@@ -26,6 +30,7 @@ function price(value: number): string {
 }
 
 const mockedGetPedido = vi.mocked(getPedido)
+const mockedAvanzarEstado = vi.mocked(avanzarEstado)
 
 const pendingEntry: HistorialEstadoPedido = {
   id: 1,
@@ -293,5 +298,72 @@ describe('PedidoDetallePage', () => {
     await screen.findByRole('heading', { name: 'Pedido #15' })
     const section = screen.getByRole('region', { name: 'Estado del pago' })
     expect(within(section).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('allows the owning CLIENT to cancel a PENDIENTE order with a motive', async () => {
+    useAuthStore.getState().login(
+      { accessToken: 'tok-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['CLIENT'] },
+    )
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    mockedAvanzarEstado.mockResolvedValue({
+      id: 15,
+      estado_codigo: 'CANCELADO',
+      total: 2550,
+      created_at: detail.created_at,
+      updated_at: '2026-12-21T12:10:00Z',
+    })
+    const user = userEvent.setup()
+    renderAt()
+
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    await user.click(screen.getByRole('button', { name: 'Cancelar pedido' }))
+    await user.type(screen.getByLabelText('Motivo de cancelación'), 'Pedí por error')
+    await user.click(screen.getByRole('button', { name: 'Confirmar cancelación' }))
+
+    await waitFor(() =>
+      expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, {
+        nuevo_estado: 'CANCELADO',
+        motivo: 'Pedí por error',
+      }),
+    )
+    useAuthStore.getState().logout()
+  })
+
+  it('hides cancel action for non-owners or non-PENDIENTE orders', async () => {
+    useAuthStore.getState().login(
+      { accessToken: 'tok-2' },
+      { id: 99, nombre: 'Other', email: 'other@example.com', roles: ['CLIENT'] },
+    )
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    const { unmount } = renderAt()
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument()
+    unmount()
+
+    useAuthStore.getState().login(
+      { accessToken: 'tok-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['CLIENT'] },
+    )
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'CONFIRMADO',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    renderAt()
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument()
+    useAuthStore.getState().logout()
   })
 })

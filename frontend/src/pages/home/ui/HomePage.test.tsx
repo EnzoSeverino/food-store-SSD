@@ -116,4 +116,42 @@ describe('HomePage catalog', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar los productos')
   })
+
+  it('does not fetch products when price range is invalid', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza Margarita')
+
+    await user.type(screen.getByLabelText('Precio mín.'), '500')
+    await waitFor(() =>
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ precio_min: 500 }),
+      ),
+    )
+    mockedGetProducts.mockClear()
+
+    await user.type(screen.getByLabelText('Precio máx.'), '100')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El rango de precios no es válido.')
+    expect(mockedGetProducts).not.toHaveBeenCalled()
+  })
+
+  it('sorts excluded allergen ids before serializing excluir_alergenos', async () => {
+    mockedGetCatalogAllergens.mockResolvedValue([
+      { id: 9, nombre: 'Gluten' },
+      { id: 2, nombre: 'Lácteos' },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza Margarita')
+
+    await user.click(screen.getByLabelText('Gluten'))
+    await user.click(screen.getByLabelText('Lácteos'))
+
+    await waitFor(() => {
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ excluir_alergenos: '2,9', skip: 0 }),
+      )
+    })
+  })
 })

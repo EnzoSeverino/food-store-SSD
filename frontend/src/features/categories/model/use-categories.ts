@@ -4,11 +4,12 @@ import {
   createCategory,
   deleteCategory,
   getCategories,
+  queryKeys,
   updateCategory,
   type CategoryPayload,
 } from '@/shared/api'
 
-export const CATEGORIES_QUERY_KEY = ['categorias'] as const
+export const CATEGORIES_QUERY_KEY = queryKeys.categorias.all
 
 export const categoriesQuery = queryOptions({
   queryKey: CATEGORIES_QUERY_KEY,
@@ -20,12 +21,19 @@ export function useCategories() {
   return useQuery(categoriesQuery)
 }
 
+async function invalidateCategoryQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
+  ])
+}
+
 export function useCreateCategory() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: CategoryPayload) => createCategory(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY })
+      await invalidateCategoryQueries(queryClient)
     },
   })
 }
@@ -36,7 +44,7 @@ export function useUpdateCategory() {
     mutationFn: ({ id, payload }: { id: number; payload: CategoryPayload }) =>
       updateCategory(id, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY })
+      await invalidateCategoryQueries(queryClient)
     },
   })
 }
@@ -46,7 +54,7 @@ export function useDeleteCategory() {
   return useMutation({
     mutationFn: (id: number) => deleteCategory(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY })
+      await invalidateCategoryQueries(queryClient)
     },
   })
 }

@@ -41,14 +41,18 @@ export function AddToCartControl({ product }: AddToCartControlProps) {
 
     setQuantityError(null)
 
-    const exclusiones = removableIngredients
-      .filter((ingredient) => excluded.includes(ingredient.id))
-      .map((ingredient) => ingredient.id)
+    const selectedIngredients = removableIngredients.filter((ingredient) =>
+      excluded.includes(ingredient.id),
+    )
+    const exclusiones = selectedIngredients.map((ingredient) => ingredient.id)
+    const exclusionesNombres = Object.fromEntries(
+      selectedIngredients.map((ingredient) => [ingredient.id, ingredient.nombre]),
+    )
 
     addItem(
       cartProductFromDetail(product),
       parsedQuantity,
-      exclusiones.length > 0 ? { exclusiones } : null,
+      exclusiones.length > 0 ? { exclusiones, exclusionesNombres } : null,
     )
     pushToast({ message: `${product.nombre} se agregó al carrito.`, variant: 'success' })
   }

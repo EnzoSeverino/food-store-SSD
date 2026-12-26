@@ -59,6 +59,17 @@ describe('CartItemRow', () => {
     ).toBeInTheDocument()
   })
 
+  it('displays ingredient names when exclusions carry metadata', () => {
+    useCartStore.getState().addItem(pizza, 1, {
+      exclusiones: [10, 11],
+      exclusionesNombres: { 10: 'Mozzarella', 11: 'Tomate' },
+    })
+    render(<CartHarness />)
+
+    const row = screen.getAllByRole('listitem')[0]
+    expect(within(row).getByText('Exclusiones: Mozzarella, Tomate')).toBeInTheDocument()
+  })
+
   it('updates the quantity with the increment and decrement controls', async () => {
     const actor = userEvent.setup()
     seed()
