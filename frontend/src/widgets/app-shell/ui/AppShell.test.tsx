@@ -84,14 +84,16 @@ beforeEach(() => {
 })
 
 describe('AppShell anonymous navigation', () => {
-  it('shows only the anonymous options without identity or logout', () => {
+  it('shows only the anonymous options without identity, profile or logout', () => {
     renderShell({ authenticated: false })
 
     expect(screen.getByRole('link', { name: 'Catálogo' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mi Perfil' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Menú' })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-shell-variant="topbar"]')).toBeInTheDocument()
 
     for (const label of [
       'Productos',
@@ -109,20 +111,29 @@ describe('AppShell anonymous navigation', () => {
 })
 
 describe('AppShell role navigation', () => {
-  it.each<{ role: Role; labels: string[] }>([
+  it.each<{ role: Role; variant: 'topbar' | 'sidebar'; labels: string[] }>([
     {
       role: 'CLIENT',
-      labels: ['Catálogo', 'Mi Carrito', 'Mis Pedidos', 'Mi Perfil', 'Mis Direcciones'],
+      variant: 'topbar',
+      labels: ['Catálogo', 'Mi Carrito', 'Mis Pedidos', 'Mis Direcciones'],
     },
-    { role: 'STOCK', labels: ['Productos', 'Categorías', 'Ingredientes', 'Stock'] },
-    { role: 'PEDIDOS', labels: ['Panel de Pedidos'] },
+    {
+      role: 'STOCK',
+      variant: 'sidebar',
+      labels: ['Productos', 'Categorías', 'Ingredientes', 'Stock'],
+    },
+    {
+      role: 'PEDIDOS',
+      variant: 'sidebar',
+      labels: ['Panel de Pedidos'],
+    },
     {
       role: 'ADMIN',
+      variant: 'sidebar',
       labels: [
         'Catálogo',
         'Mi Carrito',
         'Mis Pedidos',
-        'Mi Perfil',
         'Mis Direcciones',
         'Productos',
         'Categorías',
@@ -134,15 +145,34 @@ describe('AppShell role navigation', () => {
         'Configuración',
       ],
     },
-  ])('renders the $role menu', ({ role, labels }) => {
+  ])('renders the $role menu in the $variant shell with a single Mi Perfil link', ({ role, variant, labels }) => {
     renderShell({ roles: [role] })
+
+    expect(document.querySelector(`[data-shell-variant="${variant}"]`)).toBeInTheDocument()
 
     for (const label of labels) {
       expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
     }
 
+    const profileLinks = screen.getAllByRole('link', { name: 'Mi Perfil' })
+    expect(profileLinks).toHaveLength(1)
+    expect(profileLinks[0]).toHaveAttribute('href', '/perfil')
+
     expect(screen.getByText('Ada')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+  })
+
+  it('uses the sidebar shell for mixed CLIENT + PEDIDOS roles', () => {
+    renderShell({ roles: ['CLIENT', 'PEDIDOS'] })
+
+    expect(document.querySelector('[data-shell-variant="sidebar"]')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Mi Perfil' })).toHaveLength(1)
+  })
+
+  it('marks Mi Perfil in UserMenu as current page when on /perfil', () => {
+    renderShell({ roles: ['STOCK'], path: '/perfil' })
+
+    expect(screen.getByRole('link', { name: 'Mi Perfil' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('announces the active option as the current page', () => {

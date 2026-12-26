@@ -1,7 +1,8 @@
+import { AlertTriangle } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom'
 
-import { Button, buttonVariants } from '@/shared/ui'
+import { Button, buttonVariants, Card, PageContainer } from '@/shared/ui'
 
 interface ErrorFallbackViewProps {
   title?: string
@@ -27,31 +28,38 @@ function ErrorFallbackView({
   }
 
   return (
-    <section
-      role="alert"
-      className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center"
-    >
-      <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-      <p className="mt-3 text-sm text-slate-600">{description}</p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Button type="button" onClick={handleReload}>
-          Recargar página
-        </Button>
-        {onReset ? (
-          <a
-            href={homeHref}
-            onClick={onReset}
-            className={buttonVariants('secondary')}
-          >
-            Volver al inicio
-          </a>
-        ) : (
-          <Link to={homeHref} className={buttonVariants('secondary')}>
-            Volver al inicio
-          </Link>
-        )}
-      </div>
-    </section>
+    <PageContainer size="sm" className="flex min-h-[60vh] items-center justify-center py-16">
+      <Card role="alert" padding="lg" className="flex w-full flex-col items-center text-center">
+        <div
+          aria-hidden="true"
+          className="inline-flex size-14 items-center justify-center rounded-full border border-danger-200 bg-danger-50 text-danger-700"
+        >
+          <AlertTriangle className="size-7" />
+        </div>
+        <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink">
+          {title}
+        </h1>
+        <p className="mt-2 max-w-sm text-sm text-ink-muted">{description}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button type="button" onClick={handleReload}>
+            Recargar página
+          </Button>
+          {onReset ? (
+            <a
+              href={homeHref}
+              onClick={onReset}
+              className={buttonVariants('secondary')}
+            >
+              Volver al inicio
+            </a>
+          ) : (
+            <Link to={homeHref} className={buttonVariants('secondary')}>
+              Volver al inicio
+            </Link>
+          )}
+        </div>
+      </Card>
+    </PageContainer>
   )
 }
 

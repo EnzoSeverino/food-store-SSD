@@ -8,23 +8,33 @@ Define cómo el shell de la aplicación presenta la navegación disponible segú
 
 ### Requirement: Shell persistente en todas las rutas
 
-Cada ruta de la aplicación SHALL renderizarse dentro de un shell común que expone el nombre de la aplicación, la navegación correspondiente a la sesión y el contenido de la página. La navegación SHALL permanecer montada durante la navegación interna.
+Cada ruta de la aplicación SHALL renderizarse dentro de un shell común que expone el nombre de la aplicación, una cabecera (`banner`) persistente, la navegación correspondiente a la sesión y el contenido de la página. La navegación SHALL permanecer montada durante la navegación interna.
+
+El shell SHALL adoptar una de dos variantes de layout según los roles de la sesión:
+- **Variante `topbar`:** para visitantes anónimos y usuarios cuyo único rol sea `CLIENT`, con barra superior fija de `64px` y contenedor centrado `max-w-7xl`.
+- **Variante `sidebar`:** para usuarios que posean alguno de los roles `STOCK`, `PEDIDOS` o `ADMIN`, con barra lateral izquierda fija de `240px` en escritorio (colapsable en móvil) acompañada de una barra superior utilitaria de `64px`.
 
 #### Scenario: Ruta pública
 
 - **WHEN** se visita `/`, `/login` o `/register`
-- **THEN** la página se renderiza dentro del shell y la navegación visible es la anónima
+- **THEN** la página se renderiza dentro del shell en variante `topbar` y la navegación visible es la anónima
 
-#### Scenario: Ruta privada
+#### Scenario: Ruta privada CLIENT
 
-- **GIVEN** una sesión activa
+- **GIVEN** una sesión activa cuyo único rol es `CLIENT`
 - **WHEN** se visita una ruta privada
-- **THEN** la página se renderiza dentro del shell y la navegación visible corresponde a los roles del usuario
+- **THEN** la página se renderiza dentro del shell en variante `topbar` y la navegación visible corresponde al rol `CLIENT`
+
+#### Scenario: Ruta privada Operaciones o Admin
+
+- **GIVEN** una sesión activa que incluye `STOCK`, `PEDIDOS` o `ADMIN`
+- **WHEN** se visita cualquier ruta
+- **THEN** la página se renderiza dentro del shell en variante `sidebar` con navegación vertical fija de `240px` en escritorio
 
 #### Scenario: Ruta desconocida
 
 - **WHEN** se visita una ruta inexistente
-- **THEN** la página 404 se renderiza dentro del shell conservando la navegación de la sesión actual
+- **THEN** la página 404 se renderiza dentro del shell conservando la navegación de la sesión actual y su CTA `"Volver al inicio"` dirige al inicio correspondiente a los roles activos
 
 #### Scenario: Navegación interna
 
@@ -52,27 +62,27 @@ Con sesión iniciada, el shell SHALL mostrar las opciones de cada rol y la unió
 #### Scenario: Rol CLIENT
 
 - **GIVEN** un usuario autenticado cuyo único rol es `CLIENT`
-- **THEN** la navegación muestra Catálogo, Mi Carrito, Mis Pedidos, Mi Perfil y Mis Direcciones
+- **THEN** la navegación principal muestra Catálogo, Mi Carrito, Mis Pedidos y Mis Direcciones
 
 #### Scenario: Rol STOCK
 
 - **GIVEN** un usuario autenticado cuyo único rol es `STOCK`
-- **THEN** la navegación muestra Productos, Categorías, Ingredientes y Stock
+- **THEN** la navegación principal muestra Productos, Categorías, Ingredientes y Stock
 
 #### Scenario: Rol PEDIDOS
 
 - **GIVEN** un usuario autenticado cuyo único rol es `PEDIDOS`
-- **THEN** la navegación muestra Panel de Pedidos
+- **THEN** la navegación principal muestra Panel de Pedidos
 
 #### Scenario: Rol ADMIN
 
 - **GIVEN** un usuario autenticado cuyo único rol es `ADMIN`
-- **THEN** la navegación muestra todas las opciones de CLIENT, STOCK y PEDIDOS más Usuarios, Métricas y Configuración
+- **THEN** la navegación principal muestra todas las opciones de CLIENT, STOCK y PEDIDOS más Usuarios, Métricas y Configuración
 
 #### Scenario: Roles múltiples
 
 - **GIVEN** un usuario autenticado con roles `CLIENT` y `PEDIDOS`
-- **THEN** la navegación muestra la unión de las opciones de ambos roles, sin duplicados
+- **THEN** la navegación principal muestra la unión de las opciones de ambos roles, sin duplicados
 
 ### Requirement: Orientación y accesibilidad del menú
 
@@ -90,13 +100,19 @@ La opción que corresponde a la ruta actual SHALL distinguirse visualmente y anu
 
 ### Requirement: Identidad y cierre de sesión en el shell
 
-Con sesión iniciada, el shell SHALL mostrar el nombre del usuario y una acción de cierre de sesión. El cierre de sesión SHALL revocar el refresh token, limpiar la sesión local aunque la revocación falle, descartar los datos de servidor en caché y llevar al catálogo público.
+Con sesión iniciada, el shell SHALL mostrar en el área de usuario el nombre del usuario, un enlace directo `"Mi Perfil"` hacia `/perfil` (disponible de forma uniforme para todos los roles autenticados, incluidos `STOCK` y `PEDIDOS`, sin duplicarlo en la navegación principal) y una acción de cierre de sesión. El cierre de sesión SHALL revocar el refresh token, limpiar la sesión local aunque la revocación falle, descartar los datos de servidor en caché y llevar al catálogo público.
 
 #### Scenario: Identidad visible
 
 - **GIVEN** una sesión activa
 - **WHEN** se observa el shell
-- **THEN** aparece el nombre del usuario autenticado
+- **THEN** aparece el nombre del usuario autenticado y el enlace `"Mi Perfil"` hacia `/perfil`
+
+#### Scenario: Acceso a Mi Perfil para roles operativos
+
+- **GIVEN** una sesión activa con rol `STOCK` o `PEDIDOS`
+- **WHEN** se observa el shell
+- **THEN** el área de usuario ofrece un único enlace `"Mi Perfil"` hacia `/perfil`
 
 #### Scenario: Logout exitoso
 

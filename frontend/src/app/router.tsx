@@ -26,9 +26,9 @@ import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
 
 /**
- * `/perfil` and `/direcciones` are reachable by any authenticated user. The menu
- * shows them for CLIENT/ADMIN, but the route stays auth-only to avoid blocking a
- * legitimate authenticated user and to match the ownership model.
+ * `/perfil` and `/direcciones` are reachable by any authenticated user. `/perfil`
+ * is exposed uniformly via UserMenu for all roles; `/direcciones` stays in the
+ * CLIENT/ADMIN navigation group.
  */
 const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil', '/direcciones'])
 const PUBLIC_NAV_PATHS = new Set(['/'])

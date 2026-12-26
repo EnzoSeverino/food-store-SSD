@@ -8,6 +8,7 @@ import {
   isItemVisible,
   navGroupsForRoles,
   navItemForPath,
+  shellVariantForRoles,
 } from '@/shared/config/navigation'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { useUiStore } from '@/shared/stores/ui-store'
@@ -26,6 +27,7 @@ export function AppShellLayout() {
   const openCartDrawer = useUiStore((state) => state.openCartDrawer)
   const cartItemCount = useCartItemCount()
   const groups = useMemo(() => navGroupsForRoles(user?.roles ?? []), [user?.roles])
+  const variant = user ? shellVariantForRoles(user.roles) : 'topbar'
   const homePath = user ? homePathForRoles(user.roles) : '/'
   const cartNavItem = navItemForPath('/carrito')
   const showCart =
@@ -57,6 +59,7 @@ export function AppShellLayout() {
       groups={groups}
       isAuthenticated={isAuthenticated}
       user={user}
+      variant={variant}
       homePath={homePath}
       sidebarOpen={sidebarOpen}
       onToggleSidebar={toggleSidebar}

@@ -6,6 +6,7 @@ import {
   isItemVisible,
   navGroupsForRoles,
   navItemForPath,
+  shellVariantForRoles,
 } from '@/shared/config/navigation'
 import type { Role } from '@/shared/stores/auth-store'
 
@@ -18,12 +19,11 @@ function groupIdsFor(roles: Role[]): string[] {
 }
 
 describe('navigation matrix', () => {
-  it('gives CLIENT exactly its five options', () => {
+  it('gives CLIENT exactly its four navigation options (Mi Perfil lives in UserMenu)', () => {
     expect(labelsFor(['CLIENT'])).toEqual([
       'Catálogo',
       'Mi Carrito',
       'Mis Pedidos',
-      'Mi Perfil',
       'Mis Direcciones',
     ])
     expect(groupIdsFor(['CLIENT'])).toEqual(['cliente'])
@@ -44,7 +44,6 @@ describe('navigation matrix', () => {
       'Catálogo',
       'Mi Carrito',
       'Mis Pedidos',
-      'Mi Perfil',
       'Mis Direcciones',
       'Productos',
       'Categorías',
@@ -65,7 +64,6 @@ describe('navigation matrix', () => {
       'Catálogo',
       'Mi Carrito',
       'Mis Pedidos',
-      'Mi Perfil',
       'Mis Direcciones',
       'Panel de Pedidos',
     ])
@@ -128,5 +126,19 @@ describe('homePathForRoles', () => {
     expect(homePathForRoles(['PEDIDOS', 'STOCK'])).toBe('/gestion/productos')
     expect(homePathForRoles(['STOCK', 'ADMIN'])).toBe('/admin/metricas')
     expect(homePathForRoles(['CLIENT', 'STOCK', 'PEDIDOS', 'ADMIN'])).toBe('/admin/metricas')
+  })
+})
+
+describe('shellVariantForRoles', () => {
+  it('uses topbar for anonymous and pure CLIENT sessions', () => {
+    expect(shellVariantForRoles([])).toBe('topbar')
+    expect(shellVariantForRoles(['CLIENT'])).toBe('topbar')
+  })
+
+  it('uses sidebar for STOCK, PEDIDOS, ADMIN and mixed sessions', () => {
+    expect(shellVariantForRoles(['STOCK'])).toBe('sidebar')
+    expect(shellVariantForRoles(['PEDIDOS'])).toBe('sidebar')
+    expect(shellVariantForRoles(['ADMIN'])).toBe('sidebar')
+    expect(shellVariantForRoles(['CLIENT', 'PEDIDOS'])).toBe('sidebar')
   })
 })

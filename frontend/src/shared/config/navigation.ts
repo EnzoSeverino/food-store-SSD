@@ -1,5 +1,7 @@
 import type { Role } from '@/shared/stores/auth-store'
 
+export type ShellVariant = 'topbar' | 'sidebar'
+
 export interface NavItem {
   id: string
   label: string
@@ -30,7 +32,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'catalogo', label: 'Catálogo', path: '/', roles: CLIENT_ROLES },
       { id: 'carrito', label: 'Mi Carrito', path: '/carrito', roles: CLIENT_ROLES },
       { id: 'pedidos', label: 'Mis Pedidos', path: '/pedidos', roles: CLIENT_ROLES },
-      { id: 'perfil', label: 'Mi Perfil', path: '/perfil', roles: CLIENT_ROLES },
       { id: 'direcciones', label: 'Mis Direcciones', path: '/direcciones', roles: CLIENT_ROLES },
     ],
   },
@@ -77,6 +78,12 @@ const HOME_PRIORITY: Array<{ role: Role; path: string }> = [
   { role: 'PEDIDOS', path: '/gestion/pedidos' },
   { role: 'CLIENT', path: '/' },
 ]
+
+const SIDEBAR_ROLES: Role[] = ['STOCK', 'PEDIDOS', 'ADMIN']
+
+export function shellVariantForRoles(roles: Role[]): ShellVariant {
+  return roles.some((role) => SIDEBAR_ROLES.includes(role)) ? 'sidebar' : 'topbar'
+}
 
 export function homePathForRoles(roles: Role[]): string {
   const match = HOME_PRIORITY.find((entry) => roles.includes(entry.role))
