@@ -6,9 +6,9 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700',
-  secondary: 'border border-slate-300 bg-white text-slate-900 hover:bg-slate-100',
-  ghost: 'bg-transparent text-slate-700 hover:bg-slate-100',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  secondary: 'border border-border-strong bg-surface text-ink hover:bg-surface-muted',
+  ghost: 'bg-transparent text-ink-muted hover:bg-surface-muted hover:text-ink',
+  danger: 'bg-danger-600 text-white hover:bg-danger-700',
 }
 
 const sizes: Record<ButtonSize, string> = {
@@ -17,7 +17,10 @@ const sizes: Record<ButtonSize, string> = {
   lg: 'h-11 px-6 text-base',
 }
 
-export function buttonVariants(variant: ButtonVariant = 'primary', size: ButtonSize = 'md'): string {
+export function buttonVariants(
+  variant: ButtonVariant = 'primary',
+  size: ButtonSize = 'md',
+): string {
   return `${base} ${variants[variant]} ${sizes[size]}`
 }
 

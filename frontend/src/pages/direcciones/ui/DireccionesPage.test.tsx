@@ -1,9 +1,11 @@
 ﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { routes } from '@/app/router'
+import { deleteAddress } from '@/shared/api'
 import { useAuthStore, type Role } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -66,5 +68,24 @@ describe('Mis direcciones route', () => {
     expect(await screen.findByText(/Av. Siempre Viva 742/)).toBeInTheDocument()
     expect(screen.getByText('Predeterminada')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Agregar dirección' })).toBeInTheDocument()
+  })
+
+  it('opens an accessible ConfirmDialog instead of window.confirm when deleting an address', async () => {
+    const user = userEvent.setup()
+    const mockedDelete = vi.mocked(deleteAddress).mockResolvedValueOnce(undefined)
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    signInWith(['CLIENT'])
+    renderAt('/direcciones')
+
+    await screen.findByText(/Av. Siempre Viva 742/)
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+    expect(confirmSpy).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('dialog', { name: 'Eliminar dirección' })
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+
+    expect(mockedDelete).toHaveBeenCalledWith(1)
+    expect(await screen.findByRole('status')).toHaveTextContent('Dirección eliminada.')
+    confirmSpy.mockRestore()
   })
 })

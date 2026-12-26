@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define el estado que el cliente conserva entre recargas (carrito y preferencia de tema) y el que debe vivir solo en memoria (sesión y avisos), con acciones, derivaciones y límites deterministas.
+Define el estado que el cliente conserva entre recargas (carrito) y el que debe vivir solo en memoria (sesión, estado de interfaz y avisos), con acciones, derivaciones y límites deterministas. La interfaz v2 opera en modo claro único (light-only).
 
 ## Requirements
 
@@ -153,25 +153,20 @@ La personalización de una línea SHALL conservar exclusiones y nota. La identid
 - **WHEN** no hay líneas
 - **THEN** `totalItems` y `totalPrice` devuelven 0
 
-### Requirement: Preferencias de interfaz
+### Requirement: Estado de interfaz light-only en memoria
 
-Solo `theme` SHALL persistirse, bajo la clave `food-store-ui`. `sidebarOpen` y `toasts` MUST NOT persistirse. El tema inicial SHALL ser el persistido o, si no existe, el preferido por el sistema.
+La aplicación v2 SHALL operar exclusivamente en modo claro (light-only), alineada al Design System de Stitch. `sidebarOpen`, `cartDrawerOpen` y `toasts` MUST NOT persistirse en `localStorage` ni `sessionStorage`. Cualquier entrada legacy `localStorage["food-store-ui"]` SHALL eliminarse al inicializar.
 
-#### Scenario: Tema persistido
+#### Scenario: Sin persistencia de UI ni tema oscuro
 
-- **WHEN** se cambia el tema y se recarga la aplicación
-- **THEN** el tema cambia a la vez en el store y en la raíz del documento
+- **WHEN** se abre la barra lateral, se abre el drawer del carrito o se agrega un toast y se recarga la aplicación
+- **THEN** la barra lateral y el drawer vuelven a cerrados, no hay toasts y `localStorage["food-store-ui"]` no existe
 
-#### Scenario: Preferencia del sistema
+#### Scenario: Purga de entrada legacy de UI
 
-- **GIVEN** sin tema persistido y con el sistema en modo oscuro
-- **WHEN** arranca la aplicación
-- **THEN** el tema inicial es oscuro
-
-#### Scenario: Estado de UI no persistido
-
-- **WHEN** se abre la barra lateral o se agrega un toast y se recarga
-- **THEN** la barra lateral vuelve a cerrada y no hay toasts
+- **GIVEN** una clave legacy `food-store-ui` presente en `localStorage`
+- **WHEN** se inicializa el store de interfaz
+- **THEN** la clave `food-store-ui` es eliminada
 
 ### Requirement: Avisos no bloqueantes
 
@@ -193,6 +188,6 @@ Los componentes SHALL poder suscribirse a una porción del estado. Un cambio en 
 
 #### Scenario: Cambio aislado
 
-- **GIVEN** un componente suscrito solo a `theme`
+- **GIVEN** un componente suscrito solo a `sidebarOpen`
 - **WHEN** se agrega un toast
 - **THEN** el componente no vuelve a renderizar

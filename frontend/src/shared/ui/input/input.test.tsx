@@ -18,7 +18,7 @@ describe('Input', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription(/Formato inválido/)
-    expect(screen.getByText('Formato inválido')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Formato inválido')
     expect(screen.getByText('Usá tu correo corporativo')).toBeInTheDocument()
   })
 

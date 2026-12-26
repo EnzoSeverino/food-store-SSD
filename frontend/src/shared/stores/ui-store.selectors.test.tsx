@@ -6,11 +6,11 @@ import { resetStores } from '@/test/reset-stores'
 
 let renders = 0
 
-function ThemeLabel() {
-  const theme = useUiStore((state) => state.theme)
+function SidebarLabel() {
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen)
   renders += 1
 
-  return <span>{theme}</span>
+  return <span>{sidebarOpen ? 'open' : 'closed'}</span>
 }
 
 beforeEach(() => {
@@ -19,15 +19,15 @@ beforeEach(() => {
 })
 
 describe('uiStore selectors', () => {
-  it('does not re-render a component subscribed only to theme when a toast is added', () => {
-    render(<ThemeLabel />)
+  it('does not re-render a component subscribed only to sidebarOpen when a toast is added', () => {
+    render(<SidebarLabel />)
     const initialRenders = renders
 
     act(() => {
       useUiStore.getState().pushToast({ message: 'Aviso' })
     })
 
-    expect(screen.getByText('light')).toBeInTheDocument()
+    expect(screen.getByText('closed')).toBeInTheDocument()
     expect(renders).toBe(initialRenders)
   })
 })

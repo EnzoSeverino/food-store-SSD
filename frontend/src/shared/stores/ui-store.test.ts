@@ -1,40 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { UI_STORAGE_KEY, useUiStore } from '@/shared/stores/ui-store'
+import {
+  LEGACY_UI_STORAGE_KEY,
+  purgeLegacyUiStorage,
+  useUiStore,
+} from '@/shared/stores/ui-store'
 import { resetStores } from '@/test/reset-stores'
 
 const initialState = useUiStore.getInitialState()
 
-function stubMatchMedia(matches: boolean) {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  })
-}
-
-function persistedState(): Record<string, unknown> {
-  const raw = localStorage.getItem(UI_STORAGE_KEY)
-  return raw ? (JSON.parse(raw) as { state: Record<string, unknown> }).state : {}
-}
-
 beforeEach(() => {
   localStorage.clear()
   useUiStore.setState(initialState, true)
-})
-
-afterEach(() => {
-  Reflect.deleteProperty(window, 'matchMedia')
-  vi.unstubAllGlobals()
 })
 
 describe('uiStore', () => {
@@ -64,72 +41,37 @@ describe('uiStore', () => {
     expect(useUiStore.getState().toasts.map((toast) => toast.id)).toEqual([second.id])
   })
 
-  it('persists only the theme', () => {
-    useUiStore.getState().setTheme('dark')
+  it('keeps sidebar, cart drawer and toasts strictly in memory without persisting to localStorage', () => {
     useUiStore.getState().setSidebarOpen(true)
+    useUiStore.getState().openCartDrawer()
     useUiStore.getState().pushToast({ message: 'Aviso' })
 
-    expect(persistedState()).toEqual({ theme: 'dark' })
+    expect(localStorage.getItem(LEGACY_UI_STORAGE_KEY)).toBeNull()
   })
 
-  it('opens and closes the cart drawer without persisting it', () => {
+  it('opens and closes the cart drawer and resets via resetStores', () => {
     useUiStore.getState().openCartDrawer()
     expect(useUiStore.getState().cartDrawerOpen).toBe(true)
-    expect(persistedState()).not.toHaveProperty('cartDrawerOpen')
 
     useUiStore.getState().closeCartDrawer()
     expect(useUiStore.getState().cartDrawerOpen).toBe(false)
-    expect(persistedState()).not.toHaveProperty('cartDrawerOpen')
-  })
 
-  it('resets the cart drawer state through resetStores', () => {
     useUiStore.getState().openCartDrawer()
-
     resetStores()
-
     expect(useUiStore.getState().cartDrawerOpen).toBe(false)
   })
 
-  it('rehydrates the persisted theme and starts without transient UI state', async () => {
-    useUiStore.getState().setTheme('dark')
-    useUiStore.getState().setSidebarOpen(true)
-    useUiStore.getState().pushToast({ message: 'Aviso' })
+  it('purges legacy food-store-ui entries on helper call and module initialization', async () => {
+    localStorage.setItem(LEGACY_UI_STORAGE_KEY, JSON.stringify({ state: { theme: 'dark' } }))
+    purgeLegacyUiStorage()
+    expect(localStorage.getItem(LEGACY_UI_STORAGE_KEY)).toBeNull()
+
+    localStorage.setItem(LEGACY_UI_STORAGE_KEY, JSON.stringify({ state: { theme: 'dark' } }))
     vi.resetModules()
-
-    const { useUiStore: reloaded } = await import('@/shared/stores/ui-store')
-
-    expect(reloaded.getState().theme).toBe('dark')
-    expect(reloaded.getState().sidebarOpen).toBe(false)
-    expect(reloaded.getState().toasts).toEqual([])
-  })
-
-  it('defaults to the dark system preference when nothing is persisted', async () => {
-    stubMatchMedia(true)
-    localStorage.clear()
-    vi.resetModules()
-
     const { useUiStore: fresh } = await import('@/shared/stores/ui-store')
 
-    expect(fresh.getState().theme).toBe('dark')
-  })
-
-  it('defaults to light when the system does not prefer dark', async () => {
-    stubMatchMedia(false)
-    localStorage.clear()
-    vi.resetModules()
-
-    const { useUiStore: fresh } = await import('@/shared/stores/ui-store')
-
-    expect(fresh.getState().theme).toBe('light')
-  })
-
-  it('toggles and sets the theme', () => {
-    useUiStore.getState().setTheme('light')
-
-    useUiStore.getState().toggleTheme()
-    expect(useUiStore.getState().theme).toBe('dark')
-
-    useUiStore.getState().toggleTheme()
-    expect(useUiStore.getState().theme).toBe('light')
+    expect(localStorage.getItem(LEGACY_UI_STORAGE_KEY)).toBeNull()
+    expect(fresh.getState().sidebarOpen).toBe(false)
+    expect(fresh.getState().toasts).toEqual([])
   })
 })

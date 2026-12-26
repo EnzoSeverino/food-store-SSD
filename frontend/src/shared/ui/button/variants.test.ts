@@ -10,9 +10,9 @@ import {
 
 const signature: Record<ButtonVariant, string> = {
   primary: 'bg-brand-600',
-  secondary: 'border border-slate-300',
+  secondary: 'border border-border-strong',
   ghost: 'bg-transparent',
-  danger: 'bg-red-600',
+  danger: 'bg-danger-600',
 }
 
 describe('buttonVariants', () => {

@@ -8,8 +8,9 @@ import {
   useSetPrincipalAddress,
   useUpdateAddress,
 } from '@/features/addresses'
+import type { Address } from '@/shared/api'
 import { formatAddress } from '@/shared/lib'
-import { Button } from '@/shared/ui'
+import { Button, ConfirmDialog } from '@/shared/ui'
 
 export function DireccionesPage() {
   const { data: addresses, isLoading, isError } = useAddresses()
@@ -20,6 +21,7 @@ export function DireccionesPage() {
 
   const [showCreate, setShowCreate] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Address | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -172,15 +174,10 @@ export function DireccionesPage() {
                     type="button"
                     variant="secondary"
                     disabled={busy}
-                    onClick={async () => {
-                      setActionError(null); setSuccessMessage(null)
-                      if (!window.confirm('¿Eliminar esta dirección?')) return
-                      try {
-                        await deleteMutation.mutateAsync(address.id)
-                        setSuccessMessage('Dirección eliminada.')
-                      } catch {
-                        setActionError('No se pudo eliminar la dirección.')
-                      }
+                    onClick={() => {
+                      setActionError(null)
+                      setSuccessMessage(null)
+                      setDeleteTarget(address)
                     }}
                   >
                     Eliminar
@@ -191,6 +188,32 @@ export function DireccionesPage() {
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        isOpen={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="Eliminar dirección"
+        description={
+          deleteTarget
+            ? `¿Seguro que querés eliminar "${formatAddress(deleteTarget)}"?`
+            : '¿Seguro que querés eliminar esta dirección?'
+        }
+        confirmLabel="Eliminar"
+        isPending={deleteMutation.isPending}
+        onConfirm={async () => {
+          if (!deleteTarget) return
+          setActionError(null)
+          setSuccessMessage(null)
+          try {
+            await deleteMutation.mutateAsync(deleteTarget.id)
+            setDeleteTarget(null)
+            setSuccessMessage('Dirección eliminada.')
+          } catch {
+            setDeleteTarget(null)
+            setActionError('No se pudo eliminar la dirección.')
+          }
+        }}
+      />
     </section>
   )
 }

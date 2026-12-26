@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { navGroupsForRoles } from '@/shared/config/navigation'
 import { useCartStore } from '@/shared/stores/cart-store'
-import { UI_STORAGE_KEY } from '@/shared/stores/ui-store'
+import { LEGACY_UI_STORAGE_KEY } from '@/shared/stores/ui-store'
 import type { Role } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -220,12 +220,8 @@ describe('AppShell responsive menu', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Menú' }))
 
-    const stored = localStorage.getItem(UI_STORAGE_KEY)
+    const stored = localStorage.getItem(LEGACY_UI_STORAGE_KEY)
 
-    expect(stored).not.toBeNull()
-    expect(stored).not.toContain('sidebarOpen')
-
-    const state = (JSON.parse(stored ?? '{}') as { state?: Record<string, unknown> }).state ?? {}
-    expect(Object.keys(state)).toEqual(['theme'])
+    expect(stored).toBeNull()
   })
 })

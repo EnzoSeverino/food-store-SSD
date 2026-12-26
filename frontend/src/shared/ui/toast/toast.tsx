@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { X } from 'lucide-react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { cn } from '@/shared/lib/cn'
 
@@ -19,30 +20,83 @@ export interface ToastProps {
 export const DEFAULT_TOAST_DURATION = 5_000
 
 const variantClasses: Record<ToastVariant, string> = {
-  info: 'border-slate-300 bg-white text-slate-900',
-  success: 'border-green-300 bg-green-50 text-green-900',
-  error: 'border-red-300 bg-red-50 text-red-900',
+  info: 'border-border bg-surface text-ink',
+  success: 'border-success-200 bg-success-50 text-success-800',
+  error: 'border-danger-200 bg-danger-50 text-danger-800',
 }
 
 export function Toast({ toast, onDismiss, duration = DEFAULT_TOAST_DURATION }: ToastProps) {
   const onDismissRef = useRef(onDismiss)
+  const remainingRef = useRef(duration)
+  const startedAtRef = useRef<number | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pausedRef = useRef(false)
 
   onDismissRef.current = onDismiss
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+
+  const startTimer = useCallback(() => {
+    clearTimer()
+    if (pausedRef.current) {
+      return
+    }
+    startedAtRef.current = Date.now()
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
       onDismissRef.current(toast.id)
-    }, duration)
+    }, Math.max(0, remainingRef.current))
+  }, [clearTimer, toast.id])
+
+  const pauseTimer = useCallback(() => {
+    if (pausedRef.current) {
+      return
+    }
+    pausedRef.current = true
+    if (startedAtRef.current !== null) {
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAtRef.current))
+      startedAtRef.current = null
+    }
+    clearTimer()
+  }, [clearTimer])
+
+  const resumeTimer = useCallback(() => {
+    if (!pausedRef.current) {
+      return
+    }
+    pausedRef.current = false
+    startTimer()
+  }, [startTimer])
+
+  useEffect(() => {
+    remainingRef.current = duration
+    pausedRef.current = false
+    startTimer()
 
     return () => {
-      clearTimeout(timer)
+      clearTimer()
     }
-  }, [toast.id, duration])
+  }, [toast.id, duration, startTimer, clearTimer])
+
+  const isError = toast.variant === 'error'
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      onMouseEnter={pauseTimer}
+      onMouseLeave={resumeTimer}
+      onFocus={pauseTimer}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          resumeTimer()
+        }
+      }}
       className={cn(
         'flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg',
         variantClasses[toast.variant],
@@ -52,10 +106,10 @@ export function Toast({ toast, onDismiss, duration = DEFAULT_TOAST_DURATION }: T
       <button
         type="button"
         aria-label="Cerrar aviso"
-        className="shrink-0 rounded text-current opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        className="shrink-0 rounded p-0.5 text-current opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         onClick={() => onDismissRef.current(toast.id)}
       >
-        <span aria-hidden="true">×</span>
+        <X className="size-4" aria-hidden="true" />
       </button>
     </div>
   )
