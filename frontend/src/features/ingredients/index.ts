@@ -5,6 +5,7 @@
   ingredientsQuery,
   useCatalogAllergens,
   useIngredients,
+  useInfiniteIngredients,
   useCreateIngredient,
   useUpdateIngredient,
   useDeleteIngredient,

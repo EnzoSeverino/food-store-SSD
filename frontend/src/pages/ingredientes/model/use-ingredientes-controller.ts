@@ -134,6 +134,7 @@ export function useIngredientesController() {
     canNext,
     goPrev: () => setSkip(Math.max(0, skip - INGREDIENTES_PAGE_SIZE)),
     goNext: () => setSkip(skip + INGREDIENTES_PAGE_SIZE),
+    goToSkip: setSkip,
     isLoading,
     isError,
     mode,

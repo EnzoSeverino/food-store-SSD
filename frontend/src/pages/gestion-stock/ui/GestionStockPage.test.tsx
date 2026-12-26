@@ -115,4 +115,83 @@ describe('GestionStockPage', () => {
 
     await waitFor(() => expect(mockedUpdateAvailability).toHaveBeenCalledWith(1, { disponible: false }))
   })
+
+  it('adjusts stock with quick stepper buttons +1 and -1', async () => {
+    mockedUpdateStock.mockResolvedValue({ ...listPage.items[0], stock_cantidad: 6 } as never)
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Sumar 1 al stock de Pizza' }))
+    await waitFor(() =>
+      expect(mockedUpdateStock).toHaveBeenCalledWith(1, { cantidad: 1, operacion: 'incremento' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Restar 1 al stock de Pizza' }))
+    await waitFor(() =>
+      expect(mockedUpdateStock).toHaveBeenCalledWith(1, { cantidad: -1, operacion: 'incremento' }),
+    )
+  })
+
+  it('disables -1 button when stock is zero and blocks both while PATCH is pending', async () => {
+    mockedGetProducts.mockResolvedValueOnce({
+      ...listPage,
+      items: [{ ...listPage.items[0], stock_cantidad: 0, hay_stock: false }],
+    })
+    let resolvePatch: (value: never) => void = () => undefined
+    mockedUpdateStock.mockImplementationOnce(
+      () => new Promise((resolve) => { resolvePatch = resolve }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza')
+
+    const minusBtn = screen.getByRole('button', { name: 'Restar 1 al stock de Pizza' })
+    const plusBtn = screen.getByRole('button', { name: 'Sumar 1 al stock de Pizza' })
+    expect(minusBtn).toBeDisabled()
+    expect(plusBtn).toBeEnabled()
+    expect(screen.getByText('Sin stock')).toBeInTheDocument()
+
+    await user.click(plusBtn)
+    expect(minusBtn).toBeDisabled()
+    expect(plusBtn).toBeDisabled()
+
+    resolvePatch({ ...listPage.items[0], stock_cantidad: 1 } as never)
+    await waitFor(() => expect(plusBtn).toBeEnabled())
+  })
+
+  it('filters by availability and debounced search resetting skip to 0', async () => {
+    mockedGetProducts.mockResolvedValue({
+      items: listPage.items,
+      total: 25,
+      skip: 0,
+      limit: 10,
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() =>
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 10, limit: 10 }),
+      ),
+    )
+
+    await user.selectOptions(screen.getByLabelText('Disponibilidad'), 'true')
+    await waitFor(() =>
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 0, disponible: true }),
+      ),
+    )
+
+    await user.type(screen.getByLabelText('Buscar'), 'muzza')
+    await waitFor(
+      () =>
+        expect(mockedGetProducts).toHaveBeenLastCalledWith(
+          expect.objectContaining({ skip: 0, disponible: true, busqueda: 'muzza' }),
+        ),
+      { timeout: 2000 },
+    )
+  })
 })

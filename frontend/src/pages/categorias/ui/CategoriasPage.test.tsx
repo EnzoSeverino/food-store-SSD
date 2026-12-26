@@ -130,4 +130,51 @@ describe('CategoriasPage', () => {
 
     expect(await screen.findByText('Category has active child categories; reassign or remove them first.')).toBeInTheDocument()
   })
+
+  it('shows guided empty state in side panel before selecting a category', async () => {
+    mockedGetCategories.mockResolvedValue(tree)
+    renderPage()
+    await screen.findByText('Bebidas')
+
+    expect(screen.getByText('Panel de edición')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear categoría raíz' })).toBeInTheDocument()
+  })
+
+  it('edits a category from the side panel', async () => {
+    mockedGetCategories.mockResolvedValue(tree)
+    mockedUpdateCategory.mockResolvedValue({ id: 1, nombre: 'Bebidas frías', padre_id: null })
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Bebidas')
+
+    await user.click(screen.getByRole('button', { name: 'Editar Bebidas' }))
+    expect(screen.getByRole('heading', { name: 'Editar categoría: Bebidas' })).toBeInTheDocument()
+    const input = screen.getByLabelText('Nombre')
+    await user.clear(input)
+    await user.type(input, 'Bebidas frías')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() =>
+      expect(mockedUpdateCategory).toHaveBeenCalledWith(1, { nombre: 'Bebidas frías', padre_id: null }),
+    )
+  })
+
+  it('preselects parent category when creating a subcategory', async () => {
+    mockedGetCategories.mockResolvedValue(tree)
+    mockedCreateCategory.mockResolvedValue({ id: 3, nombre: 'Aguas', padre_id: 1 })
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Bebidas')
+
+    await user.click(screen.getByRole('button', { name: 'Agregar subcategoría a Bebidas' }))
+    expect(screen.getByLabelText('Categoría padre')).toHaveValue('1')
+    await user.type(screen.getByLabelText('Nombre'), 'Aguas')
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
+
+    await waitFor(() =>
+      expect(mockedCreateCategory).toHaveBeenCalledWith({ nombre: 'Aguas', padre_id: 1 }),
+    )
+  })
 })

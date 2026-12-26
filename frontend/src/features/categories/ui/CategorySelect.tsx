@@ -2,6 +2,7 @@
 
 import type { CategoryTreeNode } from '@/shared/api'
 import { flattenCategoryOptions, type CategoryOption as CategorySelectOption } from '@/shared/lib'
+import { Select } from '@/shared/ui'
 
 export { flattenCategoryOptions }
 export type { CategorySelectOption }
@@ -34,8 +35,6 @@ export function CategorySelect({
   emptyOptionLabel = 'Sin categoría padre (raíz)',
 }: CategorySelectProps) {
   const options = flattenCategoryOptions(categories)
-  const selectId = id ?? name ?? 'category-select'
-  const errorId = `${selectId}-error`
 
   function handleChange(event: ChangeEvent<HTMLSelectElement>) {
     const raw = event.target.value
@@ -47,36 +46,21 @@ export function CategorySelect({
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={selectId} className="text-sm font-medium text-slate-800">
-        {label}
-      </label>
-      <select
-        id={selectId}
-        name={name}
-        value={value === null ? '' : String(value)}
-        onChange={handleChange}
-        disabled={disabled}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={[
-          'h-10 rounded-lg border bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-          error ? 'border-red-500' : 'border-slate-300',
-          disabled ? 'opacity-60' : '',
-        ].join(' ')}
-      >
-        {includeEmptyOption ? <option value="">{emptyOptionLabel}</option> : <option value="">{placeholder}</option>}
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      {error ? (
-        <p id={errorId} className="text-sm text-red-600">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Select
+      id={id ?? name}
+      name={name}
+      label={label}
+      value={value === null ? '' : String(value)}
+      onChange={handleChange}
+      disabled={disabled}
+      error={error}
+    >
+      <option value="">{includeEmptyOption ? emptyOptionLabel : placeholder}</option>
+      {options.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.label}
+        </option>
+      ))}
+    </Select>
   )
 }

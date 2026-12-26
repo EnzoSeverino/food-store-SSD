@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useCategories } from '@/features/categories'
-import { useIngredients } from '@/features/ingredients'
+import { useInfiniteIngredients, type Ingredient } from '@/features/ingredients'
 import {
   mapProductError,
   useCreateProduct,
@@ -16,6 +16,9 @@ import {
 import { flattenCategoryOptions, useDebouncedValue } from '@/shared/lib'
 
 export const GESTION_PRODUCTOS_PAGE_SIZE = 10
+export const PRODUCT_INGREDIENTS_PAGE_SIZE = 100
+
+export type AvailabilityFilter = 'all' | 'true' | 'false'
 
 export type ProductModalMode =
   | { kind: 'create' }
@@ -71,6 +74,8 @@ export function useGestionProductosController() {
   const [skip, setSkip] = useState(0)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [categoriaId, setCategoriaIdState] = useState<number | null>(null)
+  const [disponibilidad, setDisponibilidadState] = useState<AvailabilityFilter>('all')
   const [includeDeleted, setIncludeDeleted] = useState(false)
   const [mode, setMode] = useState<ProductModalMode>(null)
   const [form, setForm] = useState<ProductFormState>(EMPTY_PRODUCT_FORM)
@@ -83,16 +88,18 @@ export function useGestionProductosController() {
 
   useEffect(() => {
     setSkip(0)
-  }, [debouncedSearch, includeDeleted])
+  }, [debouncedSearch, categoriaId, disponibilidad, includeDeleted])
 
   const { data, isLoading, isError } = useManagementProducts({
     skip,
     limit: GESTION_PRODUCTOS_PAGE_SIZE,
     busqueda: debouncedSearch || undefined,
+    categoria: categoriaId ?? undefined,
+    disponible: disponibilidad === 'all' ? undefined : disponibilidad === 'true',
     incluir_eliminados: includeDeleted,
   })
   const categoriesQuery = useCategories()
-  const ingredientsQuery = useIngredients({ skip: 0, limit: 100 })
+  const ingredientsQuery = useInfiniteIngredients(PRODUCT_INGREDIENTS_PAGE_SIZE)
 
   const editDetailQuery = useManagementProduct(mode?.kind === 'edit' ? mode.product.id : null, true)
   useEffect(() => {
@@ -116,11 +123,44 @@ export function useGestionProductosController() {
   const total = data?.total ?? 0
   const canPrev = skip > 0
   const canNext = skip + GESTION_PRODUCTOS_PAGE_SIZE < total
+  const categories = categoriesQuery.data ?? []
   const categoryOptions = useMemo(
-    () => flattenCategoryOptions(categoriesQuery.data ?? [], { separator: '- ' }),
-    [categoriesQuery.data],
+    () => flattenCategoryOptions(categories, { separator: '- ' }),
+    [categories],
   )
-  const ingredientOptions = ingredientsQuery.data?.items ?? []
+  const ingredientOptions = useMemo<Ingredient[]>(() => {
+    const byId = new Map<number, Ingredient>()
+    for (const page of ingredientsQuery.data?.pages ?? []) {
+      for (const item of page.items) {
+        if (!byId.has(item.id)) {
+          byId.set(item.id, item)
+        }
+      }
+    }
+    if (mode?.kind === 'edit' && editDetailQuery.data?.id === mode.product.id) {
+      for (const linked of editDetailQuery.data.ingredientes ?? []) {
+        if (!byId.has(linked.id)) {
+          byId.set(linked.id, {
+            id: linked.id,
+            nombre: linked.nombre,
+            es_alergeno: linked.es_alergeno,
+          })
+        }
+      }
+    }
+    return Array.from(byId.values())
+  }, [ingredientsQuery.data?.pages, mode, editDetailQuery.data])
+  const ingredientsTotal = ingredientsQuery.data?.pages[0]?.total ?? ingredientOptions.length
+
+  function setCategoriaId(next: number | null) {
+    setCategoriaIdState(next)
+    setSkip(0)
+  }
+
+  function setDisponibilidad(next: AvailabilityFilter) {
+    setDisponibilidadState(next)
+    setSkip(0)
+  }
 
   function openCreate() {
     setMode({ kind: 'create' })
@@ -292,6 +332,10 @@ export function useGestionProductosController() {
     skip,
     search,
     setSearch,
+    categoriaId,
+    setCategoriaId,
+    disponibilidad,
+    setDisponibilidad,
     includeDeleted,
     setIncludeDeleted,
     items,
@@ -300,14 +344,22 @@ export function useGestionProductosController() {
     canNext,
     goPrev: () => setSkip(Math.max(0, skip - GESTION_PRODUCTOS_PAGE_SIZE)),
     goNext: () => setSkip(skip + GESTION_PRODUCTOS_PAGE_SIZE),
+    goToSkip: setSkip,
     isLoading,
     isError,
     mode,
     form,
     formError,
     fieldError,
+    categories,
     categoryOptions,
     ingredientOptions,
+    ingredientsTotal,
+    hasMoreIngredients: Boolean(ingredientsQuery.hasNextPage),
+    isLoadingMoreIngredients: ingredientsQuery.isFetchingNextPage,
+    loadMoreIngredients: () => {
+      void ingredientsQuery.fetchNextPage()
+    },
     editDetailLoading: mode?.kind === 'edit' && editDetailQuery.isLoading,
     editDetailError: mode?.kind === 'edit' && editDetailQuery.isError,
     canSubmitEdit: mode?.kind !== 'edit' || editDetailQuery.isSuccess,

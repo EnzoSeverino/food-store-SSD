@@ -1,4 +1,11 @@
-﻿import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import {
+  keepPreviousData,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import {
   createIngredient,
@@ -31,6 +38,19 @@ export function ingredientsQuery(params: IngredientsListParams) {
 
 export function useIngredients(params: IngredientsListParams) {
   return useQuery(ingredientsQuery(params))
+}
+
+export function useInfiniteIngredients(limit = 100) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.ingredientes.list({ infinite: true, limit }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => getIngredients({ skip: pageParam, limit }),
+    getNextPageParam: (lastPage) => {
+      const nextSkip = lastPage.skip + lastPage.items.length
+      return nextSkip < lastPage.total ? nextSkip : undefined
+    },
+    staleTime: 30_000,
+  })
 }
 
 export function catalogAllergensQuery() {

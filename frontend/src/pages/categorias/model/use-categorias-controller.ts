@@ -56,6 +56,7 @@ export function useCategoriasController() {
     setPadreId(parentId)
     setFormError(null)
     setFieldError(null)
+    setActionError(null)
   }
 
   function openEdit(node: CategoryTreeNode) {
@@ -64,6 +65,7 @@ export function useCategoriasController() {
     setPadreId(node.padre_id)
     setFormError(null)
     setFieldError(null)
+    setActionError(null)
   }
 
   function closeModal() {
@@ -129,6 +131,7 @@ export function useCategoriasController() {
     isLoading,
     isError,
     mode,
+    selectedCategoryId: mode?.kind === 'edit' ? mode.node.id : null,
     nombre,
     setNombre,
     padreId,

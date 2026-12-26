@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import {
   mapProductError,
@@ -7,22 +7,33 @@ import {
   useUpdateProductStock,
   type ManagementProductSummary,
 } from '@/features/products'
+import { useDebouncedValue } from '@/shared/lib'
 
 export const GESTION_STOCK_PAGE_SIZE = 10
 
 export type StockMode = 'incremento' | 'absoluto'
+export type StockAvailabilityFilter = 'all' | 'true' | 'false'
 
 export function useGestionStockController() {
   const [skip, setSkip] = useState(0)
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [disponibilidad, setDisponibilidadState] = useState<StockAvailabilityFilter>('all')
   const [includeDeleted, setIncludeDeleted] = useState(false)
   const [amounts, setAmounts] = useState<Record<number, string>>({})
   const [modes, setModes] = useState<Record<number, StockMode>>({})
   const [rowError, setRowError] = useState<Record<number, string | null>>({})
   const [busyRow, setBusyRow] = useState<number | null>(null)
 
+  useEffect(() => {
+    setSkip(0)
+  }, [debouncedSearch, disponibilidad, includeDeleted])
+
   const { data, isLoading, isError } = useManagementProducts({
     skip,
     limit: GESTION_STOCK_PAGE_SIZE,
+    busqueda: debouncedSearch || undefined,
+    disponible: disponibilidad === 'all' ? undefined : disponibilidad === 'true',
     incluir_eliminados: includeDeleted,
   })
   const stockMutation = useUpdateProductStock()
@@ -49,9 +60,36 @@ export function useGestionStockController() {
     setModes((current) => ({ ...current, [id]: value }))
   }
 
+  function setDisponibilidad(next: StockAvailabilityFilter) {
+    setDisponibilidadState(next)
+    setSkip(0)
+  }
+
   function toggleIncludeDeleted(checked: boolean) {
     setIncludeDeleted(checked)
     setSkip(0)
+  }
+
+  async function handleQuickStep(product: ManagementProductSummary, delta: -1 | 1) {
+    if (product.deleted_at || busyRow === product.id) return
+    if (delta < 0 && product.stock_cantidad <= 0) return
+
+    setBusyRow(product.id)
+    setRowError((current) => ({ ...current, [product.id]: null }))
+    try {
+      await stockMutation.mutateAsync({
+        id: product.id,
+        payload: { cantidad: delta, operacion: 'incremento' },
+      })
+    } catch (err) {
+      const mapped = mapProductError(err)
+      setRowError((current) => ({
+        ...current,
+        [product.id]: mapped.form ?? mapped.field ?? 'No se pudo actualizar el stock.',
+      }))
+    } finally {
+      setBusyRow(null)
+    }
   }
 
   async function handleAdjust(product: ManagementProductSummary) {
@@ -99,6 +137,10 @@ export function useGestionStockController() {
 
   return {
     skip,
+    search,
+    setSearch,
+    disponibilidad,
+    setDisponibilidad,
     includeDeleted,
     toggleIncludeDeleted,
     items,
@@ -107,6 +149,7 @@ export function useGestionStockController() {
     canNext,
     goPrev: () => setSkip(Math.max(0, skip - GESTION_STOCK_PAGE_SIZE)),
     goNext: () => setSkip(skip + GESTION_STOCK_PAGE_SIZE),
+    goToSkip: setSkip,
     isLoading,
     isError,
     rowError,
@@ -115,6 +158,7 @@ export function useGestionStockController() {
     modeFor,
     setAmount,
     setMode,
+    handleQuickStep,
     handleAdjust,
     handleToggleAvailability,
   }

@@ -265,4 +265,66 @@ describe('GestionProductosPage', () => {
     await waitFor(() => expect(mockedGetProduct).toHaveBeenCalledTimes(2))
     expect(screen.getByLabelText('Nombre')).toHaveValue('Borrador local')
   })
+
+  it('filters by category and availability resetting skip to 0', async () => {
+    mockedGetProducts.mockResolvedValue({
+      items: listPage.items,
+      total: 25,
+      skip: 0,
+      limit: 10,
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() =>
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 10, limit: 10 }),
+      ),
+    )
+
+    await user.selectOptions(screen.getByLabelText('Categoría'), '10')
+    await waitFor(() =>
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 0, categoria: 10 }),
+      ),
+    )
+
+    await user.selectOptions(screen.getByLabelText('Estado'), 'false')
+    await waitFor(() =>
+      expect(mockedGetProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 0, categoria: 10, disponible: false }),
+      ),
+    )
+  })
+
+  it('searches and paginates ingredients inside ProductForm', async () => {
+    mockedGetIngredients
+      .mockResolvedValueOnce({
+        items: [{ id: 20, nombre: 'Queso', es_alergeno: true }],
+        total: 2,
+        skip: 0,
+        limit: 100,
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 21, nombre: 'Albahaca', es_alergeno: false }],
+        total: 2,
+        skip: 1,
+        limit: 100,
+      })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Pizza')
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo producto' }))
+    expect(await screen.findByLabelText('Queso (alérgeno)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Cargar más ingredientes' }))
+    expect(await screen.findByLabelText('Albahaca')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Buscar ingrediente'), 'alba')
+    expect(screen.getByLabelText('Albahaca')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Queso (alérgeno)')).not.toBeInTheDocument()
+  })
 })

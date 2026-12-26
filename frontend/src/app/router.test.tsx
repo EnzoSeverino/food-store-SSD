@@ -312,7 +312,7 @@ describe('role routing', () => {
     signInWith(['ADMIN'])
     renderAt('/gestion/stock')
 
-    expect(await screen.findByRole('heading', { name: 'Stock' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Inventario y control de stock' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
 
@@ -323,7 +323,7 @@ describe('role routing', () => {
     signInWith(['STOCK'])
     renderAt('/gestion/categorias')
 
-    expect(await screen.findByRole('heading', { name: /Categor/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Gestión de categorías' })).toBeInTheDocument()
     expect(await screen.findByText('Bebidas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Nueva categor/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()

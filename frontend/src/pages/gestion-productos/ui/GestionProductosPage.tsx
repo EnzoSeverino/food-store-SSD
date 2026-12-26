@@ -1,120 +1,242 @@
-﻿import { formatPrice } from '@/shared/lib'
-import { Button, Input, Modal, Skeleton } from '@/shared/ui'
+﻿import { Package, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
+import { useState } from 'react'
 
-import { useGestionProductosController } from '../model/use-gestion-productos-controller'
+import { CategorySelect } from '@/features/categories'
+import { cn, formatPrice } from '@/shared/lib'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  ConfirmDialog,
+  EmptyState,
+  Input,
+  Modal,
+  PageContainer,
+  Pagination,
+  Select,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/shared/ui'
+
+import {
+  GESTION_PRODUCTOS_PAGE_SIZE,
+  useGestionProductosController,
+  type AvailabilityFilter,
+} from '../model/use-gestion-productos-controller'
 import { ProductForm } from './ProductForm'
+
+function ProductThumbnail({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false)
+  const showImage = Boolean(src.trim()) && !failed
+
+  return (
+    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-muted text-ink-subtle">
+      {showImage ? (
+        <img
+          src={src}
+          alt={name}
+          className="size-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <UtensilsCrossed className="size-4" aria-hidden="true" />
+      )}
+    </div>
+  )
+}
 
 export function GestionProductosPage() {
   const controller = useGestionProductosController()
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Productos</h1>
-          <p className="mt-2 text-sm text-slate-600">Gestioná el catálogo de productos, sus categorías e ingredientes.</p>
+    <PageContainer size="xl">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Gestión de productos
+          </h1>
+          <p className="text-sm text-ink-muted">
+            Catálogo administrativo de platos, bebidas y combos.
+          </p>
         </div>
-        <Button onClick={controller.openCreate}>Nuevo producto</Button>
+        <Button onClick={controller.openCreate}>
+          <Plus className="size-4" aria-hidden="true" />
+          Nuevo producto
+        </Button>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-end gap-4">
-        <div className="min-w-[16rem] flex-1">
-          <Input
-            label="Buscar"
-            name="busqueda"
-            value={controller.search}
-            onChange={(e) => controller.setSearch(e.target.value)}
-            placeholder="Nombre del producto"
-          />
+      <Card padding="sm" className="mt-6">
+        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <Input
+              label="Buscar"
+              name="busqueda"
+              type="search"
+              value={controller.search}
+              onChange={(e) => controller.setSearch(e.target.value)}
+              placeholder="Buscar producto..."
+            />
+          </div>
+          <div className="md:col-span-3">
+            <CategorySelect
+              id="productos-categoria-filter"
+              label="Categoría"
+              value={controller.categoriaId}
+              onChange={controller.setCategoriaId}
+              categories={controller.categories}
+              includeEmptyOption
+              emptyOptionLabel="Todas las categorías"
+            />
+          </div>
+          <div className="md:col-span-3">
+            <Select
+              id="productos-disponibilidad-filter"
+              label="Estado"
+              value={controller.disponibilidad}
+              onChange={(e) => controller.setDisponibilidad(e.target.value as AvailabilityFilter)}
+            >
+              <option value="all">Todos</option>
+              <option value="true">Disponibles</option>
+              <option value="false">No disponibles</option>
+            </Select>
+          </div>
+          <div className="pb-2 md:col-span-2">
+            <Checkbox
+              label="Incluir eliminados"
+              checked={controller.includeDeleted}
+              onChange={(e) => controller.setIncludeDeleted(e.target.checked)}
+            />
+          </div>
         </div>
-        <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={controller.includeDeleted}
-            onChange={(e) => controller.setIncludeDeleted(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-          />
-          Incluir eliminados
-        </label>
-      </div>
+      </Card>
 
       {controller.actionError && !controller.deleteTarget ? (
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <Alert variant="error" className="mt-4">
           {controller.actionError}
-        </p>
+        </Alert>
       ) : null}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {controller.isLoading ? <div className="p-4"><Skeleton className="h-10 w-full" /></div> : null}
-        {controller.isError ? <p role="alert" className="p-4 text-sm text-red-700">No se pudieron cargar los productos.</p> : null}
-        {!controller.isLoading && !controller.isError && controller.items.length === 0 ? (
-          <p className="p-4 text-sm text-slate-600">No hay productos.</p>
+      <div className="mt-5">
+        {controller.isLoading ? (
+          <div aria-busy="true" className="space-y-3">
+            <p role="status" className="text-sm text-ink-muted">
+              Cargando productos...
+            </p>
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
+          </div>
         ) : null}
+
+        {!controller.isLoading && controller.isError ? (
+          <Alert variant="error">No se pudieron cargar los productos.</Alert>
+        ) : null}
+
+        {!controller.isLoading && !controller.isError && controller.items.length === 0 ? (
+          <EmptyState
+            icon={<Package className="size-10" />}
+            title="No hay productos."
+            description="Ajustá los filtros o creá un nuevo producto para empezar."
+          />
+        ) : null}
+
         {!controller.isLoading && !controller.isError && controller.items.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Nombre</th>
-                  <th className="px-4 py-3 font-medium">Precio</th>
-                  <th className="px-4 py-3 font-medium">Stock</th>
-                  <th className="px-4 py-3 font-medium">Estado</th>
-                  <th className="px-4 py-3 font-medium">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {controller.items.map((product) => (
-                  <tr key={product.id} className={product.deleted_at ? 'bg-slate-50 text-slate-500' : ''}>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{product.nombre}</div>
-                      <div className="max-w-md truncate text-xs text-slate-500">{product.descripcion}</div>
-                    </td>
-                    <td className="px-4 py-3">{formatPrice(product.precio_base)}</td>
-                    <td className="px-4 py-3">{product.stock_cantidad}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">
-                        <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${product.disponible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
-                          {product.disponible ? 'Disponible' : 'No disponible'}
-                        </span>
-                        {product.deleted_at ? (
-                          <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">Eliminado</span>
-                        ) : null}
+          <Table>
+            <TableHead>
+              <TableRow className="hover:bg-transparent">
+                <TableHeaderCell>Producto</TableHeaderCell>
+                <TableHeaderCell>Precio</TableHeaderCell>
+                <TableHeaderCell>Stock</TableHeaderCell>
+                <TableHeaderCell>Estado</TableHeaderCell>
+                <TableHeaderCell className="text-right">Acciones</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {controller.items.map((product) => {
+                const isDeleted = Boolean(product.deleted_at)
+                return (
+                  <TableRow
+                    key={product.id}
+                    className={cn(isDeleted && 'bg-surface-muted/60 text-ink-muted')}
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <ProductThumbnail src={product.imagen_url} name={product.nombre} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-ink">{product.nombre}</div>
+                          <div className="max-w-md truncate text-xs text-ink-muted">
+                            {product.descripcion}
+                          </div>
+                        </div>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => controller.openEdit(product)} aria-label={`Editar ${product.nombre}`} disabled={Boolean(product.deleted_at)}>
-                          Editar
+                    </TableCell>
+                    <TableCell className="font-medium tabular-nums">
+                      {formatPrice(product.precio_base)}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        'tabular-nums',
+                        product.stock_cantidad <= 0 && 'font-semibold text-danger-700',
+                      )}
+                    >
+                      {product.stock_cantidad}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge variant={product.disponible ? 'success' : 'neutral'}>
+                          {product.disponible ? 'Disponible' : 'No disponible'}
+                        </Badge>
+                        {isDeleted ? <Badge variant="error">Eliminado</Badge> : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => controller.openEdit(product)}
+                          aria-label={`Editar ${product.nombre}`}
+                          disabled={isDeleted}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                          <span className="sr-only">Editar</span>
                         </Button>
                         <Button
                           size="sm"
-                          variant="danger"
+                          variant="ghost"
+                          className="text-danger-700 hover:bg-danger-50 hover:text-danger-800"
                           onClick={() => controller.requestDelete(product)}
                           aria-label={`Eliminar ${product.nombre}`}
-                          disabled={Boolean(product.deleted_at)}
+                          disabled={isDeleted}
                         >
-                          Eliminar
+                          <Trash2 className="size-4" aria-hidden="true" />
+                          <span className="sr-only">Eliminar</span>
                         </Button>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         ) : null}
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 text-sm text-slate-600">
-        <span>
-          {controller.total === 0
-            ? '0 resultados'
-            : `Mostrando ${controller.skip + 1}-${Math.min(controller.skip + controller.items.length, controller.total)} de ${controller.total}`}
-        </span>
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" disabled={!controller.canPrev} onClick={controller.goPrev}>Anterior</Button>
-          <Button size="sm" variant="secondary" disabled={!controller.canNext} onClick={controller.goNext}>Siguiente</Button>
-        </div>
+      <div className="mt-4">
+        <Pagination
+          total={controller.total}
+          skip={controller.skip}
+          limit={GESTION_PRODUCTOS_PAGE_SIZE}
+          onPageChange={controller.goToSkip}
+          itemLabel="productos"
+        />
       </div>
 
       <Modal
@@ -135,6 +257,10 @@ export function GestionProductosPage() {
             isSaving={controller.isSaving}
             categoryOptions={controller.categoryOptions}
             ingredientOptions={controller.ingredientOptions}
+            ingredientsTotal={controller.ingredientsTotal}
+            hasMoreIngredients={controller.hasMoreIngredients}
+            isLoadingMoreIngredients={controller.isLoadingMoreIngredients}
+            onLoadMoreIngredients={controller.loadMoreIngredients}
             onFieldChange={controller.setField}
             onToggleCategory={controller.toggleCategory}
             onSetPrincipalCategory={controller.setPrincipalCategory}
@@ -146,18 +272,18 @@ export function GestionProductosPage() {
         ) : null}
       </Modal>
 
-      <Modal isOpen={controller.deleteTarget !== null} onClose={controller.cancelDelete} title="Eliminar producto">
-        <p className="text-sm text-slate-700">
-          ¿Seguro que querés eliminar el producto <span className="font-medium">{controller.deleteTarget?.nombre}</span>?
-        </p>
-        {controller.actionError && controller.deleteTarget ? (
-          <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{controller.actionError}</p>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={controller.cancelDelete}>Cancelar</Button>
-          <Button type="button" variant="danger" loading={controller.isDeleting} onClick={() => void controller.confirmDelete()}>Eliminar</Button>
-        </div>
-      </Modal>
-    </section>
+      <ConfirmDialog
+        isOpen={controller.deleteTarget !== null}
+        onClose={controller.cancelDelete}
+        onConfirm={() => void controller.confirmDelete()}
+        title="Eliminar producto"
+        description={`¿Seguro que querés eliminar el producto "${controller.deleteTarget?.nombre ?? ''}"?`}
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        isPending={controller.isDeleting}
+        error={controller.deleteTarget ? controller.actionError : null}
+      />
+    </PageContainer>
   )
 }
