@@ -1,16 +1,16 @@
 import { useNavigate } from 'react-router-dom'
 
 import type {
-  DireccionSnapshot,
   EstadoPedidoCodigo,
   PedidoCreateResponse,
   PedidoDetailResponse,
 } from '@/shared/api'
-import { ESTADO_LABELS, formatPrice } from '@/shared/lib'
-import { usePaymentStore } from '@/shared/stores/payment-store'
+import { ESTADO_LABELS, formatAddress, formatPrice } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
 import { paymentMethodLabel } from '../model/use-checkout'
+
+export { formatAddress as formatAddressSnapshot }
 
 export interface OrderConfirmationProps {
   pedido: PedidoCreateResponse | PedidoDetailResponse
@@ -19,12 +19,6 @@ export interface OrderConfirmationProps {
 type OrderItem =
   | PedidoCreateResponse['items'][number]
   | PedidoDetailResponse['items'][number]
-
-export function formatAddressSnapshot(snapshot: DireccionSnapshot): string {
-  const extra = snapshot.piso_departamento ? `, ${snapshot.piso_departamento}` : ''
-
-  return `${snapshot.calle} ${snapshot.numero}${extra}, ${snapshot.ciudad} (${snapshot.codigo_postal})`
-}
 
 function estadoLabel(estado: string): string {
   if (estado === 'PENDIENTE') {
@@ -50,7 +44,6 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
     pedido.forma_pago_codigo === 'MERCADOPAGO' && pedido.estado_codigo === 'PENDIENTE'
 
   const handleGoToPayment = () => {
-    usePaymentStore.getState().startCheckout(pedido.id)
     navigate(`/pagar/${pedido.id}`)
   }
 
@@ -121,7 +114,7 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <h3 className="text-sm font-semibold text-slate-800">Dirección de entrega</h3>
           <p className="mt-2 text-sm text-slate-700">
-            {formatAddressSnapshot(pedido.direccion_snapshot)}
+            {formatAddress(pedido.direccion_snapshot)}
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">

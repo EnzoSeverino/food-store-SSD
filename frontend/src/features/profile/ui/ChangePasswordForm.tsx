@@ -2,11 +2,10 @@ import { useForm } from '@tanstack/react-form'
 import { useEffect, useState } from 'react'
 
 import type { ChangePasswordPayload } from '@/shared/api'
+import { firstError, validatePassword } from '@/shared/lib'
 import { Button, Input } from '@/shared/ui'
 
 import { mapProfileError } from '../model/errors'
-import { validatePassword } from '../model/validation'
-import { firstError } from './field-error'
 
 export type ChangePasswordFormValues = ChangePasswordPayload
 

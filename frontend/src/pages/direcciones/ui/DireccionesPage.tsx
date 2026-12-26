@@ -1,21 +1,15 @@
 ﻿import { useState } from 'react'
 
-import type { Address } from '@/shared/api'
-import { Button } from '@/shared/ui'
-
-import { AddressForm } from '@/features/addresses/ui/AddressForm'
 import {
+  AddressForm,
   useAddresses,
   useCreateAddress,
   useDeleteAddress,
   useSetPrincipalAddress,
   useUpdateAddress,
-} from '@/features/addresses/model/use-addresses'
-
-function addressLabel(address: Address): string {
-  const extra = address.piso_departamento ? `, ${address.piso_departamento}` : ''
-  return `${address.calle} ${address.numero}${extra}, ${address.ciudad} (${address.codigo_postal})`
-}
+} from '@/features/addresses'
+import { formatAddress } from '@/shared/lib'
+import { Button } from '@/shared/ui'
 
 export function DireccionesPage() {
   const { data: addresses, isLoading, isError } = useAddresses()
@@ -140,7 +134,7 @@ export function DireccionesPage() {
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="text-base font-medium text-slate-900">{addressLabel(address)}</p>
+                  <p className="text-base font-medium text-slate-900">{formatAddress(address)}</p>
                   {address.es_principal ? (
                     <span className="mt-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
                       Predeterminada

@@ -11,8 +11,6 @@
   useCreateProduct,
   useUpdateProduct,
   useDeleteProduct,
-  useReplaceProductCategories,
-  useReplaceProductIngredients,
   useUpdateProductAvailability,
   useUpdateProductStock,
 } from './model/use-products'

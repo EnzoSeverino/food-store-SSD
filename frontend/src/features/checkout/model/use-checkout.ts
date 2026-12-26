@@ -24,7 +24,6 @@ export const PAYMENT_METHODS = [
 export type FormaPagoCodigo = (typeof PAYMENT_METHODS)[number]['codigo']
 
 export const DEFAULT_FORMA_PAGO: FormaPagoCodigo = 'MERCADOPAGO'
-export const MERCADOPAGO_CODE: FormaPagoCodigo = 'MERCADOPAGO'
 
 export function exclusionesForItem(item: CartItem): number[] {
   return normalizeCustomization(item.personalizacion)?.exclusiones ?? []

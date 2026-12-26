@@ -21,7 +21,6 @@ import { NotFoundPage } from '@/pages/not-found'
 import { PagoResultadoPage, PagarPage } from '@/pages/pagar'
 import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
 import { PerfilPage } from '@/pages/perfil'
-import { PlaceholderPage } from '@/pages/placeholder'
 import { ProductoDetallePage } from '@/pages/producto-detalle'
 import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
@@ -32,6 +31,7 @@ import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
  * legitimate authenticated user and to match the ownership model.
  */
 const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil', '/direcciones'])
+const PUBLIC_NAV_PATHS = new Set(['/'])
 
 function routeElement(item: NavItem): RouteObject['element'] {
   if (item.path === '/carrito') {
@@ -65,12 +65,7 @@ function routeElement(item: NavItem): RouteObject['element'] {
     return <AdminConfiguracionPage />
   }
 
-  return (
-    <PlaceholderPage
-      title={item.label}
-      description={`La sección ${item.label} llega con su feature.`}
-    />
-  )
+  throw new Error(`Unhandled navigation route path: ${item.path}`)
 }
 
 function managedRoute(item: NavItem): RouteObject {
@@ -84,7 +79,7 @@ function roleRouteGroups(): RouteObject[] {
   const groups = new Map<string, { roles: NavItem['roles']; routes: RouteObject[] }>()
 
   for (const item of NAV_GROUPS.flatMap((group) => group.items)) {
-    if (AUTHENTICATED_ONLY_PATHS.has(item.path)) {
+    if (AUTHENTICATED_ONLY_PATHS.has(item.path) || PUBLIC_NAV_PATHS.has(item.path)) {
       continue
     }
 

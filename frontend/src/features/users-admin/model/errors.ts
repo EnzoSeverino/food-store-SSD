@@ -1,4 +1,7 @@
 import { errorMessageFor, isApiError } from '@/shared/api'
+import { normalizeFieldName } from '@/shared/lib'
+
+export { normalizeFieldName as normalizeAdminFieldName }
 
 export interface AdminUserErrorView {
   form: string | null
@@ -8,18 +11,6 @@ export interface AdminUserErrorView {
 export const DUPLICATE_EMAIL_MESSAGE = 'Ya existe una cuenta con ese email.'
 export const LAST_ADMIN_MESSAGE = 'No se puede quedar el sistema sin un administrador activo.'
 export const UNEXPECTED_ADMIN_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
-
-const LOCATION_PREFIXES = ['body.', 'query.', 'path.', 'header.', 'cookie.'] as const
-
-export function normalizeAdminFieldName(field: string): string {
-  for (const prefix of LOCATION_PREFIXES) {
-    if (field.startsWith(prefix)) {
-      return field.slice(prefix.length)
-    }
-  }
-
-  return field
-}
 
 export function mapAdminUserError(error: unknown): AdminUserErrorView {
   if (!error) {
@@ -34,7 +25,7 @@ export function mapAdminUserError(error: unknown): AdminUserErrorView {
     const fields: Record<string, string> = {}
 
     for (const { field, message } of error.errors) {
-      const normalized = normalizeAdminFieldName(field)
+      const normalized = normalizeFieldName(field)
       const key =
         normalized === 'roles' || normalized.startsWith('roles.') ? 'roles' : normalized
       fields[key] = message

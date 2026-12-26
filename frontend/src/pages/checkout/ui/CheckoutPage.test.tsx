@@ -19,7 +19,6 @@ import {
 } from '@/shared/api'
 import { useAuthStore, type Role } from '@/shared/stores/auth-store'
 import { useCartStore } from '@/shared/stores/cart-store'
-import { usePaymentStore } from '@/shared/stores/payment-store'
 import { resetStores } from '@/test/reset-stores'
 
 vi.mock('@/shared/api', async (importOriginal) => {
@@ -427,8 +426,6 @@ describe('Checkout wizard flow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Pagar pedido #42' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/pagar/42')
-    expect(usePaymentStore.getState().pedidoId).toBe(42)
-    expect(usePaymentStore.getState().checkoutStep).toBe('preference')
   })
 
   it('navigates to the real order detail page from the confirmation', async () => {

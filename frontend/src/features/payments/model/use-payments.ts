@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   crearPago,
@@ -68,8 +68,7 @@ export function usePago(pedidoId: number | null, options: UsePagoOptions = {}) {
 
   const query = useQuery<PagoResponse>({
     queryKey: pagoQueryKey(pedidoId ?? 0),
-    queryFn: () => getPago(pedidoId as number),
-    enabled: isValidId,
+    queryFn: isValidId ? () => getPago(pedidoId) : skipToken,
     refetchInterval: (currentQuery) => {
       if (isPollingTimedOut) {
         return false

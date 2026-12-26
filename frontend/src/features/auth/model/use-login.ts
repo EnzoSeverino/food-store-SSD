@@ -4,7 +4,7 @@ import { login as loginRequest, me } from '@/shared/api'
 import { clearSessionState } from '@/shared/lib/session-cleanup'
 import { toAuthUser, useAuthStore } from '@/shared/stores/auth-store'
 
-import type { LoginValues } from '../ui/LoginForm'
+import type { LoginValues } from './types'
 
 export function useLogin() {
   const queryClient = useQueryClient()

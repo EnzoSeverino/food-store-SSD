@@ -1,22 +1,15 @@
 import type { HistorialEstadoPedido } from '@/shared/api'
+import { formatDateTime } from '@/shared/lib'
 import { Skeleton } from '@/shared/ui'
 
 import { ESTADO_LABELS } from '../model/fsm'
+
+export { formatDateTime as formatHistoryTimestamp }
 
 export interface OrderHistoryTimelineProps {
   history?: readonly HistorialEstadoPedido[] | null
   loading?: boolean
   error?: string | null
-}
-
-export function formatHistoryTimestamp(value: string): string {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return date.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
 export function OrderHistoryTimeline({
@@ -66,7 +59,7 @@ export function OrderHistoryTimeline({
                 {from} → {to}
               </span>
               <time dateTime={entry.created_at} className="text-xs text-slate-500">
-                {formatHistoryTimestamp(entry.created_at)}
+                {formatDateTime(entry.created_at)}
               </time>
             </div>
             <p className="mt-1 text-xs text-slate-600">Actor: {entry.actor}</p>

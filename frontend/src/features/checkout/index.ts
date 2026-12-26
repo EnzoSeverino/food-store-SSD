@@ -1,6 +1,5 @@
 export {
   DEFAULT_FORMA_PAGO,
-  MERCADOPAGO_CODE,
   PAYMENT_METHODS,
   buildCrearPedidoPayload,
   buildValidarPedidoPayload,

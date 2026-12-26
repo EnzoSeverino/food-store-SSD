@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 
-import { OrderHistoryTimeline, OrderStateActions, useOrderHistory } from '@/features/order-fsm'
+import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import { PaymentStatusSection } from '@/features/payments'
 import {
   PedidoDetailView,
@@ -15,7 +15,7 @@ import {
   type EstadoPedidoCodigo,
   type PedidoListParams,
 } from '@/shared/api'
-import { ESTADO_LABELS, formatPrice } from '@/shared/lib'
+import { ESTADO_LABELS, formatPrice, useDebouncedValue } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { Button, Input, Skeleton } from '@/shared/ui'
 
@@ -31,14 +31,9 @@ export function GestionPedidosPage() {
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const [skip, setSkip] = useState(0)
   const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null)
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS)
-    return () => window.clearTimeout(handle)
-  }, [search])
 
   useEffect(() => {
     setSkip(0)
@@ -63,7 +58,6 @@ export function GestionPedidosPage() {
     enabled: !hasInvalidDateRange,
   })
   const detailQuery = usePedidoDetail(selectedPedidoId)
-  const historyQuery = useOrderHistory(selectedPedidoId)
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
@@ -282,15 +276,7 @@ export function GestionPedidosPage() {
               />
               <div>
                 <h3 className="mb-3 text-sm font-semibold text-slate-800">Historial de estados</h3>
-                <OrderHistoryTimeline
-                  history={historyQuery.data}
-                  loading={historyQuery.isLoading}
-                  error={
-                    historyQuery.isError
-                      ? errorMessageFor(toApiError(historyQuery.error)).message
-                      : null
-                  }
-                />
+                <OrderHistoryTimeline history={detailQuery.data.historial} />
               </div>
             </>
           ) : null}

@@ -13,6 +13,7 @@ import {
   useUpdateAdminUser,
 } from '@/features/users-admin'
 import type { AdminUser, AdminUserListParams, UpdateAdminUserPayload } from '@/shared/api'
+import { useDebouncedValue } from '@/shared/lib'
 import type { Role } from '@/shared/stores/auth-store'
 import { Button, Input, Modal, Skeleton } from '@/shared/ui'
 
@@ -23,16 +24,11 @@ export function AdminUsuariosPage() {
   const rolFilterId = useId()
 
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const [rol, setRol] = useState<Role | ''>('')
   const [skip, setSkip] = useState(0)
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null)
   const [statusUser, setStatusUser] = useState<AdminUser | null>(null)
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS)
-    return () => window.clearTimeout(handle)
-  }, [search])
 
   useEffect(() => {
     setSkip(0)

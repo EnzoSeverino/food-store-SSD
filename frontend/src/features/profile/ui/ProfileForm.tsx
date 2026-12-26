@@ -2,11 +2,10 @@ import { useForm } from '@tanstack/react-form'
 import { useEffect, useState } from 'react'
 
 import type { UpdateProfilePayload } from '@/shared/api'
+import { firstError, validateEmail, validateName } from '@/shared/lib'
 import { Button, Input } from '@/shared/ui'
 
 import { mapProfileError } from '../model/errors'
-import { validateEmail, validateName } from '../model/validation'
-import { firstError } from './field-error'
 
 export type ProfileFormValues = UpdateProfilePayload
 

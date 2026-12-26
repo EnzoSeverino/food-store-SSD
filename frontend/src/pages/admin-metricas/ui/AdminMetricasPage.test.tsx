@@ -21,7 +21,6 @@ import {
   getMetricasProductosTop,
   getMetricasResumen,
   getMetricasVentas,
-  type MetricPedidosPorEstadoResponse,
   type MetricProductosTopResponse,
   type MetricResumen,
   type MetricVentasResponse,
@@ -44,7 +43,10 @@ const resumen: MetricResumen = {
   cantidad_pedidos: 2,
   usuarios_registrados: 3,
   pedidos_por_estado: [
-    { estado_codigo: 'PENDIENTE', cantidad: 1 },
+    { estado_codigo: 'PENDIENTE', cantidad: 2 },
+    { estado_codigo: 'CONFIRMADO', cantidad: 0 },
+    { estado_codigo: 'EN_PREP', cantidad: 0 },
+    { estado_codigo: 'EN_CAMINO', cantidad: 0 },
     { estado_codigo: 'ENTREGADO', cantidad: 1 },
   ],
   productos_top: [],
@@ -71,19 +73,6 @@ const ranking: MetricProductosTopResponse = {
   ],
 }
 
-const distribucion: MetricPedidosPorEstadoResponse = {
-  desde: '2026-01-01',
-  hasta: '2026-01-31',
-  total: 3,
-  items: [
-    { estado_codigo: 'PENDIENTE', cantidad: 2 },
-    { estado_codigo: 'CONFIRMADO', cantidad: 0 },
-    { estado_codigo: 'EN_PREP', cantidad: 0 },
-    { estado_codigo: 'EN_CAMINO', cantidad: 0 },
-    { estado_codigo: 'ENTREGADO', cantidad: 1 },
-  ],
-}
-
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: 0 } },
@@ -100,7 +89,7 @@ beforeEach(() => {
   mockedResumen.mockReset().mockResolvedValue(resumen)
   mockedVentas.mockReset().mockResolvedValue(ventas)
   mockedRanking.mockReset().mockResolvedValue(ranking)
-  mockedDistribucion.mockReset().mockResolvedValue(distribucion)
+  mockedDistribucion.mockReset()
 })
 
 describe('AdminMetricasPage', () => {
@@ -116,7 +105,7 @@ describe('AdminMetricasPage', () => {
     await waitFor(() => expect(mockedResumen).toHaveBeenCalledWith(expectedRange))
     expect(mockedVentas).toHaveBeenCalledWith({ ...expectedRange, granularidad: 'dia' })
     expect(mockedRanking).toHaveBeenCalledWith({ ...expectedRange, top: 10 })
-    expect(mockedDistribucion).toHaveBeenCalledWith(expectedRange)
+    expect(mockedDistribucion).not.toHaveBeenCalled()
 
     expect(
       await screen.findByText(normalizeSpaces(formatPrice(599.5))),
@@ -176,10 +165,7 @@ describe('AdminMetricasPage', () => {
       hasta: expectedRange.hasta,
       top: 10,
     })
-    expect(mockedDistribucion).toHaveBeenLastCalledWith({
-      desde: '2026-01-01',
-      hasta: expectedRange.hasta,
-    })
+    expect(mockedDistribucion).not.toHaveBeenCalled()
 
     await user.selectOptions(screen.getByLabelText('Granularidad'), 'semana')
 
@@ -199,7 +185,7 @@ describe('AdminMetricasPage', () => {
     expect(mockedResumen).toHaveBeenCalledTimes(1)
     expect(mockedVentas).toHaveBeenCalledTimes(1)
     expect(mockedRanking).toHaveBeenCalledTimes(1)
-    expect(mockedDistribucion).toHaveBeenCalledTimes(1)
+    expect(mockedDistribucion).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText('Desde'), {
       target: { value: '2999-12-31' },
@@ -215,16 +201,13 @@ describe('AdminMetricasPage', () => {
     expect(mockedResumen).toHaveBeenCalledTimes(1)
     expect(mockedVentas).toHaveBeenCalledTimes(1)
     expect(mockedRanking).toHaveBeenCalledTimes(1)
-    expect(mockedDistribucion).toHaveBeenCalledTimes(1)
+    expect(mockedDistribucion).not.toHaveBeenCalled()
   })
 
   it('shows a loading status while metric queries are pending', () => {
     mockedResumen.mockImplementation(() => new Promise<MetricResumen>(() => {}))
     mockedVentas.mockImplementation(() => new Promise<MetricVentasResponse>(() => {}))
     mockedRanking.mockImplementation(() => new Promise<MetricProductosTopResponse>(() => {}))
-    mockedDistribucion.mockImplementation(
-      () => new Promise<MetricPedidosPorEstadoResponse>(() => {}),
-    )
     renderPage()
 
     expect(screen.getByRole('status')).toHaveTextContent('Cargando métricas...')
@@ -253,14 +236,10 @@ describe('AdminMetricasPage', () => {
       total_ventas: 0,
       cantidad_pedidos: 0,
       usuarios_registrados: 0,
+      pedidos_por_estado: resumen.pedidos_por_estado.map((item) => ({ ...item, cantidad: 0 })),
     })
     mockedVentas.mockResolvedValue({ ...ventas, puntos: [] })
     mockedRanking.mockResolvedValue({ ...ranking, items: [] })
-    mockedDistribucion.mockResolvedValue({
-      ...distribucion,
-      total: 0,
-      items: distribucion.items.map((item) => ({ ...item, cantidad: 0 })),
-    })
     renderPage()
 
     expect(

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 
 import type { AddressPayload } from '@/shared/api'
+import { firstError } from '@/shared/lib'
 import { Button, Input } from '@/shared/ui'
 
 import { mapAddressError } from '../model/errors'
@@ -26,11 +27,6 @@ export interface AddressFormProps {
 function required(value: string, label: string): string | undefined {
   if (!value.trim()) return `${label} es obligatorio.`
   return undefined
-}
-
-function firstError(errors: unknown[]): string | undefined {
-  const first = errors.find((e) => typeof e === 'string' && e.length > 0)
-  return typeof first === 'string' ? first : undefined
 }
 
 const EMPTY: AddressFormValues = {

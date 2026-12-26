@@ -1,25 +1,29 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useAddresses } from '@/features/addresses'
 import type { Address } from '@/shared/api'
+import { formatAddress } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
+export { formatAddress as formatAddressLine }
+
 export interface AddressStepProps {
+  addresses: readonly Address[]
+  isLoading?: boolean
+  isError?: boolean
   selectedId: number | null
   onSelect: (direccionId: number) => void
   onContinue: () => void
 }
 
-export function formatAddressLine(address: Address): string {
-  const extra = address.piso_departamento ? `, ${address.piso_departamento}` : ''
-
-  return `${address.calle} ${address.numero}${extra}, ${address.ciudad} (${address.codigo_postal})`
-}
-
-export function AddressStep({ selectedId, onSelect, onContinue }: AddressStepProps) {
-  const { data, isLoading, isError } = useAddresses()
-  const addresses = data ?? []
+export function AddressStep({
+  addresses,
+  isLoading = false,
+  isError = false,
+  selectedId,
+  onSelect,
+  onContinue,
+}: AddressStepProps) {
 
   useEffect(() => {
     if (addresses.length === 0) {
@@ -90,7 +94,7 @@ export function AddressStep({ selectedId, onSelect, onContinue }: AddressStepPro
                 />
                 <span>
                   <span className="block font-medium text-slate-900">
-                    {formatAddressLine(address)}
+                    {formatAddress(address)}
                   </span>
                   {address.es_principal ? (
                     <span className="mt-1 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">

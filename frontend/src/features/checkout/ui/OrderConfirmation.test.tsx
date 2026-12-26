@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { PedidoCreateResponse, PedidoDetailResponse } from '@/shared/api'
-import { usePaymentStore } from '@/shared/stores/payment-store'
 import { resetStores } from '@/test/reset-stores'
 
 import { OrderConfirmation } from './OrderConfirmation'
@@ -154,8 +153,6 @@ describe('OrderConfirmation', () => {
     await actor.click(screen.getByRole('button', { name: 'Ir a pagar' }))
 
     expect(screen.getByText('payment route')).toBeInTheDocument()
-    expect(usePaymentStore.getState().pedidoId).toBe(42)
-    expect(usePaymentStore.getState().checkoutStep).toBe('preference')
   })
 
   it('navigates to the order detail route', async () => {

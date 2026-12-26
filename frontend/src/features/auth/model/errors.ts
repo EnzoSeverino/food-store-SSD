@@ -1,4 +1,7 @@
 import { isApiError } from '@/shared/api'
+import { normalizeFieldName } from '@/shared/lib'
+
+export { normalizeFieldName }
 
 export interface AuthErrorView {
   form: string | null
@@ -10,18 +13,6 @@ export const ACCOUNT_DISABLED_MESSAGE = 'Cuenta desactivada. Contactá a un admi
 export const EMAIL_TAKEN_MESSAGE = 'Ya existe una cuenta con ese email.'
 export const RATE_LIMIT_MESSAGE = 'Demasiados intentos. Esperá unos minutos y volvé a intentar.'
 export const UNEXPECTED_AUTH_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
-
-const LOCATION_PREFIXES = ['body.', 'query.', 'path.', 'header.', 'cookie.'] as const
-
-export function normalizeFieldName(field: string): string {
-  for (const prefix of LOCATION_PREFIXES) {
-    if (field.startsWith(prefix)) {
-      return field.slice(prefix.length)
-    }
-  }
-
-  return field
-}
 
 export function mapAuthError(error: unknown): AuthErrorView {
   if (!error) {

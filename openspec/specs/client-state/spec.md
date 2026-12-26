@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Define el estado que el cliente conserva entre recargas (sesión, carrito y preferencia de tema) y el que debe vivir solo en memoria (checkout y avisos), con acciones, derivaciones y límites deterministas.
+Define el estado que el cliente conserva entre recargas (carrito y preferencia de tema) y el que debe vivir solo en memoria (sesión y avisos), con acciones, derivaciones y límites deterministas.
 
 ## Requirements
 
 ### Requirement: Sesión en memoria y purga de almacenamiento legacy
 
-El estado de sesión (`accessToken`, `user` con id, nombre, email y roles, `isHydrating`, `isLoading` y `sessionGeneration`) SHALL residir exclusivamente en memoria del navegador y MUST NOT persistirse en `localStorage` ni `sessionStorage`. El `refresh_token` MUST NOT exponerse ni almacenarse en estado JavaScript: viaja exclusivamente mediante cookie `HttpOnly`. Al arrancar o cerrar sesión, cualquier entrada legacy `localStorage["food-store-auth"]` SHALL eliminarse.
+El estado de sesión (`accessToken`, `user` con id, nombre, email y roles, `isHydrating` y `sessionGeneration`) SHALL residir exclusivamente en memoria del navegador y MUST NOT persistirse en `localStorage` ni `sessionStorage`. El `refresh_token` MUST NOT exponerse ni almacenarse en estado JavaScript: viaja exclusivamente mediante cookie `HttpOnly`. Al arrancar o cerrar sesión, cualquier entrada legacy `localStorage["food-store-auth"]` SHALL eliminarse.
 
 #### Scenario: Sin tokens en localStorage
 - **GIVEN** una sesión iniciada
@@ -152,21 +152,6 @@ La personalización de una línea SHALL conservar exclusiones y nota. La identid
 
 - **WHEN** no hay líneas
 - **THEN** `totalItems` y `totalPrice` devuelven 0
-
-### Requirement: Estado transitorio de checkout
-
-`checkoutStep`, `preferenceId`, `paymentStatus` y `error` SHALL vivir solo en memoria. `resetPayment` SHALL devolver el store a su estado inicial. Ninguno de estos valores MUST persistirse.
-
-#### Scenario: Recarga
-
-- **GIVEN** un checkout con preferencia y estado de pago
-- **WHEN** se recarga la aplicación
-- **THEN** el checkout vuelve al estado inicial
-
-#### Scenario: Reset
-
-- **WHEN** se invoca `resetPayment`
-- **THEN** el paso, la preferencia, el estado de pago y el error vuelven a sus valores iniciales
 
 ### Requirement: Preferencias de interfaz
 

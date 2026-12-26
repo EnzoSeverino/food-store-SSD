@@ -10,9 +10,8 @@ import {
   usePago,
 } from '@/features/payments'
 import { errorMessageFor, isApiError, queryKeys, toApiError, type PagoStatus } from '@/shared/api'
+import { parsePositiveIntId } from '@/shared/lib'
 import { Skeleton } from '@/shared/ui'
-
-import { parsePedidoId } from './parse-pedido-id'
 
 function BackToOrdersLink() {
   return (
@@ -27,7 +26,7 @@ function BackToOrdersLink() {
 
 export function PagoResultadoPage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
-  const parsedId = parsePedidoId(pedidoId)
+  const parsedId = parsePositiveIntId(pedidoId)
   const queryClient = useQueryClient()
   const pagoQuery = usePago(parsedId, { polling: true })
   const detailQuery = usePedidoDetail(parsedId)

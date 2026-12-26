@@ -2,6 +2,7 @@ import { useForm } from '@tanstack/react-form'
 import { useEffect, useState } from 'react'
 
 import type { UpdateAdminUserPayload } from '@/shared/api'
+import { firstError, validateEmail, validateName } from '@/shared/lib'
 import type { Role } from '@/shared/stores/auth-store'
 import { Button, Input } from '@/shared/ui'
 
@@ -18,56 +19,8 @@ export interface UserEditFormProps {
   isSubmitting?: boolean
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const NAME_MIN_LENGTH = 2
-const NAME_MAX_LENGTH = 80
-
-function validateName(value: string, label: string): string | undefined {
-  const trimmed = value.trim()
-
-  if (!trimmed) {
-    return `${label} es obligatorio.`
-  }
-
-  if (trimmed.length < NAME_MIN_LENGTH) {
-    return `${label} debe tener al menos ${NAME_MIN_LENGTH} caracteres.`
-  }
-
-  if (trimmed.length > NAME_MAX_LENGTH) {
-    return `${label} no puede superar los ${NAME_MAX_LENGTH} caracteres.`
-  }
-
-  return undefined
-}
-
-function validateEmail(value: string): string | undefined {
-  if (!value.trim()) {
-    return 'El email es obligatorio.'
-  }
-
-  return EMAIL_PATTERN.test(value.trim()) ? undefined : 'Ingresá un email válido.'
-}
-
 function validateRoles(value: Role[]): string | undefined {
   return value.length > 0 ? undefined : 'Seleccioná al menos un rol.'
-}
-
-function firstError(errors: readonly unknown[]): string | undefined {
-  const first = errors[0]
-
-  if (!first) {
-    return undefined
-  }
-
-  if (typeof first === 'string') {
-    return first
-  }
-
-  if (typeof first === 'object' && first !== null && 'message' in first) {
-    return String((first as { message: unknown }).message)
-  }
-
-  return undefined
 }
 
 export function UserEditForm({

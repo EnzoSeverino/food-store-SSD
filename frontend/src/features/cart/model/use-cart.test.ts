@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
-  lineActions,
   removeLine,
   updateLineQuantity,
   useCartItemCount,
@@ -54,21 +53,5 @@ describe('cart hooks and bound line actions', () => {
 
     expect(useCartStore.getState().items).toHaveLength(1)
     expect(useCartStore.getState().items[0].personalizacion).toEqual({ exclusiones: [4] })
-  })
-
-  it('binds the line customization to the actions of a row', () => {
-    useCartStore.getState().addItem(pizza, 1)
-    useCartStore.getState().addItem(pizza, 1, { exclusiones: [7] })
-
-    const customizedLine = useCartStore.getState().items[1]
-    const actions = lineActions(customizedLine)
-
-    act(() => {
-      actions.setQuantity(0)
-    })
-
-    const remaining = useCartStore.getState().items
-    expect(remaining).toHaveLength(1)
-    expect(remaining[0].personalizacion).toBeNull()
   })
 })

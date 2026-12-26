@@ -412,7 +412,7 @@ describe('GestionPedidosPage', () => {
     await selectOrder15(actor)
 
     expect(mockedGetPedido).toHaveBeenCalledWith(15)
-    expect(mockedObtenerHistorial).toHaveBeenCalledWith(15)
+    expect(mockedObtenerHistorial).not.toHaveBeenCalled()
     expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
 
     const region = screen.getByRole('region', { name: 'Detalle del pedido seleccionado' })
@@ -434,24 +434,16 @@ describe('GestionPedidosPage', () => {
     expect(entries[1]).toHaveTextContent('Actor: SISTEMA')
   })
 
-  it('shows an error in the timeline when history fails while keeping the detail visible', async () => {
+  it('renders an empty timeline when the order detail has no history entries', async () => {
     const actor = userEvent.setup()
-    mockedObtenerHistorial.mockReset()
-    mockedObtenerHistorial.mockRejectedValue(
-      new ApiError({
-        status: 500,
-        type: 'urn:foodstore:error:internal',
-        title: 'Internal Server Error',
-      }),
-    )
+    mockedGetPedido.mockResolvedValue({ ...confirmedDetail, historial: [] })
     renderPage()
 
     await selectOrder15(actor)
 
     const region = screen.getByRole('region', { name: 'Detalle del pedido seleccionado' })
-    expect(await within(region).findByRole('alert')).toHaveTextContent(
-      'Error interno, intentá de nuevo más tarde',
-    )
+    expect(await within(region).findByText('No hay cambios de estado registrados.')).toBeInTheDocument()
+    expect(mockedObtenerHistorial).not.toHaveBeenCalled()
     expect(within(region).getByText('Milanesa')).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: 'Iniciar preparación' })).toBeInTheDocument()
   })
@@ -540,7 +532,7 @@ describe('GestionPedidosPage', () => {
 
     await waitFor(() => expect(mockedGetPedidos).toHaveBeenCalledTimes(2))
     expect(mockedGetPedido).toHaveBeenCalledTimes(2)
-    expect(mockedObtenerHistorial).toHaveBeenCalledTimes(2)
+    expect(mockedObtenerHistorial).not.toHaveBeenCalled()
   })
 
   it('shows the latest payment status in the management detail without a pay action', async () => {

@@ -1,5 +1,4 @@
 export {
-  lineActions,
   removeLine,
   updateLineQuantity,
   useCartItemCount,

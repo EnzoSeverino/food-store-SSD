@@ -1,4 +1,4 @@
-﻿import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import { keepPreviousData, queryOptions, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   createProduct,
@@ -8,14 +8,10 @@ import {
   getProduct,
   getProducts,
   queryKeys,
-  replaceProductCategories,
-  replaceProductIngredients,
   updateProduct,
   updateProductAvailability,
   updateProductStock,
-  type ProductCategoriesReplacePayload,
   type ProductCreatePayload,
-  type ProductIngredientsReplacePayload,
   type ProductListParams,
   type ProductStockPayload,
   type ProductUpdatePayload,
@@ -38,11 +34,12 @@ export function productsListQuery(params: ProductListParams = {}) {
   })
 }
 
-export function productDetailQuery(id: number) {
+export function productDetailQuery(id: number | null) {
+  const isValidId = id !== null && Number.isInteger(id) && id > 0
+
   return queryOptions({
-    queryKey: queryKeys.productos.public.detail(id),
-    queryFn: () => getProduct<PublicProductDetail>(id),
-    enabled: Number.isInteger(id) && id > 0,
+    queryKey: queryKeys.productos.public.detail(id ?? 0),
+    queryFn: isValidId ? () => getProduct<PublicProductDetail>(id) : skipToken,
     staleTime: 30_000,
   })
 }
@@ -56,11 +53,14 @@ export function managementProductsListQuery(params: ProductListParams = {}) {
   })
 }
 
-export function managementProductDetailQuery(id: number, incluirEliminados = false) {
+export function managementProductDetailQuery(id: number | null, incluirEliminados = false) {
+  const isValidId = id !== null && Number.isInteger(id) && id > 0
+
   return queryOptions({
-    queryKey: queryKeys.productos.management.detail(id, incluirEliminados),
-    queryFn: () => getManagementProduct(id, { incluir_eliminados: incluirEliminados }),
-    enabled: Number.isInteger(id) && id > 0,
+    queryKey: queryKeys.productos.management.detail(id ?? 0, incluirEliminados),
+    queryFn: isValidId
+      ? () => getManagementProduct(id, { incluir_eliminados: incluirEliminados })
+      : skipToken,
     staleTime: 30_000,
   })
 }
@@ -82,11 +82,11 @@ export function useManagementProducts(
   })
 }
 
-export function useProduct(id: number) {
+export function useProduct(id: number | null) {
   return useQuery(productDetailQuery(id))
 }
 
-export function useManagementProduct(id: number, incluirEliminados = false) {
+export function useManagementProduct(id: number | null, incluirEliminados = false) {
   return useQuery(managementProductDetailQuery(id, incluirEliminados))
 }
 
@@ -118,28 +118,6 @@ export function useDeleteProduct() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => deleteProduct(id),
-    onSuccess: async () => {
-      await invalidateProducts(queryClient)
-    },
-  })
-}
-
-export function useReplaceProductCategories() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: ProductCategoriesReplacePayload }) =>
-      replaceProductCategories(id, payload),
-    onSuccess: async () => {
-      await invalidateProducts(queryClient)
-    },
-  })
-}
-
-export function useReplaceProductIngredients() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: ProductIngredientsReplacePayload }) =>
-      replaceProductIngredients(id, payload),
     onSuccess: async () => {
       await invalidateProducts(queryClient)
     },

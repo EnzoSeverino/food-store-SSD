@@ -10,7 +10,6 @@ import {
   defaultDateRange,
   isValidMetricRange,
   mapMetricError,
-  useMetricasPedidosPorEstado,
   useMetricasProductosTop,
   useMetricasResumen,
   useMetricasVentas,
@@ -42,20 +41,15 @@ export function AdminMetricasPage() {
     { ...rangeParams, top: TOP_PRODUCTS },
     { enabled: queriesEnabled },
   )
-  const pedidosPorEstadoQuery = useMetricasPedidosPorEstado(rangeParams, {
-    enabled: queriesEnabled,
-  })
 
   const error =
     resumenQuery.error ??
     ventasQuery.error ??
-    productosTopQuery.error ??
-    pedidosPorEstadoQuery.error
+    productosTopQuery.error
   const isLoading =
     resumenQuery.isLoading ||
     ventasQuery.isLoading ||
-    productosTopQuery.isLoading ||
-    pedidosPorEstadoQuery.isLoading
+    productosTopQuery.isLoading
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-10">
@@ -144,7 +138,7 @@ export function AdminMetricasPage() {
 
             <div className="grid gap-4 lg:grid-cols-2">
               <SalesEvolutionChart puntos={ventasQuery.data?.puntos ?? []} />
-              <OrderStatusChart items={pedidosPorEstadoQuery.data?.items ?? []} />
+              <OrderStatusChart items={resumenQuery.data?.pedidos_por_estado ?? []} />
               <div className="lg:col-span-2">
                 <TopProductsChart items={productosTopQuery.data?.items ?? []} />
               </div>

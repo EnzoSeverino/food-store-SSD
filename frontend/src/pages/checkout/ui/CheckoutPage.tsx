@@ -33,7 +33,8 @@ export function CheckoutPage() {
   const removeItem = useCartStore((state) => state.removeItem)
   const updateLinePrice = useCartStore((state) => state.updateLinePrice)
 
-  const { data: addresses } = useAddresses()
+  const addressesQuery = useAddresses()
+  const addresses = addressesQuery.data
   const validarMutation = useValidarPedido()
   const crearMutation = useCrearPedido()
   const { mutate: runValidar } = validarMutation
@@ -220,6 +221,9 @@ export function CheckoutPage() {
       <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         {paso === 'direccion' ? (
           <AddressStep
+            addresses={addresses ?? []}
+            isLoading={addressesQuery.isLoading}
+            isError={addressesQuery.isError}
             selectedId={direccionId}
             onSelect={setDireccionId}
             onContinue={() => setPaso('pago')}

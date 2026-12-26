@@ -1,4 +1,5 @@
 ﻿import { isApiError } from '@/shared/api'
+import { normalizeFieldName } from '@/shared/lib'
 
 export interface IngredientErrorView {
   form: string | null
@@ -6,15 +7,6 @@ export interface IngredientErrorView {
 }
 
 export const UNEXPECTED_INGREDIENT_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
-
-const LOCATION_PREFIXES = ['body.', 'query.', 'path.', 'header.', 'cookie.'] as const
-
-function normalizeFieldName(field: string): string {
-  for (const prefix of LOCATION_PREFIXES) {
-    if (field.startsWith(prefix)) return field.slice(prefix.length)
-  }
-  return field
-}
 
 export function mapIngredientError(error: unknown): IngredientErrorView {
   if (!error) return { form: null, field: null }

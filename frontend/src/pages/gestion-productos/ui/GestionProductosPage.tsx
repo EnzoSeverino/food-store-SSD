@@ -11,6 +11,7 @@ import {
   useUpdateProduct,
 } from '@/features/products'
 import type { ManagementProductSummary, ProductCategoryLinkPayload, ProductIngredientLinkPayload } from '@/features/products'
+import { flattenCategoryOptions, formatPrice, useDebouncedValue } from '@/shared/lib'
 import { Button, Input, Modal, Skeleton } from '@/shared/ui'
 
 const PAGE_SIZE = 10
@@ -62,23 +63,10 @@ function toFormState(product?: {
   }
 }
 
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value)
-}
-
-function flattenCategories(nodes: Array<{ id: number; nombre: string; subcategories: any[] }>, depth = 0): Array<{ id: number; label: string }> {
-  const out: Array<{ id: number; label: string }> = []
-  for (const node of nodes) {
-    out.push({ id: node.id, label: `${'\u00A0\u00A0'.repeat(depth)}${depth > 0 ? '- ' : ''}${node.nombre}` })
-    if (node.subcategories?.length) out.push(...flattenCategories(node.subcategories, depth + 1))
-  }
-  return out
-}
-
 export function GestionProductosPage() {
   const [skip, setSkip] = useState(0)
   const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [includeDeleted, setIncludeDeleted] = useState(false)
   const [mode, setMode] = useState<Mode>(null)
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
@@ -88,11 +76,6 @@ export function GestionProductosPage() {
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ManagementProductSummary | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => setDebouncedSearch(search.trim()), 300)
-    return () => window.clearTimeout(handle)
-  }, [search])
 
   useEffect(() => {
     setSkip(0)
@@ -107,7 +90,7 @@ export function GestionProductosPage() {
   const categoriesQuery = useCategories()
   const ingredientsQuery = useIngredients({ skip: 0, limit: 100 })
 
-  const editDetailQuery = useManagementProduct(mode?.kind === 'edit' ? mode.product.id : 0, true)
+  const editDetailQuery = useManagementProduct(mode?.kind === 'edit' ? mode.product.id : null, true)
   useEffect(() => {
     if (
       mode?.kind === 'edit' &&
@@ -129,7 +112,7 @@ export function GestionProductosPage() {
   const total = data?.total ?? 0
   const canPrev = skip > 0
   const canNext = skip + PAGE_SIZE < total
-  const categoryOptions = useMemo(() => flattenCategories((categoriesQuery.data ?? []) as any), [categoriesQuery.data])
+  const categoryOptions = useMemo(() => flattenCategoryOptions(categoriesQuery.data ?? [], { separator: '- ' }), [categoriesQuery.data])
   const ingredientOptions = ingredientsQuery.data?.items ?? []
 
   function openCreate() {

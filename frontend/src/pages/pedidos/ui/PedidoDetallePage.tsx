@@ -4,18 +4,9 @@ import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import { PedidoDetailView, usePedidoDetail } from '@/features/order-visibility'
 import { PaymentStatusSection } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
+import { parsePositiveIntId } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { Skeleton } from '@/shared/ui'
-
-function parsePedidoId(raw: string | undefined): number | null {
-  if (!raw || !/^\d+$/.test(raw)) {
-    return null
-  }
-
-  const parsed = Number(raw)
-
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null
-}
 
 function BackToOrdersLink() {
   return (
@@ -30,7 +21,7 @@ function BackToOrdersLink() {
 
 export function PedidoDetallePage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
-  const parsedId = parsePedidoId(pedidoId)
+  const parsedId = parsePositiveIntId(pedidoId)
   const user = useAuthStore((state) => state.user)
   const { data, isLoading, isError, error } = usePedidoDetail(parsedId)
 

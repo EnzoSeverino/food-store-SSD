@@ -3,15 +3,15 @@
 import { AddToCartControl } from '@/features/cart'
 import { useProduct } from '@/features/products'
 import { isItemVisible, navItemForPath } from '@/shared/config/navigation'
-import { formatPrice } from '@/shared/lib'
+import { formatPrice, parsePositiveIntId } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { Skeleton } from '@/shared/ui'
 
 export function ProductoDetallePage() {
   const params = useParams<{ id: string }>()
-  const id = Number(params.id)
-  const hasValidId = Number.isInteger(id) && id > 0
-  const { data: product, isLoading, isError } = useProduct(hasValidId ? id : 0)
+  const parsedId = parsePositiveIntId(params.id)
+  const hasValidId = parsedId !== null
+  const { data: product, isLoading, isError } = useProduct(parsedId)
   const user = useAuthStore((state) => state.user)
   const isAuthenticated = useAuthStore((state) => Boolean(state.accessToken && state.user))
   const cartNavItem = navItemForPath('/carrito')

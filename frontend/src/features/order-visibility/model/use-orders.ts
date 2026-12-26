@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 
 import {
   getPedido,
@@ -35,7 +35,6 @@ export function usePedidoDetail(id: number | null) {
 
   return useQuery<PedidoDetailResponse>({
     queryKey: pedidoDetailQueryKey(id ?? 0),
-    queryFn: () => getPedido(id as number),
-    enabled: isValidId,
+    queryFn: isValidId ? () => getPedido(id) : skipToken,
   })
 }

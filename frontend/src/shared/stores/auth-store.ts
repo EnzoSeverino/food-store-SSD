@@ -16,7 +16,6 @@ export interface AuthTokens {
 export interface AuthState {
   accessToken: string | null
   user: AuthUser | null
-  isLoading: boolean
   /** True while SessionBootstrap performs silent cookie hydration on app startup. */
   isHydrating: boolean
   /** Monotonic counter bumped on login/logout to invalidate in-flight renewals. */
@@ -57,14 +56,12 @@ export function toAuthUser(user: Pick<AuthUser, 'id' | 'nombre' | 'email' | 'rol
 export const useAuthStore = create<AuthState>()((set, get) => ({
   accessToken: null,
   user: null,
-  isLoading: false,
   isHydrating: false,
   sessionGeneration: 0,
   login: (tokens, user) => {
     set({
       accessToken: tokens.accessToken,
       user: toAuthUser(user),
-      isLoading: false,
       isHydrating: false,
       sessionGeneration: get().sessionGeneration + 1,
     })
@@ -73,7 +70,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({
       accessToken: tokens.accessToken,
       user: toAuthUser(user),
-      isLoading: false,
       isHydrating: false,
     })
   },
@@ -82,7 +78,6 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({
       accessToken: null,
       user: null,
-      isLoading: false,
       isHydrating: false,
       sessionGeneration: get().sessionGeneration + 1,
     })

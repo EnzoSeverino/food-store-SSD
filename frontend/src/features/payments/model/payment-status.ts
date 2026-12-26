@@ -1,4 +1,7 @@
 import type { PagoStatus } from '@/shared/api'
+import { formatDateTime } from '@/shared/lib'
+
+export { formatDateTime as formatPaymentDate }
 
 export const PAYMENT_STATUS_LABELS: Record<PagoStatus, string> = {
   pending: 'Pendiente',
@@ -34,14 +37,4 @@ export function paymentResultKind(status: PagoStatus): PaymentResultKind {
 
 export function canRetryPayment(status: PagoStatus): boolean {
   return status === 'rejected' || status === 'cancelled'
-}
-
-export function formatPaymentDate(value: string): string {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return date.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
 }

@@ -1,27 +1,10 @@
 ﻿import type { ChangeEvent } from 'react'
 
 import type { CategoryTreeNode } from '@/shared/api'
+import { flattenCategoryOptions, type CategoryOption as CategorySelectOption } from '@/shared/lib'
 
-export interface CategorySelectOption {
-  id: number
-  label: string
-  depth: number
-}
-
-export function flattenCategoryOptions(
-  nodes: CategoryTreeNode[],
-  depth = 0,
-  acc: CategorySelectOption[] = [],
-): CategorySelectOption[] {
-  for (const node of nodes) {
-    const prefix = depth > 0 ? `${'\u00A0\u00A0'.repeat(depth)}${'— '.repeat(1)}` : ''
-    acc.push({ id: node.id, label: `${prefix}${node.nombre}`, depth })
-    if (node.subcategories.length > 0) {
-      flattenCategoryOptions(node.subcategories, depth + 1, acc)
-    }
-  }
-  return acc
-}
+export { flattenCategoryOptions }
+export type { CategorySelectOption }
 
 export interface CategorySelectProps {
   id?: string

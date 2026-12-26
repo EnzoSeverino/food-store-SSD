@@ -5,31 +5,10 @@ import { useCategories } from '@/features/categories'
 import { useCatalogAllergens } from '@/features/ingredients'
 import { useProducts } from '@/features/products'
 import type { PublicProductSummary } from '@/features/products'
+import { flattenCategoryOptions, formatPrice, useDebouncedValue } from '@/shared/lib'
 import { Button, Input, Skeleton } from '@/shared/ui'
 
 const PAGE_SIZE = 12
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const handle = window.setTimeout(() => setDebounced(value), delayMs)
-    return () => window.clearTimeout(handle)
-  }, [value, delayMs])
-  return debounced
-}
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value)
-}
-
-function flattenCategoryOptions(nodes: Array<{ id: number; nombre: string; subcategories: unknown[] }>, depth = 0): Array<{ id: number; label: string }> {
-  const out: Array<{ id: number; label: string }> = []
-  for (const node of nodes as Array<{ id: number; nombre: string; subcategories: any[] }>) {
-    out.push({ id: node.id, label: `${'\u00A0\u00A0'.repeat(depth)}${depth > 0 ? '- ' : ''}${node.nombre}` })
-    if (node.subcategories?.length) out.push(...flattenCategoryOptions(node.subcategories, depth + 1))
-  }
-  return out
-}
 
 function ProductCard({ product }: { product: PublicProductSummary }) {
   return (
@@ -113,7 +92,7 @@ export function HomePage() {
     [allergensQuery.data],
   )
   const categoryOptions = useMemo(
-    () => flattenCategoryOptions((categoriesQuery.data ?? []) as any),
+    () => flattenCategoryOptions(categoriesQuery.data ?? [], { separator: '- ' }),
     [categoriesQuery.data],
   )
 

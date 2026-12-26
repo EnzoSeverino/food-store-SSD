@@ -4,7 +4,7 @@ import { me, register as registerRequest } from '@/shared/api'
 import { clearSessionState } from '@/shared/lib/session-cleanup'
 import { toAuthUser, useAuthStore } from '@/shared/stores/auth-store'
 
-import type { RegisterValues } from '../ui/RegisterForm'
+import type { RegisterValues } from './types'
 
 export function useRegister() {
   const queryClient = useQueryClient()

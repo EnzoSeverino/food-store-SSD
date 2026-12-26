@@ -3,13 +3,14 @@ import {
   toApiError,
   type ActualizarConfiguracionPayload,
 } from '@/shared/api'
+import { normalizeFieldName } from '@/shared/lib'
 
 export interface ConfigErrorView {
   form: string | null
   fields: Record<string, string>
 }
 
-const ITEM_FIELD_PATTERN = /^(?:body\.)?items\.(\d+)\.(clave|valor)$/
+const ITEM_FIELD_PATTERN = /^items\.(\d+)\.(clave|valor)$/
 
 export function mapConfigError(
   error: unknown,
@@ -30,7 +31,7 @@ export function mapConfigError(
   const formMessages: string[] = []
 
   for (const fieldError of apiError.errors) {
-    const match = ITEM_FIELD_PATTERN.exec(fieldError.field)
+    const match = ITEM_FIELD_PATTERN.exec(normalizeFieldName(fieldError.field))
 
     if (!match) {
       continue

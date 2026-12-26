@@ -19,10 +19,3 @@ export function updateLineQuantity(item: CartItem, cantidad: number): void {
 export function removeLine(item: CartItem): void {
   useCartStore.getState().removeItem(item.productoId, item.personalizacion)
 }
-
-export function lineActions(item: CartItem) {
-  return {
-    setQuantity: (cantidad: number) => updateLineQuantity(item, cantidad),
-    remove: () => removeLine(item),
-  }
-}

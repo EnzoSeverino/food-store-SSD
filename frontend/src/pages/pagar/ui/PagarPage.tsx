@@ -3,10 +3,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { usePedidoDetail } from '@/features/order-visibility'
 import { CardPaymentPanel, isActivePaymentStatus } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
-import { formatPrice } from '@/shared/lib'
+import { formatPrice, parsePositiveIntId } from '@/shared/lib'
 import { Skeleton } from '@/shared/ui'
-
-import { parsePedidoId } from './parse-pedido-id'
 
 function BackToOrdersLink() {
   return (
@@ -21,7 +19,7 @@ function BackToOrdersLink() {
 
 export function PagarPage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
-  const parsedId = parsePedidoId(pedidoId)
+  const parsedId = parsePositiveIntId(pedidoId)
   const navigate = useNavigate()
   const { data, isLoading, isError, error } = usePedidoDetail(parsedId)
 

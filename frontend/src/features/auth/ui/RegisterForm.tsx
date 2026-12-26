@@ -1,18 +1,13 @@
 import { useForm } from '@tanstack/react-form'
 import { useEffect, useState } from 'react'
 
+import { firstError, validateEmail, validateName, validatePassword } from '@/shared/lib'
 import { Button, Input } from '@/shared/ui'
 
 import { mapAuthError } from '../model/errors'
-import { validateEmail, validateName, validatePassword } from '../model/validation'
-import { firstError } from './field-error'
+import type { RegisterValues } from '../model/types'
 
-export interface RegisterValues {
-  nombre: string
-  apellido: string
-  email: string
-  password: string
-}
+export type { RegisterValues }
 
 export interface RegisterFormProps {
   onSubmit: (values: RegisterValues) => void | Promise<void>
