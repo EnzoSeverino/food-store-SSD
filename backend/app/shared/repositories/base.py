@@ -1,5 +1,7 @@
 ﻿from __future__ import annotations
 
+from collections.abc import Sequence
+from datetime import UTC
 from typing import Any, Generic, TypeVar
 
 from sqlalchemy import Select, func, select
@@ -59,11 +61,17 @@ class BaseRepository(Generic[T]):
         limit: int = 20,
         incluir_eliminados: bool = False,
         filters: list[Any] | None = None,
+        order_by: Sequence[Any] | None = None,
     ) -> Page[T]:
         stmt = self._base_select(incluir_eliminados=incluir_eliminados)
         for condition in filters or []:
             stmt = stmt.where(condition)
         total = await self.count(incluir_eliminados=incluir_eliminados, filters=filters)
+        if order_by is not None:
+            stmt = stmt.order_by(*order_by)
+        else:
+            pk_cols = list(self.model.__table__.primary_key.columns)
+            stmt = stmt.order_by(*(col.asc() for col in pk_cols))
         stmt = stmt.offset(skip).limit(limit)
         result = await self.session.execute(stmt)
         items = list(result.scalars().all())
@@ -86,9 +94,9 @@ class BaseRepository(Generic[T]):
     async def soft_delete(self, entity: T) -> T:
         if not self._has_soft_delete:
             raise AttributeError(f"{self.model.__name__} does not support soft delete")
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        entity.deleted_at = datetime.now(timezone.utc)  # type: ignore[attr-defined]
+        entity.deleted_at = datetime.now(UTC)  # type: ignore[attr-defined]
         self.session.add(entity)
         await self.session.flush()
         await self.session.refresh(entity)

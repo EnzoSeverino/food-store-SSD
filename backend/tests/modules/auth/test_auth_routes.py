@@ -50,6 +50,7 @@ async def test_register_sanitizes_html_and_control_chars_and_rejects_short_after
 @pytest.mark.asyncio
 async def test_concurrent_duplicate_register_returns_201_and_409(client):
     import asyncio
+
     from tests.modules.auth.helpers import register_payload, seed_role
 
     await seed_role()

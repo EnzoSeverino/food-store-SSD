@@ -94,15 +94,13 @@ async def actualizar_usuario(
     except IntegrityError as exc:
         raise ConflictError("User roles could not be updated due to a constraint conflict.") from exc
     await revoke_all_active(uow, usuario_id=usuario.id)
-    roles = await uow.admin_usuarios.roles_de_usuario(usuario.id)
-    return _build_read(updated, roles)
+    return _build_read(updated, sorted(desired_roles))
 
 
 async def cambiar_estado(
     uow: UnitOfWork,
     *,
     usuario_id: int,
-    actor: AuthenticatedUser,
     activo: bool,
 ) -> UsuarioAdminRead:
     usuario = await uow.usuarios.get_by_id(usuario_id)
@@ -117,5 +115,4 @@ async def cambiar_estado(
     if not activo:
         await revoke_all_active(uow, usuario_id=usuario.id)
 
-    roles = await uow.admin_usuarios.roles_de_usuario(usuario.id)
-    return _build_read(updated, roles)
+    return _build_read(updated, current_roles)

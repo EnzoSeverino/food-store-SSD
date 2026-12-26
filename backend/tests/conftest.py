@@ -20,7 +20,6 @@ from app.core.config import Settings, get_settings
 from app.core.database import create_engine, create_session_factory
 from app.core.rate_limit import limiter
 
-
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 # Children before parents so DELETE never trips a foreign key.

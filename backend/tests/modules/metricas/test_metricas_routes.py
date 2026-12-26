@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -42,7 +42,7 @@ ESTADO_ORDER = ["PENDIENTE", "CONFIRMADO", "EN_PREP", "EN_CAMINO", "ENTREGADO"]
 
 
 def _dt(year: int, month: int, day: int, hour: int = 12, minute: int = 0) -> datetime:
-    return datetime(year, month, day, hour, minute, tzinfo=timezone.utc)
+    return datetime(year, month, day, hour, minute, tzinfo=UTC)
 
 
 async def _admin(email: str = "admin@example.com") -> tuple[int, str]:
@@ -107,7 +107,7 @@ async def test_resumen_returns_period_metrics_and_top_five(client):
     in_range = await seed_user(
         email="active@example.com", created_at=_dt(2026, 1, 5), activo=True
     )
-    inactive = await seed_user(
+    await seed_user(
         email="inactive@example.com", created_at=_dt(2026, 1, 6), activo=False
     )
     await seed_user(email="deleted@example.com", created_at=_dt(2026, 1, 7), deleted=True)

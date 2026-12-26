@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy.exc import IntegrityError
 
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_async, verify_password_async
 from app.core.uow import UnitOfWork
 from app.modules.auth.schemas import UserResponse
 from app.modules.auth.service import build_user_response, find_user_by_email, get_user_roles
@@ -10,7 +10,6 @@ from app.modules.refreshtokens.service import issue_refresh_token, revoke_all_ac
 from app.modules.users.schemas import ChangePasswordRequest, UpdateProfileRequest
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ConflictError, InputValidationError, UnauthorizedError
-
 
 EMAIL_ALREADY_REGISTERED = "Email already registered"
 CURRENT_PASSWORD_FIELD = "body.current_password"
@@ -40,7 +39,7 @@ async def update_profile(
                 CURRENT_PASSWORD_REQUIRED_MESSAGE,
                 errors=[{"field": CURRENT_PASSWORD_FIELD, "message": CURRENT_PASSWORD_REQUIRED_MESSAGE}],
             )
-        if not verify_password(data.current_password, user.password_hash):
+        if not await verify_password_async(data.current_password, user.password_hash):
             raise InputValidationError(
                 CURRENT_PASSWORD_MESSAGE,
                 errors=[{"field": CURRENT_PASSWORD_FIELD, "message": CURRENT_PASSWORD_MESSAGE}],
@@ -82,13 +81,13 @@ async def change_password(
     if user is None:
         raise UnauthorizedError("User not found")
 
-    if not verify_password(data.current_password, user.password_hash):
+    if not await verify_password_async(data.current_password, user.password_hash):
         raise InputValidationError(
             CURRENT_PASSWORD_MESSAGE,
             errors=[{"field": CURRENT_PASSWORD_FIELD, "message": CURRENT_PASSWORD_MESSAGE}],
         )
 
-    await uow.usuarios.update(user, {"password_hash": hash_password(data.new_password)})
+    await uow.usuarios.update(user, {"password_hash": await hash_password_async(data.new_password)})
     await revoke_all_active(uow, usuario_id=user.id)
     issued = await issue_refresh_token(uow, usuario_id=user.id)
     return issued.token

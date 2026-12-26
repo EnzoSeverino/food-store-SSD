@@ -21,7 +21,6 @@ from app.modules.pagos.model import (
     TERMINAL_MP_STATUSES,
     Pago,
     WebhookEvent,
-    utc_now,
 )
 from app.modules.pagos.schemas import CrearPagoRequest, serialize_pago
 from app.modules.pedidos.schemas import money
@@ -34,6 +33,7 @@ from app.shared.errors import (
     InputValidationError,
     NotFoundError,
 )
+from app.shared.models import utc_now
 
 logger = logging.getLogger(__name__)
 

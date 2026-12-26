@@ -4,10 +4,12 @@ import re
 from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.uow import UnitOfWork
-from app.modules.ingredientes.repository import IngredienteRepository
+from app.modules.categorias.model import Categoria
+from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto
 from app.modules.productos.repository import ProductoRepository
 from app.shared.errors import ConflictError, InputValidationError, NotFoundError
@@ -18,14 +20,9 @@ _ASCII_DIGITS_RE = re.compile(r"^[0-9]+$")
 MAX_EXCLUIR_ALERGENOS = 50
 
 
-def _repo(uow: UnitOfWork) -> ProductoRepository:
-    return ProductoRepository(uow.session)
-
-
 async def list_public_allergens(uow: UnitOfWork) -> list[dict]:
     """List active allergen ingredients for the public catalog filter."""
-    repo = IngredienteRepository(uow.session)
-    items = await repo.list_active_allergens()
+    items = await uow.ingredientes.list_active_allergens()
     return [{"id": item.id, "nombre": item.nombre} for item in items]
 
 
@@ -215,15 +212,20 @@ async def _validate_category_entries(
         first_id, _ = normalized[0]
         normalized[0] = (first_id, True)
 
-    for categoria_id, _ in normalized:
-        if await uow.categorias.get_by_id(categoria_id) is None:
-            raise InputValidationError(
-                f"Category {categoria_id} does not exist or is not active.",
-                errors=[{
-                    "field": "categorias",
-                    "message": f"Category {categoria_id} does not exist or is not active.",
-                }],
-            )
+    if ids:
+        result = await uow.session.execute(
+            select(Categoria.id).where(Categoria.id.in_(ids), Categoria.deleted_at.is_(None))
+        )
+        active_ids = {int(row[0]) for row in result.all()}
+        for categoria_id, _ in normalized:
+            if categoria_id not in active_ids:
+                raise InputValidationError(
+                    f"Category {categoria_id} does not exist or is not active.",
+                    errors=[{
+                        "field": "categorias",
+                        "message": f"Category {categoria_id} does not exist or is not active.",
+                    }],
+                )
     return normalized
 
 
@@ -245,24 +247,28 @@ async def _validate_ingredient_entries(
     if producto_id is not None:
         existing_ids = {row["id"] for row in await repo.list_product_ingredients(producto_id)}
 
-    for ingrediente_id, _ in normalized:
-        ingredient = await uow.ingredientes.get_by_id(ingrediente_id, incluir_eliminados=True)
-        if ingredient is None:
-            raise InputValidationError(
-                f"Ingredient {ingrediente_id} does not exist.",
-                errors=[{
-                    "field": "ingredientes",
-                    "message": f"Ingredient {ingrediente_id} does not exist.",
-                }],
-            )
-        if ingredient.deleted_at is not None and ingrediente_id not in existing_ids:
-            raise InputValidationError(
-                f"Ingredient {ingrediente_id} is not active.",
-                errors=[{
-                    "field": "ingredientes",
-                    "message": f"Ingredient {ingrediente_id} is not active.",
-                }],
-            )
+    if ids:
+        result = await uow.session.execute(
+            select(Ingrediente.id, Ingrediente.deleted_at).where(Ingrediente.id.in_(ids))
+        )
+        ingredients_by_id = {int(row[0]): row[1] for row in result.all()}
+        for ingrediente_id, _ in normalized:
+            if ingrediente_id not in ingredients_by_id:
+                raise InputValidationError(
+                    f"Ingredient {ingrediente_id} does not exist.",
+                    errors=[{
+                        "field": "ingredientes",
+                        "message": f"Ingredient {ingrediente_id} does not exist.",
+                    }],
+                )
+            if ingredients_by_id[ingrediente_id] is not None and ingrediente_id not in existing_ids:
+                raise InputValidationError(
+                    f"Ingredient {ingrediente_id} is not active.",
+                    errors=[{
+                        "field": "ingredientes",
+                        "message": f"Ingredient {ingrediente_id} is not active.",
+                    }],
+                )
     return normalized
 
 
@@ -314,7 +320,7 @@ async def list_products(
     else:
         alergeno_ids = [int(item) for item in excluir_alergenos]
 
-    repo = _repo(uow)
+    repo = uow.productos
     page = await repo.list_catalog(
         skip=skip,
         limit=limit,
@@ -343,7 +349,7 @@ async def get_product(
     publico: bool = True,
     incluir_eliminados: bool = False,
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     if publico:
         producto = await repo.get_by_id(producto_id)
         if producto is None or not producto.disponible:
@@ -368,7 +374,7 @@ async def create_product(
     categorias: Sequence[tuple[int, bool]] = (),
     ingredientes: Sequence[tuple[int, bool]] = (),
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     clean_nombre = _normalize_text(nombre, field="nombre", max_length=150)
     clean_descripcion = _normalize_text(descripcion, field="descripcion", max_length=2000)
     clean_imagen_url = _normalize_imagen_url(imagen_url)
@@ -413,7 +419,7 @@ async def update_product(
     categorias: Sequence[tuple[int, bool]] | None = None,
     ingredientes: Sequence[tuple[int, bool]] | None = None,
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     producto = await _get_active_product_or_404(repo, producto_id)
     clean_nombre = _normalize_text(nombre, field="nombre", max_length=150)
     clean_descripcion = _normalize_text(descripcion, field="descripcion", max_length=2000)
@@ -451,7 +457,7 @@ async def update_product(
 
 
 async def delete_product(uow: UnitOfWork, *, producto_id: int) -> None:
-    repo = _repo(uow)
+    repo = uow.productos
     producto = await _get_active_product_or_404(repo, producto_id)
     await repo.soft_delete(producto)
 
@@ -462,7 +468,7 @@ async def replace_product_categories(
     producto_id: int,
     categorias: Sequence[tuple[int, bool]],
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     producto = await _get_active_product_or_404(repo, producto_id)
     entries = await _validate_category_entries(uow, categorias)
     try:
@@ -478,7 +484,7 @@ async def replace_product_ingredients(
     producto_id: int,
     ingredientes: Sequence[tuple[int, bool]],
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     producto = await _get_active_product_or_404(repo, producto_id)
     entries = await _validate_ingredient_entries(uow, repo, producto_id, ingredientes)
     try:
@@ -489,7 +495,7 @@ async def replace_product_ingredients(
 
 
 async def set_product_availability(uow: UnitOfWork, *, producto_id: int, disponible: bool) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     updated = await repo.update_availability(producto_id, disponible)
     if updated is None:
         raise NotFoundError("Product not found.")
@@ -503,7 +509,7 @@ async def adjust_product_stock(
     cantidad: int,
     operacion: str = "incremento",
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.productos
     if isinstance(cantidad, bool) or not isinstance(cantidad, int):
         raise InputValidationError(
             "Stock quantity must be an integer.",

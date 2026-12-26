@@ -5,7 +5,6 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.core.uow import UnitOfWork
-from app.shared.schemas import INT64_MAX
 from app.modules.productos.schemas import (
     ManagementProductDetail,
     ManagementProductListResponse,
@@ -33,7 +32,7 @@ from app.modules.productos.service import (
 )
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import get_optional_current_user, require_role
-
+from app.shared.schemas import INT64_MAX
 
 router = APIRouter(prefix="/productos", tags=["productos"])
 gestion_router = APIRouter(prefix="/gestion/productos", tags=["productos"])
@@ -61,7 +60,7 @@ async def get_productos(
     current_user: AuthenticatedUser | None = Depends(get_optional_current_user),
 ) -> PublicProductListResponse | ManagementProductListResponse:
     management = _is_management(current_user)
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await list_products(
             uow,
             skip=skip,
@@ -79,7 +78,7 @@ async def get_productos(
 
 @router.get("/alergenos", response_model=list[PublicAllergenResponse])
 async def get_productos_alergenos() -> list[PublicAllergenResponse]:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await list_public_allergens(uow)
 
 
@@ -90,7 +89,7 @@ async def get_producto(
     current_user: AuthenticatedUser | None = Depends(get_optional_current_user),
 ) -> PublicProductDetail | ManagementProductDetail:
     management = _is_management(current_user)
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await get_product(
             uow,
             producto_id=producto_id,
@@ -247,7 +246,7 @@ async def get_gestion_productos(
     incluir_eliminados: bool = Query(default=False),
     excluir_alergenos: str | None = Query(default=None),
 ) -> ManagementProductListResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await list_products(
             uow,
             skip=skip,
@@ -272,7 +271,7 @@ async def get_gestion_producto(
     producto_id: int = Path(gt=0, le=INT64_MAX),
     incluir_eliminados: bool = Query(default=False),
 ) -> ManagementProductDetail:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await get_product(
             uow,
             producto_id=producto_id,

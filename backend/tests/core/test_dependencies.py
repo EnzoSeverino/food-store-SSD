@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timedelta, timezone
+﻿from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -93,7 +93,7 @@ async def test_valid_token_with_sufficient_role_returns_200(monkeypatch, setting
 async def test_expired_token_returns_401_with_an_expired_detail(monkeypatch, settings):
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expired = jwt.encode(
         {
             "sub": "1",
@@ -132,7 +132,7 @@ async def test_expired_token_returns_401_with_an_expired_detail(monkeypatch, set
 async def test_invalid_signature_returns_401_with_an_invalid_detail(monkeypatch, settings):
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     forged = jwt.encode(
         {
             "sub": "1",

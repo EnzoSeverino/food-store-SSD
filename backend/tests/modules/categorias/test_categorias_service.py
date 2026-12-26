@@ -94,7 +94,7 @@ async def test_update_rejects_self_parent_and_cycle(db_session_factory):
 @pytest.mark.asyncio
 async def test_update_rejects_duplicate_name_at_same_level(db_session_factory):
     async with UnitOfWork(session_factory=db_session_factory) as uow:
-        root = await create_category(uow, nombre="Bebidas")
+        await create_category(uow, nombre="Bebidas")
         other = await create_category(uow, nombre="Comidas")
 
     async with UnitOfWork(session_factory=db_session_factory) as uow:

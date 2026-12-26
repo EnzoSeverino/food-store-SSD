@@ -5,9 +5,10 @@ from decimal import Decimal
 import pytest
 
 from app.core.uow import UnitOfWork
-from app.modules.categorias.model import Categoria, utc_now
+from app.modules.categorias.model import Categoria
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente
+from app.shared.models import utc_now
 
 
 async def create_categoria(uow: UnitOfWork, nombre: str, padre_id: int | None = None) -> Categoria:
@@ -507,3 +508,35 @@ async def test_removable_ingredient_ids_for_only_includes_removable_associations
     # Agua only has a non-removable association, so it is absent from the map.
     assert seeded_catalog["agua"].id not in mapping
     assert empty == {}
+
+
+@pytest.mark.asyncio
+async def test_list_catalog_window_count_handles_out_of_range_and_empty_pages(
+    db_session_factory,
+    seeded_catalog,
+):
+    async with UnitOfWork(db_session_factory, readonly=True) as uow:
+        full_page = await uow.productos.list_catalog(
+            skip=0,
+            limit=10,
+            publico=True,
+            categoria_id=seeded_catalog["bebidas"].id,
+        )
+        out_of_range = await uow.productos.list_catalog(
+            skip=999,
+            limit=10,
+            publico=True,
+            categoria_id=seeded_catalog["bebidas"].id,
+        )
+        empty_match = await uow.productos.list_catalog(
+            skip=0,
+            limit=10,
+            publico=True,
+            busqueda="NoExisteProductoXYZ",
+        )
+
+    assert full_page.total > 0
+    assert out_of_range.items == []
+    assert out_of_range.total == full_page.total
+    assert empty_match.items == []
+    assert empty_match.total == 0

@@ -180,13 +180,13 @@ async def test_unknown_email_still_runs_a_password_verification(monkeypatch, set
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
     calls: list[tuple[str, str]] = []
-    real_verify = auth_service.verify_password
+    real_verify = auth_service.verify_password_async
 
-    def spy(password: str, password_hash: str) -> bool:
+    async def spy(password: str, password_hash: str) -> bool:
         calls.append((password, password_hash))
-        return real_verify(password, password_hash)
+        return await real_verify(password, password_hash)
 
-    monkeypatch.setattr(auth_service, "verify_password", spy)
+    monkeypatch.setattr(auth_service, "verify_password_async", spy)
 
     async with UnitOfWork() as uow:
         with pytest.raises(UnauthorizedError):
@@ -234,13 +234,13 @@ async def test_soft_deleted_user_runs_dummy_verify_and_stays_unauthorized(monkey
         await uow.usuarios.soft_delete(stored)
 
     calls: list[tuple[str, str]] = []
-    real_verify = auth_service.verify_password
+    real_verify = auth_service.verify_password_async
 
-    def spy(password: str, password_hash: str) -> bool:
+    async def spy(password: str, password_hash: str) -> bool:
         calls.append((password, password_hash))
-        return real_verify(password, password_hash)
+        return await real_verify(password, password_hash)
 
-    monkeypatch.setattr(auth_service, "verify_password", spy)
+    monkeypatch.setattr(auth_service, "verify_password_async", spy)
 
     async with UnitOfWork() as uow:
         with pytest.raises(UnauthorizedError) as excinfo:

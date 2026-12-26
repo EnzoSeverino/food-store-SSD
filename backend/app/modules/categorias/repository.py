@@ -31,15 +31,6 @@ class CategoriaRepository(BaseRepository[Categoria]):
         result = await self.session.execute(stmt)
         return result.scalars().first()
 
-    async def list_active_children(self, categoria_id: int) -> list[Categoria]:
-        stmt = (
-            select(Categoria)
-            .where(Categoria.padre_id == categoria_id)
-            .where(Categoria.deleted_at.is_(None))
-        )
-        result = await self.session.execute(stmt)
-        return list(result.scalars().all())
-
     async def has_active_children(self, categoria_id: int) -> bool:
         stmt = (
             select(Categoria.id)

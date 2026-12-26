@@ -1,6 +1,6 @@
 ﻿from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
 
@@ -22,16 +22,12 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
-from app.modules.usuarios.model import TimestampMixin
+from app.shared.models import TimestampMixin, utc_now
 
 MP_STATUSES = ("pending", "in_process", "approved", "rejected", "cancelled")
 ACTIVE_MP_STATUSES = ("pending", "in_process")
 TERMINAL_MP_STATUSES = ("approved", "rejected", "cancelled")
 WEBHOOK_EVENT_STATUSES = ("pending", "processing", "processed", "failed", "ignored")
-
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 class FormaPago(SQLModel, table=True):

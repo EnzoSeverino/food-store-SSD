@@ -88,7 +88,7 @@ async def test_update_ingredient_success_and_conflict_and_not_found(client):
     stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
     headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
 
-    leche = (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": True})).json()
+    await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": True})
     huevo = (await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Huevo", "es_alergeno": True})).json()
 
     updated = await client.put(

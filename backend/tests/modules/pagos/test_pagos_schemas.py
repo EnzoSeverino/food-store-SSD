@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -84,7 +84,7 @@ def test_empty_strings_and_non_positive_order_id_fail():
 
 
 def test_pago_read_serializes_monto_two_decimals_and_status_literal():
-    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
     pago = PagoRead(
         id=1,
         pedido_id=15,
@@ -118,7 +118,7 @@ def test_pago_read_serializes_monto_two_decimals_and_status_literal():
 
 
 def test_pago_read_rejects_unknown_status():
-    now = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
 
     with pytest.raises(ValidationError):
         PagoRead(

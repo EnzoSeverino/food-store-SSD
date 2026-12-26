@@ -24,10 +24,6 @@ def _normalize_nombre(nombre: str) -> str:
     return cleaned
 
 
-def _repo(uow: UnitOfWork) -> IngredienteRepository:
-    return IngredienteRepository(uow.session)
-
-
 async def _get_active_ingredient_or_404(repo: IngredienteRepository, ingrediente_id: int) -> Ingrediente:
     ingredient = await repo.get_by_id_active(ingrediente_id)
     if ingredient is None:
@@ -53,7 +49,7 @@ async def list_ingredients(
     limit: int = 20,
     es_alergeno: bool | None = None,
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.ingredientes
     page = await repo.list_active(skip=skip, limit=limit, es_alergeno=es_alergeno)
     return {
         "items": [
@@ -67,7 +63,7 @@ async def list_ingredients(
 
 
 async def create_ingredient(uow: UnitOfWork, *, nombre: str, es_alergeno: bool) -> dict:
-    repo = _repo(uow)
+    repo = uow.ingredientes
     normalized_nombre = _normalize_nombre(nombre)
     await _ensure_unique_name(repo, nombre=normalized_nombre)
 
@@ -87,7 +83,7 @@ async def update_ingredient(
     nombre: str,
     es_alergeno: bool,
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.ingredientes
     ingredient = await _get_active_ingredient_or_404(repo, ingrediente_id)
     normalized_nombre = _normalize_nombre(nombre)
     await _ensure_unique_name(repo, nombre=normalized_nombre, exclude_id=ingrediente_id)
@@ -104,6 +100,6 @@ async def update_ingredient(
 
 
 async def delete_ingredient(uow: UnitOfWork, *, ingrediente_id: int) -> None:
-    repo = _repo(uow)
+    repo = uow.ingredientes
     ingredient = await _get_active_ingredient_or_404(repo, ingrediente_id)
     await repo.soft_delete(ingredient)

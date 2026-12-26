@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from app.shared.schemas import BaseSchema, INT64_MAX, SanitizedStr
+from app.shared.schemas import INT64_MAX, BaseSchema, SanitizedStr
 
 
 class CategoryCreateRequest(BaseSchema):
@@ -25,7 +25,7 @@ class CategoryTreeNode(BaseSchema):
     id: int
     nombre: str
     padre_id: int | None = None
-    subcategories: list["CategoryTreeNode"] = Field(default_factory=list)
+    subcategories: list[CategoryTreeNode] = Field(default_factory=list)
 
 
 CategoryTreeNode.model_rebuild()

@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.core.security import decode_token
 from app.core.uow import UnitOfWork
-from app.modules.usuarios.model import UsuarioRol
+from app.modules.usuarios.model import Usuario, UsuarioRol
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ForbiddenError, UnauthorizedError
 
@@ -38,16 +38,19 @@ async def get_current_user(
     except (TypeError, ValueError):
         raise UnauthorizedError("Invalid token payload") from None
 
-    async with UnitOfWork() as uow:
-        user = await uow.usuarios.get_by_id(user_id)
-        if user is None:
+    async with UnitOfWork(readonly=True) as uow:
+        stmt = (
+            select(Usuario, UsuarioRol.rol_codigo)
+            .outerjoin(UsuarioRol, UsuarioRol.usuario_id == Usuario.id)
+            .where(Usuario.id == user_id, Usuario.deleted_at.is_(None))
+        )
+        rows = (await uow.session.execute(stmt)).all()
+        if not rows:
             raise UnauthorizedError("User not found")
+        user = rows[0][0]
         if not user.activo:
             raise UnauthorizedError("Cuenta desactivada")
-        result = await uow.session.execute(
-            select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)
-        )
-        roles = [row[0] for row in result.all()]
+        roles = [row[1] for row in rows if row[1] is not None]
 
     return AuthenticatedUser(user=user, roles=roles)
 

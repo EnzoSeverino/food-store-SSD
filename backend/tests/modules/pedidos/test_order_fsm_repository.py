@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -101,7 +101,7 @@ async def test_list_by_pedido_history_is_chronological_with_id_tiebreaker(db_ses
     user_id = await seed_pedido_user(email=_email("history"), session_factory=db_session_factory)
     pedido = await _create_pedido(db_session_factory, user_id)
     other = await _create_pedido(db_session_factory, user_id)
-    base = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    base = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
     async with UnitOfWork(db_session_factory) as uow:
         # Inserted out of chronological order to exercise ORDER BY.

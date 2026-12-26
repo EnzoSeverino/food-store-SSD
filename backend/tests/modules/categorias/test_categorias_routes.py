@@ -5,8 +5,8 @@ from decimal import Decimal
 import pytest
 
 from app.core.uow import UnitOfWork
-from app.modules.categorias.model import utc_now
 from app.modules.productos.model import Producto, ProductoCategoria
+from app.shared.models import utc_now
 from tests.modules.auth.helpers import seed_user
 from tests.modules.categorias.conftest import CATEGORIES_BASE, auth_headers
 
@@ -274,6 +274,7 @@ async def test_categoria_id_over_int64_returns_400(client):
 @pytest.mark.asyncio
 async def test_concurrent_category_moves_cannot_create_cycle(client, monkeypatch):
     import asyncio
+
     from app.modules.categorias.repository import CategoriaRepository
 
     stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))

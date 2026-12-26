@@ -17,6 +17,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+
 from app.core.config import Settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -143,6 +144,37 @@ async def _reference_counts(check_dsn: str) -> tuple[int, int, int, int]:
     return (row[0], row[1], row[2], row[3])
 
 
+async def _schema_snapshot(check_dsn: str) -> tuple[int, str, bool]:
+    async with await psycopg.AsyncConnection.connect(check_dsn, autocommit=True) as conn:
+        async with conn.cursor() as cursor:
+            await cursor.execute(
+                """
+                SELECT character_maximum_length
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'usuarios' AND column_name = 'password_hash'
+                """
+            )
+            pw_len = (await cursor.fetchone())[0]
+            await cursor.execute(
+                """
+                SELECT udt_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'detalles_pedido' AND column_name = 'personalizacion'
+                """
+            )
+            pers_type = (await cursor.fetchone())[0]
+            await cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_indexes
+                    WHERE schemaname = 'public' AND indexname = 'ix_pedidos_direccion_id'
+                )
+                """
+            )
+            has_idx = bool((await cursor.fetchone())[0])
+    return (pw_len, pers_type, has_idx)
+
+
 async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Settings) -> None:
     if not settings.TEST_DATABASE_URL:
         pytest.skip("TEST_DATABASE_URL is not configured")
@@ -163,6 +195,10 @@ async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Setting
         _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
         tables = await _public_tables(check_dsn)
         assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (255, "_int8", True)
+
+        # 1b. Models and schema have zero drift (alembic check).
+        _run_subprocess([sys.executable, "-m", "alembic", "check"], env)
 
         # 2. The seed populates reference data on the clean base (CE-05)...
         _run_subprocess([sys.executable, "-m", "app.db.seed"], env)
@@ -177,11 +213,14 @@ async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Setting
         # 3. The latest migration reverses (downgrade -1) and re-applies.
         _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "-1"], env)
         tables = await _public_tables(check_dsn)
-        assert tables - {"alembic_version"} == EXPECTED_TABLES - {"webhook_events"}
+        assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (60, "_int4", False)
 
         _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
         tables = await _public_tables(check_dsn)
         assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (255, "_int8", True)
+        _run_subprocess([sys.executable, "-m", "alembic", "check"], env)
 
         # 4. Full downgrade base -> upgrade head roundtrip (P2-11).
         _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "base"], env)
@@ -191,6 +230,7 @@ async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Setting
         _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
         tables = await _public_tables(check_dsn)
         assert tables - {"alembic_version"} == EXPECTED_TABLES
+        _run_subprocess([sys.executable, "-m", "alembic", "check"], env)
     finally:
         try:
             await _drop_check_database(maintenance_dsn)

@@ -29,7 +29,6 @@ from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import get_current_user
 from app.shared.errors import UnauthorizedError
 
-
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 

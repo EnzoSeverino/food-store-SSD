@@ -9,8 +9,8 @@ from pydantic import ValidationError
 from app.modules.metricas.schemas import (
     MetricEstadoItem,
     MetricPedidosPorEstadoResponse,
-    MetricProductoTop,
     MetricProductosTopResponse,
+    MetricProductoTop,
     MetricResumen,
     MetricVentaPunto,
     MetricVentasResponse,

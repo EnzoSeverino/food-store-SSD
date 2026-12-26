@@ -10,7 +10,6 @@ from app.core.security import create_access_token
 from app.main import create_app
 from tests.modules.admin.helpers import seed_admin_user, seed_all_roles
 
-
 CONFIG_BASE = "/api/v1/admin/configuracion"
 
 

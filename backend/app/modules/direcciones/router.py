@@ -3,7 +3,6 @@
 from fastapi import APIRouter, Depends, Path, Response, status
 
 from app.core.uow import UnitOfWork
-from app.shared.schemas import INT64_MAX
 from app.modules.direcciones.schemas import AddressCreateRequest, AddressResponse, AddressUpdateRequest
 from app.modules.direcciones.service import (
     create_address,
@@ -14,7 +13,7 @@ from app.modules.direcciones.service import (
 )
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import get_current_user
-
+from app.shared.schemas import INT64_MAX
 
 router = APIRouter(prefix="/direcciones", tags=["direcciones"])
 
@@ -23,7 +22,7 @@ router = APIRouter(prefix="/direcciones", tags=["direcciones"])
 async def get_my_addresses(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> list[AddressResponse]:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await list_addresses(uow, usuario_id=current_user.id)
 
 

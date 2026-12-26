@@ -8,8 +8,8 @@ from app.modules.metricas.schemas import (
     MetricEstadoItem,
     MetricGranularidad,
     MetricPedidosPorEstadoResponse,
-    MetricProductoTop,
     MetricProductosTopResponse,
+    MetricProductoTop,
     MetricResumen,
     MetricVentaPunto,
     MetricVentasResponse,
@@ -53,16 +53,16 @@ async def obtener_resumen(
     hasta: date | None = None,
 ) -> MetricResumen:
     _validar_rango(desde, hasta)
-    total_ventas, cantidad_pedidos = await uow.metricas.resumen_ventas(
-        desde=desde, hasta=hasta
-    )
-    pendientes_monto, pendientes_cantidad = await uow.metricas.resumen_pendientes(
-        desde=desde, hasta=hasta
-    )
+    (
+        total_ventas,
+        cantidad_pedidos,
+        pendientes_monto,
+        pendientes_cantidad,
+        distribucion,
+    ) = await uow.metricas.resumen_pedidos_agregado(desde=desde, hasta=hasta)
     usuarios_registrados = await uow.metricas.contar_usuarios_registrados(
         desde=desde, hasta=hasta
     )
-    distribucion, _ = await uow.metricas.pedidos_por_estado(desde=desde, hasta=hasta)
     productos = await uow.metricas.productos_top(
         top=RESUMEN_TOP_PRODUCTS, desde=desde, hasta=hasta
     )

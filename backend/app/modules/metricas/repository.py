@@ -246,3 +246,50 @@ class MetricasRepository:
         items = [(codigo, counts.get(codigo, 0)) for codigo in codigos]
         total = sum(cantidad for _, cantidad in items)
         return items, total
+
+    async def resumen_pedidos_agregado(
+        self,
+        *,
+        desde: date | None = None,
+        hasta: date | None = None,
+        tz_name: str | None = None,
+    ) -> tuple[Decimal, int, Decimal, int, list[tuple[str, int]]]:
+        """Compute confirmed sales, pending totals, and per-state counts in one pedidos scan."""
+        estados_stmt = (
+            select(EstadoPedido.codigo)
+            .where(EstadoPedido.codigo != ESTADO_CANCELADO)
+            .order_by(EstadoPedido.orden.asc(), EstadoPedido.codigo.asc())
+        )
+        codigos = list((await self.session.execute(estados_stmt)).scalars().all())
+
+        agg_stmt = (
+            select(
+                Pedido.estado_codigo,
+                func.count(Pedido.id),
+                func.coalesce(func.sum(Pedido.total), 0),
+            )
+            .where(*self._non_cancelled_conditions(desde, hasta, tz_name))
+            .group_by(Pedido.estado_codigo)
+        )
+        rows = (await self.session.execute(agg_stmt)).all()
+        counts: dict[str, int] = {}
+        totals: dict[str, Decimal] = {}
+        for codigo, cantidad, monto in rows:
+            counts[codigo] = int(cantidad)
+            totals[codigo] = _as_decimal(monto)
+
+        total_ventas = sum(
+            (totals.get(state, Decimal("0.00")) for state in CONFIRMED_SALES_STATES),
+            Decimal("0.00"),
+        )
+        cantidad_pedidos = sum(counts.get(state, 0) for state in CONFIRMED_SALES_STATES)
+        pendientes_monto = totals.get(ESTADO_PENDIENTE, Decimal("0.00"))
+        pendientes_cantidad = counts.get(ESTADO_PENDIENTE, 0)
+        distribucion = [(codigo, counts.get(codigo, 0)) for codigo in codigos]
+        return (
+            total_ventas,
+            cantidad_pedidos,
+            pendientes_monto,
+            pendientes_cantidad,
+            distribucion,
+        )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC
 from decimal import Decimal
 
 import pytest
@@ -128,9 +129,9 @@ async def test_listar_configuracion_invalid_stored_value_uses_default_and_keeps_
     db_session_factory,
 ):
     admin = await _seed_actor(db_session_factory)
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    timestamp = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
     async with UnitOfWork(db_session_factory) as uow:
         await uow.configuracion.upsert(
             "costo_envio",
@@ -156,11 +157,22 @@ async def test_listar_configuracion_missing_actor_falls_back_to_usuario_id(db_se
         await uow.configuracion.apply_changes({"costo_envio": "60.00"}, actor_id=admin.id)
 
     async with UnitOfWork(db_session_factory) as uow:
+        real_execute = uow.session.execute
 
-        async def _missing(*args, **kwargs):
-            return None
+        class _EmptyScalars:
+            def all(self):
+                return []
 
-        uow.usuarios.get_by_id = _missing  # type: ignore[method-assign]
+        class _EmptyResult:
+            def scalars(self):
+                return _EmptyScalars()
+
+        async def _missing_actors(stmt, *args, **kwargs):
+            if "FROM usuarios" in str(stmt):
+                return _EmptyResult()
+            return await real_execute(stmt, *args, **kwargs)
+
+        uow.session.execute = _missing_actors  # type: ignore[method-assign]
         response = await listar_configuracion(uow)
 
     by_key = {item.clave: item for item in response.items}

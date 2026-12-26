@@ -1,5 +1,4 @@
 import pytest
-
 from sqlalchemy import func, select
 
 from app.core.config import get_settings

@@ -6,13 +6,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.usuarios.model import Usuario, UsuarioRol
+from app.shared.sql import escape_like_term
 
 _ADMIN_GUARD_ADVISORY_LOCK_KEY = 4_815_162_342
-
-
-def _escape_like_term(term: str) -> str:
-    """Escape LIKE wildcard characters so the search term is matched literally."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class AdminUsuarioRepository:
@@ -35,7 +31,7 @@ class AdminUsuarioRepository:
             )
 
         if busqueda and busqueda.strip():
-            pattern = f"%{_escape_like_term(busqueda.strip())}%"
+            pattern = f"%{escape_like_term(busqueda.strip())}%"
             conditions.append(
                 or_(
                     Usuario.nombre.ilike(pattern, escape="\\"),

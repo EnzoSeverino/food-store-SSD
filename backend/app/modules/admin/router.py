@@ -3,7 +3,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Path, Query
 
 from app.core.uow import UnitOfWork
-from app.shared.schemas import INT64_MAX
 from app.modules.admin.schemas import (
     ActualizarUsuarioAdminRequest,
     CambiarEstadoUsuarioRequest,
@@ -18,7 +17,7 @@ from app.modules.admin.service import (
 )
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import require_role
-
+from app.shared.schemas import INT64_MAX
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -36,7 +35,7 @@ async def get_usuarios(
     busqueda: str | None = Query(default=None, max_length=100),
     rol: RolCodigo | None = Query(default=None),
 ) -> UsuarioAdminListResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await listar_usuarios(
             uow,
             skip=skip,
@@ -56,11 +55,14 @@ async def put_usuario(
         return await actualizar_usuario(uow, usuario_id=usuario_id, actor=actor, data=body)
 
 
-@router.patch("/usuarios/{usuario_id}/estado", response_model=UsuarioAdminRead)
+@router.patch(
+    "/usuarios/{usuario_id}/estado",
+    response_model=UsuarioAdminRead,
+    dependencies=[Depends(require_role(ADMIN_ROLES))],
+)
 async def patch_usuario_estado(
     body: CambiarEstadoUsuarioRequest,
     usuario_id: int = Path(gt=0, le=INT64_MAX),
-    actor: AuthenticatedUser = Depends(require_role(ADMIN_ROLES)),
 ) -> UsuarioAdminRead:
     async with UnitOfWork() as uow:
-        return await cambiar_estado(uow, usuario_id=usuario_id, actor=actor, activo=body.activo)
+        return await cambiar_estado(uow, usuario_id=usuario_id, activo=body.activo)

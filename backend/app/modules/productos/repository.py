@@ -13,11 +13,7 @@ from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente
 from app.shared.pagination import Page
 from app.shared.repositories.base import BaseRepository
-
-
-def escape_like_term(term: str) -> str:
-    """Escape LIKE wildcard characters so the search term is matched literally."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+from app.shared.sql import escape_like_term
 
 
 class ProductoRepository(BaseRepository[Producto]):
@@ -130,13 +126,22 @@ class ProductoRepository(BaseRepository[Producto]):
             incluir_eliminados=incluir_eliminados,
             excluir_alergeno_ids=excluir_alergeno_ids,
         )
-        total = await self.count(incluir_eliminados=True, filters=filters)
-        stmt = self._base_select(incluir_eliminados=True)
+        total_col = func.count().over().label("total_count")
+        stmt = select(Producto, total_col)
         for condition in filters:
             stmt = stmt.where(condition)
         stmt = stmt.order_by(Producto.nombre.asc(), Producto.id.asc()).offset(skip).limit(limit)
-        result = await self.session.execute(stmt)
-        items = list(result.scalars().all())
+        rows = (await self.session.execute(stmt)).all()
+        if rows:
+            items = [row[0] for row in rows]
+            total = int(rows[0][1])
+        elif skip > 0:
+            # Out-of-range page returns no rows from the window query; compute the real filtered total.
+            items = []
+            total = await self.count(incluir_eliminados=True, filters=filters)
+        else:
+            items = []
+            total = 0
         return Page[Producto](items=items, total=total, skip=skip, limit=limit)
 
     async def list_product_categories(self, producto_id: int) -> list[dict]:

@@ -6,9 +6,9 @@ Create Date: 2026-12-11 15:55:14.930686
 """
 from __future__ import annotations
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = '2d35ff30917f'

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -145,10 +145,10 @@ async def test_list_filters_by_inclusive_utc_date_range(client):
     starts = await create_order(owner_id, items=((product.id, 1),))
     ends = await create_order(owner_id, items=((product.id, 1),))
     outside_after = await create_order(owner_id, items=((product.id, 1),))
-    await _set_created_at(outside_before.id, datetime(2026, 12, 20, 23, 59, 59, tzinfo=timezone.utc))
-    await _set_created_at(starts.id, datetime(2026, 12, 21, 0, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(ends.id, datetime(2026, 12, 22, 23, 59, 59, tzinfo=timezone.utc))
-    await _set_created_at(outside_after.id, datetime(2026, 12, 23, 0, 0, 0, tzinfo=timezone.utc))
+    await _set_created_at(outside_before.id, datetime(2026, 12, 20, 23, 59, 59, tzinfo=UTC))
+    await _set_created_at(starts.id, datetime(2026, 12, 21, 0, 0, 0, tzinfo=UTC))
+    await _set_created_at(ends.id, datetime(2026, 12, 22, 23, 59, 59, tzinfo=UTC))
+    await _set_created_at(outside_after.id, datetime(2026, 12, 23, 0, 0, 0, tzinfo=UTC))
 
     response = await client.get(
         PEDIDOS_BASE,
@@ -241,10 +241,10 @@ async def test_list_paginates_and_orders_newest_first_with_id_tiebreaker(client)
     newest = await create_order(owner_id, items=((product.id, 3),))
     tie_first = await create_order(owner_id, items=((product.id, 1),))
     tie_second = await create_order(owner_id, items=((product.id, 1),))
-    await _set_created_at(oldest.id, datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(middle.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(newest.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=timezone.utc))
-    tie_time = datetime(2026, 12, 22, 10, 0, 0, tzinfo=timezone.utc)
+    await _set_created_at(oldest.id, datetime(2026, 12, 19, 10, 0, 0, tzinfo=UTC))
+    await _set_created_at(middle.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=UTC))
+    await _set_created_at(newest.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=UTC))
+    tie_time = datetime(2026, 12, 22, 10, 0, 0, tzinfo=UTC)
     await _set_created_at(tie_first.id, tie_time)
     await _set_created_at(tie_second.id, tie_time)
 
@@ -274,8 +274,8 @@ async def test_repository_list_visible_returns_filtered_page_and_counts(client):
     product = await create_product("Milanesa", precio="100.00", stock=20)
     first = await create_order(owner_id, items=((product.id, 2),), estado="PENDIENTE")
     second = await create_order(owner_id, items=((product.id, 1), (product.id, 3)), estado="CONFIRMADO")
-    await _set_created_at(first.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(second.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=timezone.utc))
+    await _set_created_at(first.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=UTC))
+    await _set_created_at(second.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=UTC))
 
     async with UnitOfWork() as uow:
         page = await uow.pedidos.list_visible(

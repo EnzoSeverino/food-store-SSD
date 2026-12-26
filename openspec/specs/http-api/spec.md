@@ -97,3 +97,21 @@ Todo string de texto libre recibido SHALL normalizarse y MUST almacenarse sin et
 #### Scenario: Valor con sintaxis SQL
 - **WHEN** el cliente envía un valor que contiene comillas o sintaxis SQL
 - **THEN** el valor se almacena literalmente y no altera la consulta ejecutada
+
+### Requirement: Endpoints de salud y disponibilidad
+
+La API SHALL exponer endpoints sin autenticación ni prefijo `/api/v1` para monitoreo de liveness y readiness:
+- `GET /health` (liveness): MUST responder `200 OK` con `{"status": "ok"}` mientras el proceso responda.
+- `GET /health/ready` (readiness): MUST verificar conectividad real a PostgreSQL (`SELECT 1`). Si la base está disponible responde `200 OK` con `{"status": "ok", "database": "ok"}`; si no está disponible responde `503 Service Unavailable` con envelope RFC 7807.
+
+#### Scenario: Servicio vivo
+- **WHEN** se consulta `GET /health`
+- **THEN** responde `200 OK` con `{"status": "ok"}`
+
+#### Scenario: Base de datos disponible
+- **WHEN** se consulta `GET /health/ready` y PostgreSQL responde a `SELECT 1`
+- **THEN** responde `200 OK` con `{"status": "ok", "database": "ok"}`
+
+#### Scenario: Base de datos no disponible
+- **WHEN** se consulta `GET /health/ready` y falla la verificación de conectividad a PostgreSQL
+- **THEN** responde `503 Service Unavailable` con `application/problem+json` y sin filtrar detalles internos

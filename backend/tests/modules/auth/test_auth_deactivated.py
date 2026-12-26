@@ -109,6 +109,7 @@ async def test_deactivated_account_loses_access_to_protected_routes_with_previou
 @pytest.mark.asyncio
 async def test_deactivated_account_cannot_refresh_with_previous_token(client):
     from sqlalchemy import func, select
+
     from app.modules.refreshtokens.model import RefreshToken
 
     await seed_role()
@@ -152,6 +153,7 @@ async def test_deactivated_account_cannot_refresh_with_previous_token(client):
 @pytest.mark.asyncio
 async def test_deactivated_stock_user_token_returns_401_on_productos(client):
     from decimal import Decimal
+
     from app.modules.productos.model import Producto
 
     await seed_role("STOCK")

@@ -1,27 +1,23 @@
 ﻿from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, DateTime, ForeignKey, String, Text, func, text
-from sqlmodel import Field, SQLModel
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    text,
+)
+from sqlmodel import Field
 
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-class TimestampMixin(SQLModel):
-    created_at: datetime = Field(
-        default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
-        sa_column_kwargs={"nullable": False, "server_default": func.now()},
-    )
-    updated_at: datetime = Field(
-        default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
-        sa_column_kwargs={"nullable": False, "server_default": func.now(), "onupdate": func.now()},
-    )
+from app.shared.models import TimestampMixin
 
 
 class Rol(TimestampMixin, table=True):
@@ -35,13 +31,33 @@ class Usuario(TimestampMixin, table=True):
     __tablename__ = "usuarios"
     __table_args__ = (
         CheckConstraint("email = lower(email)", name="email_lowercase"),
+        Index("ix_usuarios_created_at", "created_at"),
+        Index("ix_usuarios_deleted_at", "deleted_at"),
+        Index(
+            "ix_usuarios_nombre_trgm",
+            "nombre",
+            postgresql_using="gin",
+            postgresql_ops={"nombre": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_usuarios_apellido_trgm",
+            "apellido",
+            postgresql_using="gin",
+            postgresql_ops={"apellido": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_usuarios_email_trgm",
+            "email",
+            postgresql_using="gin",
+            postgresql_ops={"email": "gin_trgm_ops"},
+        ),
     )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)
     nombre: str = Field(sa_type=String(100), nullable=False)
     apellido: str = Field(sa_type=String(100), nullable=False)
     email: str = Field(sa_type=String(254), nullable=False, unique=True, index=True)
-    password_hash: str = Field(sa_type=String(60), nullable=False)
+    password_hash: str = Field(sa_type=String(255), nullable=False)
     activo: bool = Field(
         default=True,
         sa_type=Boolean,
@@ -53,6 +69,10 @@ class Usuario(TimestampMixin, table=True):
 
 class UsuarioRol(TimestampMixin, table=True):
     __tablename__ = "usuarios_roles"
+    __table_args__ = (
+        Index("ix_usuarios_roles_rol_codigo", "rol_codigo"),
+        Index("ix_usuarios_roles_asignado_por_id", "asignado_por_id"),
+    )
 
     usuario_id: int = Field(
         sa_column=Column(

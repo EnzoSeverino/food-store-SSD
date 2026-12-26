@@ -238,7 +238,7 @@ async def test_post_pedido_persists_snapshots_history_and_personalizacion_array(
     assert historial[0].estado_desde is None
     assert historial[0].estado_nuevo == "PENDIENTE"
     assert historial[0].usuario_id == user_id
-    assert udt_name == "_int4"
+    assert udt_name == "_int8"
 
 
 @pytest.mark.asyncio

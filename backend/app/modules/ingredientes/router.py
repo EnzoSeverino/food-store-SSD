@@ -3,7 +3,6 @@
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.core.uow import UnitOfWork
-from app.shared.schemas import INT64_MAX
 from app.modules.ingredientes.schemas import (
     IngredientCreateRequest,
     IngredientListResponse,
@@ -17,7 +16,7 @@ from app.modules.ingredientes.service import (
     update_ingredient,
 )
 from app.shared.dependencies import require_role
-
+from app.shared.schemas import INT64_MAX
 
 router = APIRouter(prefix="/ingredientes", tags=["ingredientes"])
 
@@ -34,7 +33,7 @@ async def get_ingredients(
     limit: int = Query(20, ge=1, le=100),
     es_alergeno: bool | None = Query(default=None),
 ) -> IngredientListResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await list_ingredients(uow, skip=skip, limit=limit, es_alergeno=es_alergeno)
 
 

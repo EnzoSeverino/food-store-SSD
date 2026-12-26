@@ -24,19 +24,6 @@ def _normalize_nombre(nombre: str) -> str:
     return cleaned
 
 
-def _repo(uow: UnitOfWork) -> CategoriaRepository:
-    return CategoriaRepository(uow.session)
-
-
-def _category_to_node(category: Categoria) -> dict:
-    return {
-        "id": category.id,
-        "nombre": category.nombre,
-        "padre_id": category.padre_id,
-        "subcategories": [],
-    }
-
-
 def _build_tree(rows: list[dict]) -> list[dict]:
     nodes: dict[int, dict] = {}
     roots: list[dict] = []
@@ -122,13 +109,12 @@ async def _ensure_unique_name(
 
 
 async def list_category_tree(uow: UnitOfWork) -> list[dict]:
-    repo = _repo(uow)
-    rows = await repo.list_tree_rows()
+    rows = await uow.categorias.list_tree_rows()
     return _build_tree(rows)
 
 
 async def create_category(uow: UnitOfWork, *, nombre: str, padre_id: int | None = None) -> dict:
-    repo = _repo(uow)
+    repo = uow.categorias
     normalized_nombre = _normalize_nombre(nombre)
     if padre_id is not None:
         await repo.lock_hierarchy()
@@ -155,7 +141,7 @@ async def update_category(
     nombre: str,
     padre_id: int | None = None,
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.categorias
     await repo.lock_hierarchy()
     category = await _get_active_category_or_404(repo, categoria_id, for_update=True)
     normalized_nombre = _normalize_nombre(nombre)
@@ -180,7 +166,7 @@ async def update_category(
 
 
 async def delete_category(uow: UnitOfWork, *, categoria_id: int) -> None:
-    repo = _repo(uow)
+    repo = uow.categorias
     await repo.lock_hierarchy()
     category = await _get_active_category_or_404(repo, categoria_id, for_update=True)
 

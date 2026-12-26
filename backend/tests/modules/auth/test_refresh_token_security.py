@@ -1,16 +1,33 @@
 import re
 
+import pytest
+
 from app.core.config import get_settings
-from app.core.security import access_token_expires_in, create_refresh_token, hash_refresh_token
+from app.core.security import (
+    access_token_expires_in,
+    create_refresh_token,
+    hash_password_async,
+    hash_refresh_token,
+    verify_password_async,
+)
 
 
-def test_refresh_token_is_an_opaque_uuid4_string():
+def test_refresh_token_is_an_opaque_high_entropy_string():
     token = create_refresh_token()
 
-    assert len(token) == 36
-    assert token.count("-") == 4
-    # No claims are readable: the value is only an identifier.
+    assert len(token) >= 64
+    assert re.fullmatch(r"[A-Za-z0-9_-]+", token)
+    # No claims are readable: the value is only an opaque URL-safe identifier.
     assert "." not in token
+
+
+@pytest.mark.asyncio
+async def test_async_password_hashing_and_verification():
+    digest = await hash_password_async("Secret123!")
+
+    assert digest != "Secret123!"
+    assert await verify_password_async("Secret123!", digest) is True
+    assert await verify_password_async("WrongPassword!", digest) is False
 
 
 def test_refresh_tokens_are_unique():

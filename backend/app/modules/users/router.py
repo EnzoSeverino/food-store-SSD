@@ -11,7 +11,6 @@ from app.modules.users.service import change_password, get_profile, update_profi
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import get_current_user
 
-
 router = APIRouter(prefix="/users", tags=["users"])
 
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from sqlalchemy import func, select
 
 from app.core.security import verify_password
@@ -9,7 +8,6 @@ from app.core.uow import UnitOfWork
 from app.modules.refreshtokens.model import RefreshToken
 from tests.modules.auth.helpers import seed_user
 from tests.modules.users.conftest import USERS_BASE, auth_headers
-
 
 PROFILE_PAYLOAD = {
     "nombre": "Ada",

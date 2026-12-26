@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -22,7 +22,7 @@ async def test_uow_registers_configuracion_repository(db_session_factory):
 @pytest.mark.asyncio
 async def test_apply_changes_inserts_rows_with_audit_fields(db_session_factory):
     actor_id = await _seed_actor(db_session_factory)
-    timestamp = datetime(2026, 12, 24, 15, 30, 45, 123456, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 12, 24, 15, 30, 45, 123456, tzinfo=UTC)
 
     async with UnitOfWork(db_session_factory) as uow:
         await uow.configuracion.apply_changes(
@@ -44,8 +44,8 @@ async def test_apply_changes_inserts_rows_with_audit_fields(db_session_factory):
 @pytest.mark.asyncio
 async def test_apply_changes_updates_existing_row_and_mixes_missing_keys(db_session_factory):
     actor_id = await _seed_actor(db_session_factory)
-    first_ts = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
-    second_ts = datetime(2026, 12, 24, 11, 0, tzinfo=timezone.utc)
+    first_ts = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+    second_ts = datetime(2026, 12, 24, 11, 0, tzinfo=UTC)
 
     async with UnitOfWork(db_session_factory) as uow:
         await uow.configuracion.apply_changes(
@@ -74,7 +74,7 @@ async def test_apply_changes_updates_existing_row_and_mixes_missing_keys(db_sess
 @pytest.mark.asyncio
 async def test_upsert_on_conflict_updates_existing_row(db_session_factory):
     actor_id = await _seed_actor(db_session_factory)
-    timestamp = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
     async with UnitOfWork(db_session_factory) as uow:
         await uow.configuracion.upsert(
@@ -102,7 +102,7 @@ async def test_upsert_on_conflict_updates_existing_row(db_session_factory):
 @pytest.mark.asyncio
 async def test_list_all_orders_rows_by_clave_and_get_returns_none_for_missing(db_session_factory):
     actor_id = await _seed_actor(db_session_factory)
-    timestamp = datetime(2026, 12, 24, 13, 0, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 12, 24, 13, 0, tzinfo=UTC)
 
     async with UnitOfWork(db_session_factory) as uow:
         assert await uow.configuracion.get("costo_envio") is None
@@ -130,8 +130,8 @@ async def test_apply_changes_with_no_changes_is_a_no_op(db_session_factory):
 @pytest.mark.asyncio
 async def test_failed_transaction_rolls_back_inserts_and_updates(db_session_factory):
     actor_id = await _seed_actor(db_session_factory)
-    first_ts = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
-    second_ts = datetime(2026, 12, 24, 11, 0, tzinfo=timezone.utc)
+    first_ts = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+    second_ts = datetime(2026, 12, 24, 11, 0, tzinfo=UTC)
 
     async with UnitOfWork(db_session_factory) as uow:
         await uow.configuracion.apply_changes(

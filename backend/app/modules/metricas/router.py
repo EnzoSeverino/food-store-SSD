@@ -34,7 +34,7 @@ async def get_resumen(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
 ) -> MetricResumen:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_resumen(uow, desde=desde, hasta=hasta)
 
 
@@ -48,7 +48,7 @@ async def get_ventas(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
 ) -> MetricVentasResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_evolucion_ventas(
             uow, granularidad=granularidad, desde=desde, hasta=hasta
         )
@@ -64,7 +64,7 @@ async def get_productos_top(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
 ) -> MetricProductosTopResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_productos_top(uow, top=top, desde=desde, hasta=hasta)
 
 
@@ -77,5 +77,5 @@ async def get_pedidos_por_estado(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
 ) -> MetricPedidosPorEstadoResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_pedidos_por_estado(uow, desde=desde, hasta=hasta)

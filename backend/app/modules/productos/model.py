@@ -18,9 +18,9 @@ from sqlalchemy import (
     Text,
     text,
 )
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field
 
-from app.modules.categorias.model import TimestampMixin
+from app.shared.models import TimestampMixin
 
 
 class Producto(TimestampMixin, table=True):
@@ -28,6 +28,12 @@ class Producto(TimestampMixin, table=True):
     __table_args__ = (
         CheckConstraint("precio_base >= 0", name="precio_no_negativo"),
         CheckConstraint("stock_cantidad >= 0", name="stock_no_negativo"),
+        Index(
+            "ix_productos_nombre_trgm",
+            "nombre",
+            postgresql_using="gin",
+            postgresql_ops={"nombre": "gin_trgm_ops"},
+        ),
     )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)

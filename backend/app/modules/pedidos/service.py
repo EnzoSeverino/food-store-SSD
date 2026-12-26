@@ -8,6 +8,8 @@ from sqlalchemy import select
 
 from app.core.uow import UnitOfWork
 from app.modules.configuracion.service import obtener_costo_envio
+from app.modules.ingredientes.model import Ingrediente
+from app.modules.pagos.schemas import serialize_pago
 from app.modules.pedidos.fsm import (
     TRANSICION_SISTEMA,
     es_terminal,
@@ -16,9 +18,8 @@ from app.modules.pedidos.fsm import (
 )
 from app.modules.pedidos.model import DetallePedido, HistorialEstadoPedido, Pedido
 from app.modules.pedidos.schemas import CrearPedidoRequest, ItemPedidoRequest, ValidarItemRequest, money
-from app.modules.pagos.schemas import serialize_pago
-from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto
+from app.modules.usuarios.model import Usuario
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ConflictError, ForbiddenError, InputValidationError, NotFoundError
 
@@ -382,11 +383,13 @@ async def avanzar_estado(
 async def _serializar_historial(uow: UnitOfWork, pedido_id: int) -> list[dict]:
     """Build chronological history entries with resolved actor display names."""
     rows = await uow.historial_estados_pedido.list_by_pedido(pedido_id)
-    users: dict[int, object] = {}
-    for usuario_id in {row.usuario_id for row in rows if row.usuario_id is not None}:
-        users[usuario_id] = await uow.usuarios.get_by_id(usuario_id, incluir_eliminados=True)
+    actor_ids = sorted({row.usuario_id for row in rows if row.usuario_id is not None})
+    users: dict[int, Usuario] = {}
+    if actor_ids:
+        result = await uow.session.execute(select(Usuario).where(Usuario.id.in_(actor_ids)))
+        users = {user.id: user for user in result.scalars().all()}
 
-    result: list[dict] = []
+    result_items: list[dict] = []
     for row in rows:
         if row.usuario_id is None:
             actor_name = "SISTEMA"
@@ -396,7 +399,7 @@ async def _serializar_historial(uow: UnitOfWork, pedido_id: int) -> list[dict]:
                 actor_name = f"Usuario {row.usuario_id}"
             else:
                 actor_name = f"{user.nombre} {user.apellido}".strip() or user.email
-        result.append(
+        result_items.append(
             {
                 "id": row.id,
                 "pedido_id": row.pedido_id,
@@ -408,7 +411,7 @@ async def _serializar_historial(uow: UnitOfWork, pedido_id: int) -> list[dict]:
                 "created_at": row.created_at,
             }
         )
-    return result
+    return result_items
 
 
 async def obtener_historial(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUser) -> list[dict]:

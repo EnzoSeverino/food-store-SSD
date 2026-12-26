@@ -8,7 +8,6 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 
 from app.core.uow import UnitOfWork
 from app.modules.pagos.gateway import (

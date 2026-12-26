@@ -8,7 +8,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, status
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.core.uow import UnitOfWork
-from app.shared.schemas import INT64_MAX
 from app.modules.pagos.gateway import (
     MercadoPagoGateway,
     MercadoPagoNotConfiguredError,
@@ -24,6 +23,7 @@ from app.modules.pagos.service import (
 from app.modules.pagos.webhook import DEFAULT_TOLERANCE_SECONDS, validate_webhook_signature
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import require_role
+from app.shared.schemas import INT64_MAX
 
 logger = logging.getLogger(__name__)
 
@@ -138,5 +138,5 @@ async def get_pago(
     pedido_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> PagoRead:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_pago(uow, pedido_id, current_user)

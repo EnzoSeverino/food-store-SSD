@@ -1,12 +1,10 @@
 ﻿from __future__ import annotations
 
-from typing import Annotated, Any, Generic, TypeVar
+from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 
 from app.shared.sanitize import sanitize_text, validate_http_url
-
-T = TypeVar("T")
 
 INT32_MIN = -2_147_483_648
 INT32_MAX = 2_147_483_647

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import false, func, or_, select
@@ -11,11 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.pedidos.model import DetallePedido, HistorialEstadoPedido, Pedido
 from app.modules.usuarios.model import Usuario
 from app.shared.repositories.base import BaseRepository
-
-
-def _escape_like_term(term: str) -> str:
-    """Escape LIKE wildcard characters so the search term is matched literally."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+from app.shared.sql import escape_like_term
 
 
 @dataclass
@@ -51,10 +47,10 @@ class PedidoRepository(BaseRepository[Pedido]):
         if estado:
             filters.append(Pedido.estado_codigo == estado)
         if desde is not None:
-            start = datetime.combine(desde, time.min, tzinfo=timezone.utc)
+            start = datetime.combine(desde, time.min, tzinfo=UTC)
             filters.append(Pedido.created_at >= start)
         if hasta is not None and hasta < date.max:
-            end = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=timezone.utc)
+            end = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=UTC)
             filters.append(Pedido.created_at < end)
         if busqueda:
             if re.fullmatch(r"\d+", busqueda):
@@ -64,7 +60,7 @@ class PedidoRepository(BaseRepository[Pedido]):
                 else:
                     filters.append(false())
             else:
-                escaped = _escape_like_term(busqueda)
+                escaped = escape_like_term(busqueda)
                 pattern = f"%{escaped}%"
                 filters.append(
                     or_(

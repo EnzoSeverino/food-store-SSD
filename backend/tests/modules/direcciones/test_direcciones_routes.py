@@ -145,7 +145,7 @@ async def test_delete_principal_reassigns_deterministically(client):
 
     first = (await client.post(DIRECCIONES_BASE, headers=auth_headers(user_id, email), json=address_payload(calle="Primera"))).json()
     second = (await client.post(DIRECCIONES_BASE, headers=auth_headers(user_id, email), json=address_payload(calle="Segunda"))).json()
-    third = (await client.post(DIRECCIONES_BASE, headers=auth_headers(user_id, email), json=address_payload(calle="Tercera"))).json()
+    await client.post(DIRECCIONES_BASE, headers=auth_headers(user_id, email), json=address_payload(calle="Tercera"))
 
     # first is principal; deleting it should make the most recently updated remaining principal.
     # touch second so it becomes most recently updated

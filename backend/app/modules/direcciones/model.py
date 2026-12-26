@@ -2,14 +2,22 @@
 
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, String, func, text
+from sqlalchemy import BigInteger, Boolean, Column, ForeignKey, Index, String, text
 from sqlmodel import Field
 
-from app.modules.usuarios.model import TimestampMixin
+from app.shared.models import TimestampMixin
 
 
 class DireccionEntrega(TimestampMixin, table=True):
     __tablename__ = "direcciones"
+    __table_args__ = (
+        Index(
+            "uq_direcciones_principal_por_usuario",
+            "usuario_id",
+            unique=True,
+            postgresql_where=text("es_principal = true"),
+        ),
+    )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)
     usuario_id: int = Field(

@@ -378,11 +378,11 @@ async def test_raw_card_fields_and_client_idempotency_key_return_400(client, pag
 
 @pytest.mark.asyncio
 async def test_service_raises_not_configured_when_gateway_is_none():
+    from app.core.uow import UnitOfWork
     from app.modules.pagos.schemas import CrearPagoRequest
     from app.modules.pagos.service import crear_pago
-    from app.core.uow import UnitOfWork
-    from app.shared.auth import AuthenticatedUser
     from app.modules.usuarios.model import Usuario
+    from app.shared.auth import AuthenticatedUser
 
     actor = AuthenticatedUser(
         user=Usuario(id=1, nombre="A", apellido="B", email="a@example.com", password_hash="x"),

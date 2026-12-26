@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -17,7 +17,7 @@ from tests.modules.metricas.conftest import (
 
 
 def _dt(year: int, month: int, day: int, hour: int = 12, minute: int = 0) -> datetime:
-    return datetime(year, month, day, hour, minute, tzinfo=timezone.utc)
+    return datetime(year, month, day, hour, minute, tzinfo=UTC)
 
 
 async def _user(email: str = "client@example.com", **kwargs) -> int:
@@ -469,7 +469,7 @@ async def test_contar_usuarios_registrados_counts_non_deleted_regardless_of_acti
     )
     await seed_user(
         email="end@example.com",
-        created_at=datetime(2026, 2, 1, 2, 59, 59, 999999, tzinfo=timezone.utc),
+        created_at=datetime(2026, 2, 1, 2, 59, 59, 999999, tzinfo=UTC),
         session_factory=db_session_factory,
     )
     await seed_user(
@@ -510,3 +510,63 @@ async def test_empty_datasets_return_zero_aggregates(db_session_factory):
     assert ranking == []
     assert [cantidad for _, cantidad in distribucion] == [0, 0, 0, 0, 0]
     assert distribution_total == 0
+
+
+@pytest.mark.asyncio
+async def test_resumen_pedidos_agregado_matches_individual_queries(db_session_factory):
+    await seed_catalogs(session_factory=db_session_factory)
+    user_id = await _user(email="agg@example.com", session_factory=db_session_factory)
+    product = await create_product("Milanesa", precio="50.00", session_factory=db_session_factory)
+
+    await create_order(
+        user_id,
+        estado="PENDIENTE",
+        lines=[{"producto_id": product.id}],
+        total="100.00",
+        created_at=_dt(2026, 1, 5),
+        session_factory=db_session_factory,
+    )
+    await create_order(
+        user_id,
+        estado="CONFIRMADO",
+        lines=[{"producto_id": product.id}],
+        total="250.50",
+        created_at=_dt(2026, 1, 6),
+        session_factory=db_session_factory,
+    )
+    await create_order(
+        user_id,
+        estado="ENTREGADO",
+        lines=[{"producto_id": product.id}],
+        total="149.50",
+        created_at=_dt(2026, 1, 7),
+        session_factory=db_session_factory,
+    )
+    await create_order(
+        user_id,
+        estado="CANCELADO",
+        lines=[{"producto_id": product.id}],
+        total="999.00",
+        created_at=_dt(2026, 1, 8),
+        session_factory=db_session_factory,
+    )
+
+    async with UnitOfWork(db_session_factory, readonly=True) as uow:
+        total_ventas, cantidad_pedidos = await uow.metricas.resumen_ventas(
+            desde=date(2026, 1, 1), hasta=date(2026, 1, 31)
+        )
+        pend_monto, pend_cant = await uow.metricas.resumen_pendientes(
+            desde=date(2026, 1, 1), hasta=date(2026, 1, 31)
+        )
+        distribucion, _ = await uow.metricas.pedidos_por_estado(
+            desde=date(2026, 1, 1), hasta=date(2026, 1, 31)
+        )
+        agg = await uow.metricas.resumen_pedidos_agregado(
+            desde=date(2026, 1, 1), hasta=date(2026, 1, 31)
+        )
+
+    assert agg == (total_ventas, cantidad_pedidos, pend_monto, pend_cant, distribucion)
+    assert total_ventas == Decimal("400.00")
+    assert cantidad_pedidos == 2
+    assert pend_monto == Decimal("100.00")
+    assert pend_cant == 1

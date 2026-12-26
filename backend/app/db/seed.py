@@ -10,7 +10,6 @@ from app.core.database import create_engine, create_session_factory
 from app.core.security import hash_password
 from app.core.uow import UnitOfWork
 
-
 ROLES = [
     ("ADMIN", "Administrador"),
     ("STOCK", "Gestor de stock"),

@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "test", "staging", "production"] = "development"
     ENABLE_DOCS: bool | None = None
     DATABASE_URL: str
+    DB_POOL_SIZE: int = Field(default=10, ge=1, le=100)
+    DB_MAX_OVERFLOW: int = Field(default=20, ge=0, le=200)
+    DB_POOL_RECYCLE: int = Field(default=1800, ge=60)
+    DB_POOL_TIMEOUT: int = Field(default=30, ge=1)
     SECRET_KEY: str
     BCRYPT_ROUNDS: int = Field(default=12, ge=4, le=31)
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30

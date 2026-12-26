@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import func, select
 
 from app.core.security import decode_token
 from app.core.uow import UnitOfWork
 from app.modules.usuarios.model import UsuarioRol
-from sqlalchemy import func, select
 from tests.modules.admin.conftest import ADMIN_BASE, auth_headers
 from tests.modules.admin.helpers import (
     seed_admin_user,
@@ -287,7 +287,7 @@ async def test_editing_only_name_still_revokes_active_refresh_tokens(client):
 @pytest.mark.asyncio
 async def test_update_requires_auth_and_admin_role(client):
     await seed_all_roles()
-    admin_id = await seed_admin_user(email="admin@example.com")
+    await seed_admin_user(email="admin@example.com")
     client_id = await seed_admin_user(email="client@example.com", roles=("CLIENT",))
     target_id = await seed_admin_user(email="target@example.com", roles=("CLIENT",))
 

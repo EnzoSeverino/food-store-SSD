@@ -1,5 +1,4 @@
 ﻿import pytest
-from sqlalchemy import select
 
 from app.core.uow import UnitOfWork
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
@@ -101,3 +100,38 @@ async def test_two_consecutive_tests_do_not_see_previous_data(db_session_factory
     async with UnitOfWork(db_session_factory) as uow:
         assert await uow.usuarios.list_all() == []
         assert await uow.roles.list_all() == []
+
+
+@pytest.mark.asyncio
+async def test_readonly_uow_rolls_back_and_blocks_commit(db_session_factory):
+    async with UnitOfWork(db_session_factory, readonly=True) as uow:
+        await uow.roles.create(Rol(codigo="READONLY_TMP", descripcion="Should not persist"))
+        with pytest.raises(RuntimeError, match="read-only"):
+            await uow.commit()
+
+    async with UnitOfWork(db_session_factory, readonly=True) as uow:
+        assert await uow.roles.list_all() == []
+
+
+@pytest.mark.asyncio
+async def test_paginate_uses_deterministic_pk_order_and_custom_order_by(db_session_factory):
+    async with UnitOfWork(db_session_factory) as uow:
+        for email in ("c@example.com", "a@example.com", "b@example.com"):
+            await uow.usuarios.create(
+                Usuario(nombre="N", apellido="A", email=email, password_hash="x" * 60)
+            )
+
+    async with UnitOfWork(db_session_factory, readonly=True) as uow:
+        default_page = await uow.usuarios.paginate(skip=0, limit=10)
+        assert [u.id for u in default_page.items] == sorted(u.id for u in default_page.items)
+
+        ordered_page = await uow.usuarios.paginate(
+            skip=0,
+            limit=10,
+            order_by=[Usuario.email.asc()],
+        )
+        assert [u.email for u in ordered_page.items] == [
+            "a@example.com",
+            "b@example.com",
+            "c@example.com",
+        ]

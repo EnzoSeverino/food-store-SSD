@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -15,7 +15,7 @@ from tests.modules.admin.helpers import (
 
 
 def _dt(day: int, hour: int = 12) -> datetime:
-    return datetime(2026, 1, day, hour, 0, 0, tzinfo=timezone.utc)
+    return datetime(2026, 1, day, hour, 0, 0, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

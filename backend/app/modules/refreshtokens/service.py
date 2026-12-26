@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, or_, select, update
 
 from app.core.config import get_settings
 from app.core.security import create_refresh_token, hash_refresh_token
@@ -25,7 +25,7 @@ class RotationOutcome:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 async def _find_for_update(uow: UnitOfWork, token_hash: str) -> RefreshToken | None:
@@ -111,3 +111,23 @@ async def rotate_refresh_token(
     await uow.refresh_tokens.update(entity, {"revoked_at": rotated_at})
     issued = await issue_refresh_token(uow, usuario_id=entity.usuario_id, now=rotated_at)
     return RotationOutcome(issued=issued)
+
+
+async def purge_expired_refresh_tokens(
+    uow: UnitOfWork,
+    *,
+    retention_days: int = 30,
+    now: datetime | None = None,
+) -> int:
+    """Delete refresh tokens expired or revoked before the retention cutoff."""
+    if retention_days < 0:
+        raise ValueError("retention_days must be zero or greater")
+    cutoff = (now or _now()) - timedelta(days=retention_days)
+    stmt = delete(RefreshToken).where(
+        or_(
+            RefreshToken.expires_at < cutoff,
+            RefreshToken.revoked_at < cutoff,
+        )
+    )
+    result = await uow.session.execute(stmt)
+    return result.rowcount or 0

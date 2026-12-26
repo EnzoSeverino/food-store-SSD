@@ -3,7 +3,6 @@
 from fastapi import APIRouter, Depends, Path, Response, status
 
 from app.core.uow import UnitOfWork
-from app.shared.schemas import INT64_MAX
 from app.modules.categorias.schemas import (
     CategoryCreateRequest,
     CategoryResponse,
@@ -17,7 +16,7 @@ from app.modules.categorias.service import (
     update_category,
 )
 from app.shared.dependencies import require_role
-
+from app.shared.schemas import INT64_MAX
 
 router = APIRouter(prefix="/categorias", tags=["categorias"])
 
@@ -26,7 +25,7 @@ MANAGEMENT_ROLES = ["STOCK", "ADMIN"]
 
 @router.get("", response_model=list[CategoryTreeNode])
 async def get_category_tree() -> list[CategoryTreeNode]:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await list_category_tree(uow)
 
 

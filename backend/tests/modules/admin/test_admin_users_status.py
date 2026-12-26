@@ -162,7 +162,7 @@ async def test_status_returns_404_for_unknown_or_soft_deleted_user(client):
 @pytest.mark.asyncio
 async def test_status_requires_auth_and_admin_role(client):
     await seed_all_roles()
-    admin_id = await seed_admin_user(email="admin@example.com")
+    await seed_admin_user(email="admin@example.com")
     client_id = await seed_admin_user(email="client@example.com", roles=("CLIENT",))
     stock_id = await seed_admin_user(email="stock@example.com", roles=("STOCK",))
     pedidos_id = await seed_admin_user(email="pedidos@example.com", roles=("PEDIDOS",))

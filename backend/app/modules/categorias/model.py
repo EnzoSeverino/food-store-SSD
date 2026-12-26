@@ -1,33 +1,25 @@
 ﻿from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, ForeignKey, String, func
-from sqlmodel import Field, SQLModel
+from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, ForeignKey, Index, String, text
+from sqlmodel import Field
 
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-class TimestampMixin(SQLModel):
-    created_at: datetime = Field(
-        default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
-        sa_column_kwargs={"nullable": False, "server_default": func.now()},
-    )
-    updated_at: datetime = Field(
-        default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
-        sa_column_kwargs={"nullable": False, "server_default": func.now(), "onupdate": func.now()},
-    )
+from app.shared.models import TimestampMixin
 
 
 class Categoria(TimestampMixin, table=True):
     __tablename__ = "categorias"
     __table_args__ = (
         CheckConstraint("id <> padre_id", name="categoria_no_self_parent"),
+        Index(
+            "uq_categorias_nombre_padre_activa",
+            text("lower(nombre)"),
+            text("coalesce(padre_id, 0)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
     )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)

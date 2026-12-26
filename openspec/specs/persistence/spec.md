@@ -81,3 +81,31 @@ Cada migración que altere el esquema SHALL poder revertirse con `alembic downgr
 #### Scenario: Reaplicar tras revertir
 - **WHEN** se ejecuta `alembic upgrade head` después de revertir la migración
 - **THEN** el esquema se reconstruye sin errores
+
+### Requirement: Unidad de trabajo en modo solo lectura
+
+Las operaciones puras de lectura SHALL poder ejecutarse con `UnitOfWork(readonly=True)`. En modo solo lectura, salir del contexto MUST revertir la transacción implícita en lugar de emitir `COMMIT`, y una llamada explícita a `commit()` MUST fallar con error.
+
+#### Scenario: Consulta con UnitOfWork de solo lectura
+- **WHEN** un flujo de lectura usa `UnitOfWork(readonly=True)`
+- **THEN** no se emite `COMMIT` al finalizar y cualquier escritura accidental no queda persistida
+
+#### Scenario: Intento de commit en modo solo lectura
+- **WHEN** se invoca `await uow.commit()` sobre un `UnitOfWork(readonly=True)`
+- **THEN** se lanza `RuntimeError`
+
+### Requirement: Paginación determinista
+
+`BaseRepository.paginate()` SHALL aplicar siempre una cláusula `ORDER BY` (explícita o por clave primaria ascendente por defecto) antes de `OFFSET`/`LIMIT` para garantizar resultados estables entre páginas.
+
+#### Scenario: Orden por defecto por clave primaria
+- **WHEN** se llama `paginate()` sin `order_by` explícito
+- **THEN** los elementos se devuelven ordenados de forma determinista por clave primaria ascendente
+
+### Requirement: Sincronización modelo-esquema y reversibilidad completa
+
+Los modelos SQLModel y las migraciones Alembic SHALL permanecer sincronizados (`alembic check` sin drift pendiente, incluyendo `compare_server_default=True`), y la cadena completa de migraciones MUST soportar `alembic downgrade base` seguido de `alembic upgrade head`.
+
+#### Scenario: Verificación de drift
+- **WHEN** se ejecuta `alembic check` tras `alembic upgrade head`
+- **THEN** finaliza con código 0 sin operaciones de migración pendientes

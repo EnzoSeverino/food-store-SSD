@@ -7,11 +7,11 @@ from typing import Literal
 from pydantic import Field, field_serializer, field_validator
 
 from app.shared.schemas import (
-    BaseSchema,
-    HttpUrlStr,
     INT32_MAX,
     INT32_MIN,
     INT64_MAX,
+    BaseSchema,
+    HttpUrlStr,
     SanitizedStr,
     StrictIntField,
 )

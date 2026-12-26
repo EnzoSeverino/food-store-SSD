@@ -1,6 +1,6 @@
 ﻿import base64
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -20,7 +20,7 @@ def _set_env(monkeypatch):
 
 
 def _base_claims(**overrides):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     claims = {
         "sub": "1",
         "email": "a@b.com",

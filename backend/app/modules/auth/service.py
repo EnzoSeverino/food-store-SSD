@@ -6,8 +6,8 @@ from sqlalchemy.exc import IntegrityError
 from app.core.security import (
     access_token_expires_in,
     create_access_token,
-    hash_password,
-    verify_password,
+    hash_password_async,
+    verify_password_async,
 )
 from app.core.uow import UnitOfWork
 from app.modules.auth.schemas import RegisterRequest, TokenResponse, UserResponse
@@ -15,7 +15,6 @@ from app.modules.refreshtokens.service import issue_refresh_token
 from app.modules.usuarios.model import Usuario, UsuarioRol
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ConflictError, ForbiddenError, UnauthorizedError
-
 
 CLIENT_ROLE = "CLIENT"
 
@@ -57,7 +56,7 @@ async def register_user(uow: UnitOfWork, data: RegisterRequest) -> tuple[Usuario
                 nombre=data.nombre,
                 apellido=data.apellido,
                 email=data.email,
-                password_hash=hash_password(data.password),
+                password_hash=await hash_password_async(data.password),
             )
         )
     except IntegrityError as exc:
@@ -72,10 +71,10 @@ async def authenticate_user(uow: UnitOfWork, *, email: str, password: str) -> Au
     if user is None:
         # Perform a real bcrypt check so the response time does not reveal
         # whether the email exists, then fail with the shared detail.
-        verify_password(password, DUMMY_PASSWORD_HASH)
+        await verify_password_async(password, DUMMY_PASSWORD_HASH)
         raise UnauthorizedError(INVALID_CREDENTIALS_DETAIL)
 
-    if not verify_password(password, user.password_hash):
+    if not await verify_password_async(password, user.password_hash):
         raise UnauthorizedError(INVALID_CREDENTIALS_DETAIL)
 
     if not user.activo:

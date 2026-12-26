@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -62,7 +62,7 @@ async def seed_admin_user(
             email=email,
             password_hash=password_hash_for(password),
             activo=activo,
-            deleted_at=datetime.now(timezone.utc) if deleted else None,
+            deleted_at=datetime.now(UTC) if deleted else None,
         )
         if created_at is not None:
             user.created_at = created_at

@@ -16,7 +16,6 @@ from app.modules.configuracion.service import (
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import require_role
 
-
 router = APIRouter(prefix="/admin/configuracion", tags=["configuracion"])
 public_router = APIRouter(prefix="/configuracion", tags=["configuracion"])
 
@@ -25,7 +24,7 @@ ADMIN_ROLES = ["ADMIN"]
 
 @public_router.get("/publica", response_model=ConfiguracionPublicaResponse)
 async def get_configuracion_publica() -> ConfiguracionPublicaResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_configuracion_publica(uow)
 
 
@@ -35,7 +34,7 @@ async def get_configuracion_publica() -> ConfiguracionPublicaResponse:
     dependencies=[Depends(require_role(ADMIN_ROLES))],
 )
 async def get_configuracion() -> ConfiguracionListResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await listar_configuracion(uow)
 
 
