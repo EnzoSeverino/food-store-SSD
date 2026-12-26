@@ -1,11 +1,14 @@
 import { useState } from 'react'
 
 import {
+  METRIC_DATE_PRESETS,
   defaultDateRange,
   isValidMetricRange,
+  metricDatePresetRange,
   useMetricasProductosTop,
   useMetricasResumen,
   useMetricasVentas,
+  type MetricDatePreset,
 } from '@/features/metrics-dashboard'
 import type { MetricGranularidad } from '@/shared/api'
 
@@ -14,10 +17,23 @@ export const INVALID_RANGE_MESSAGE =
   'La fecha desde no puede ser posterior a la fecha hasta.'
 
 export function useAdminMetricasController() {
-  const [initialRange] = useState(() => defaultDateRange())
+  const [referenceNow] = useState(() => new Date())
+  const [initialRange] = useState(() => defaultDateRange(referenceNow))
   const [desde, setDesde] = useState(initialRange.desde)
   const [hasta, setHasta] = useState(initialRange.hasta)
   const [granularidad, setGranularidad] = useState<MetricGranularidad>('dia')
+
+  const activePreset =
+    METRIC_DATE_PRESETS.find((preset) => {
+      const range = metricDatePresetRange(preset.id, referenceNow)
+      return range.desde === desde && range.hasta === hasta
+    })?.id ?? null
+
+  function applyPreset(preset: MetricDatePreset) {
+    const range = metricDatePresetRange(preset, referenceNow)
+    setDesde(range.desde)
+    setHasta(range.hasta)
+  }
 
   const rangeIsValid = isValidMetricRange(desde, hasta)
   const rangeParams = { desde, hasta }
@@ -49,6 +65,8 @@ export function useAdminMetricasController() {
     setHasta,
     granularidad,
     setGranularidad,
+    activePreset,
+    applyPreset,
     rangeIsValid,
     resumen: resumenQuery.data ?? null,
     ventasPuntos: ventasQuery.data?.puntos ?? [],

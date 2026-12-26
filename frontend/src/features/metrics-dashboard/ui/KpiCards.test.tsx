@@ -25,5 +25,22 @@ describe('KpiCards', () => {
 
     expect(screen.getByText(normalizeSpaces(formatPrice(0)))).toBeInTheDocument()
     expect(screen.getAllByText('0')).toHaveLength(2)
+    expect(screen.queryByText('Pedidos pendientes')).not.toBeInTheDocument()
+  })
+
+  it('renders the optional pending orders KPI card when provided', () => {
+    render(
+      <KpiCards
+        totalVentas={1000}
+        cantidadPedidos={10}
+        usuariosRegistrados={5}
+        pendientesCantidad={3}
+        pendientesMonto={420.5}
+      />,
+    )
+
+    expect(screen.getByText('Pedidos pendientes')).toBeInTheDocument()
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText(normalizeSpaces(formatPrice(420.5)))).toBeInTheDocument()
   })
 })

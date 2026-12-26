@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { UpdateAdminUserPayload } from '@/shared/api'
 import { firstError, validateEmail, validateName } from '@/shared/lib'
 import type { Role } from '@/shared/stores/auth-store'
-import { Button, Input } from '@/shared/ui'
+import { Alert, Button, Input } from '@/shared/ui'
 
 import { mapAdminUserError } from '../model/errors'
 import { ROLE_LABELS, ROLE_OPTIONS } from '../model/format'
@@ -63,14 +63,7 @@ export function UserEditForm({
         void form.handleSubmit()
       }}
     >
-      {formError ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <form.Field
         name="nombre"
@@ -140,11 +133,11 @@ export function UserEditForm({
           const rolesError = fieldErrors.roles ?? firstError(field.state.meta.errors)
 
           return (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="text-sm font-medium text-slate-800">Roles</legend>
+            <fieldset className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3.5">
+              <legend className="px-1 text-sm font-semibold text-ink">Roles</legend>
               <div className="flex flex-wrap gap-3">
                 {ROLE_OPTIONS.map((role) => (
-                  <label key={role} className="flex items-center gap-2 text-sm text-slate-700">
+                  <label key={role} className="flex cursor-pointer items-center gap-2 text-sm text-ink">
                     <input
                       type="checkbox"
                       name={field.name}
@@ -157,13 +150,14 @@ export function UserEditForm({
                         field.handleChange(next)
                       }}
                       onBlur={field.handleBlur}
+                      className="size-4 rounded border-border-strong text-brand-600 accent-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                     />
                     {ROLE_LABELS[role]}
                   </label>
                 ))}
               </div>
               {rolesError ? (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-sm text-danger-700">
                   {rolesError}
                 </p>
               ) : null}
@@ -174,7 +168,7 @@ export function UserEditForm({
 
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(submitting) => (
-          <div className="flex gap-3">
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
             <Button type="submit" loading={isSubmitting || submitting}>
               Guardar cambios
             </Button>

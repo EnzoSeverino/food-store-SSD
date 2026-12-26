@@ -1,5 +1,5 @@
 import type { ConfiguracionItem } from '@/shared/api'
-import { Input } from '@/shared/ui'
+import { Card, Input } from '@/shared/ui'
 
 import { configDescription, configInputAttributes, configLabel } from '../model/config-catalog'
 import { formatConfigAudit } from '../model/format'
@@ -22,7 +22,7 @@ export function ConfigField({
   const attributes = configInputAttributes(item.tipo)
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4">
+    <Card padding="md" className="flex flex-col gap-2.5">
       <Input
         label={configLabel(item.clave)}
         name={item.clave}
@@ -35,11 +35,11 @@ export function ConfigField({
         error={error ?? undefined}
         hint={configDescription(item.clave)}
       />
-      <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
-        <span>Valor guardado: {item.valor}</span>
+      <div className="flex flex-wrap items-center gap-x-2 border-t border-border pt-2.5 text-xs text-ink-subtle">
+        <span className="tabular-nums">Valor guardado: {item.valor}</span>
         <span aria-hidden="true">·</span>
         <span>{formatConfigAudit(item)}</span>
       </div>
-    </div>
+    </Card>
   )
 }

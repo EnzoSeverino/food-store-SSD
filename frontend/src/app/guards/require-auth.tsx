@@ -10,7 +10,7 @@ export function RequireAuth() {
   if (isHydrating) {
     return (
       <section className="mx-auto max-w-2xl px-4 py-10">
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-ink-muted">
           Verificando sesión...
         </p>
       </section>

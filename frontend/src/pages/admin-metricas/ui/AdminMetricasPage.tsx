@@ -1,16 +1,19 @@
+import { Calendar } from 'lucide-react'
 import { useId } from 'react'
 
 import {
   GRANULARIDAD_LABELS,
   GRANULARIDAD_OPTIONS,
   KpiCards,
+  METRIC_DATE_PRESETS,
   OrderStatusChart,
   SalesEvolutionChart,
   TopProductsChart,
   mapMetricError,
 } from '@/features/metrics-dashboard'
 import type { MetricGranularidad } from '@/shared/api'
-import { Input, Skeleton } from '@/shared/ui'
+import { cn } from '@/shared/lib/cn'
+import { Alert, Card, Input, PageContainer, Select, Skeleton } from '@/shared/ui'
 
 import {
   INVALID_RANGE_MESSAGE,
@@ -25,16 +28,46 @@ export function AdminMetricasPage() {
   const controller = useAdminMetricasController()
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Métricas</h1>
-        <p className="mt-2 text-sm text-slate-600">
+    <PageContainer size="xl">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Métricas
+        </h1>
+        <p className="text-sm text-ink-muted">
           Revisá las ventas, los pedidos y los usuarios registrados del período seleccionado.
         </p>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-end gap-3">
-        <div className="w-44">
+      <Card padding="sm" className="mt-6 space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+            <Calendar className="size-3.5" aria-hidden="true" />
+            Período
+          </span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Presets de período">
+            {METRIC_DATE_PRESETS.map((preset) => {
+              const isActive = controller.activePreset === preset.id
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => controller.applyPreset(preset.id)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                    isActive
+                      ? 'border-brand-600 bg-brand-600 text-white'
+                      : 'border-border-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink',
+                  )}
+                >
+                  {preset.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-3 lg:max-w-2xl">
           <Input
             label="Desde"
             name="desde"
@@ -42,9 +75,7 @@ export function AdminMetricasPage() {
             value={controller.desde}
             onChange={(event) => controller.setDesde(event.target.value)}
           />
-        </div>
 
-        <div className="w-44">
           <Input
             label="Hasta"
             name="hasta"
@@ -52,54 +83,36 @@ export function AdminMetricasPage() {
             value={controller.hasta}
             onChange={(event) => controller.setHasta(event.target.value)}
           />
-        </div>
 
-        <div className="w-56">
-          <label
-            htmlFor={granularidadId}
-            className="block text-sm font-medium text-slate-800"
-          >
-            Granularidad
-          </label>
-          <select
+          <Select
             id={granularidadId}
+            label="Granularidad"
             value={controller.granularidad}
             onChange={(event) =>
               controller.setGranularidad(event.target.value as MetricGranularidad)
             }
-            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             {GRANULARIDAD_OPTIONS.map((option) => (
               <option key={option} value={option}>
                 {GRANULARIDAD_LABELS[option]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-      </div>
+      </Card>
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-6 space-y-6">
         {!controller.rangeIsValid ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {INVALID_RANGE_MESSAGE}
-          </p>
+          <Alert variant="error">{INVALID_RANGE_MESSAGE}</Alert>
         ) : controller.error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {mapMetricError(controller.error)}
-          </p>
+          <Alert variant="error">{mapMetricError(controller.error)}</Alert>
         ) : controller.isLoading ? (
-          <div aria-busy="true" className="space-y-3">
-            <p role="status" className="text-sm text-slate-600">
+          <div aria-busy="true" className="space-y-4">
+            <p role="status" className="text-sm text-ink-muted">
               Cargando métricas...
             </p>
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-72 w-full rounded-xl" />
           </div>
         ) : (
           <>
@@ -108,19 +121,25 @@ export function AdminMetricasPage() {
                 totalVentas={controller.resumen.total_ventas}
                 cantidadPedidos={controller.resumen.cantidad_pedidos}
                 usuariosRegistrados={controller.resumen.usuarios_registrados}
+                pendientesCantidad={controller.resumen.pendientes_cantidad}
+                pendientesMonto={controller.resumen.pendientes_monto}
               />
             ) : null}
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <SalesEvolutionChart puntos={controller.ventasPuntos} />
-              <OrderStatusChart items={controller.resumen?.pedidos_por_estado ?? []} />
-              <div className="lg:col-span-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+              <div className="xl:col-span-8">
+                <SalesEvolutionChart puntos={controller.ventasPuntos} />
+              </div>
+              <div className="xl:col-span-4">
+                <OrderStatusChart items={controller.resumen?.pedidos_por_estado ?? []} />
+              </div>
+              <div className="xl:col-span-12">
                 <TopProductsChart items={controller.productosTop} />
               </div>
             </div>
           </>
         )}
       </div>
-    </section>
+    </PageContainer>
   )
 }

@@ -13,12 +13,15 @@ export type { MetricsQueryOptions } from './model/use-metrics'
 export {
   GRANULARIDAD_LABELS,
   GRANULARIDAD_OPTIONS,
+  METRIC_DATE_PRESETS,
   defaultDateRange,
   formatMetricCount,
   formatMetricDate,
   formatMetricMoney,
   isValidMetricRange,
+  metricDatePresetRange,
 } from './model/format'
+export type { MetricDatePreset } from './model/format'
 export { UNEXPECTED_METRIC_ERROR, mapMetricError } from './model/errors'
 export { KpiCards } from './ui/KpiCards'
 export type { KpiCardsProps } from './ui/KpiCards'

@@ -14,7 +14,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
   }
 })
 
-import { defaultDateRange } from '@/features/metrics-dashboard'
+import { defaultDateRange, metricDatePresetRange } from '@/features/metrics-dashboard'
 import {
   ApiError,
   getMetricasPedidosPorEstado,
@@ -253,5 +253,46 @@ describe('AdminMetricasPage', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Pedidos por estado' })).not.toBeInTheDocument()
+  })
+
+  it('renders pending orders KPI card when resumen includes pending fields', async () => {
+    mockedResumen.mockResolvedValue({
+      ...resumen,
+      pendientes_cantidad: 4,
+      pendientes_monto: 750.25,
+    })
+    renderPage()
+
+    expect(await screen.findByText('Pedidos pendientes')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+    expect(screen.getByText(normalizeSpaces(formatPrice(750.25)))).toBeInTheDocument()
+  })
+
+  it('highlights the default 30d preset and switches ranges via preset buttons', async () => {
+    const expected7d = metricDatePresetRange('7d')
+    const expectedMonth = metricDatePresetRange('month')
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByText(normalizeSpaces(formatPrice(599.5)))
+    const btn7d = screen.getByRole('button', { name: 'Últimos 7 días' })
+    const btn30d = screen.getByRole('button', { name: 'Últimos 30 días' })
+    const btnMonth = screen.getByRole('button', { name: 'Mes actual' })
+
+    expect(btn30d).toHaveAttribute('aria-pressed', 'true')
+    expect(btn7d).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(btn7d)
+    expect(btn7d).toHaveAttribute('aria-pressed', 'true')
+    expect(btn30d).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('Desde')).toHaveValue(expected7d.desde)
+    expect(screen.getByLabelText('Hasta')).toHaveValue(expected7d.hasta)
+    await waitFor(() => expect(mockedResumen).toHaveBeenLastCalledWith(expected7d))
+
+    await user.click(btnMonth)
+    expect(btnMonth).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Desde')).toHaveValue(expectedMonth.desde)
+    expect(screen.getByLabelText('Hasta')).toHaveValue(expectedMonth.hasta)
+    await waitFor(() => expect(mockedResumen).toHaveBeenLastCalledWith(expectedMonth))
   })
 })

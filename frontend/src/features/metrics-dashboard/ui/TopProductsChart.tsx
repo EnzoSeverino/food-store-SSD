@@ -11,6 +11,16 @@ import {
 } from 'recharts'
 
 import type { MetricProductoTop } from '@/shared/api'
+import {
+  Card,
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/shared/ui'
 
 import { formatMetricCount, formatMetricMoney } from '../model/format'
 
@@ -22,73 +32,81 @@ export function TopProductsChart({ items }: TopProductsChartProps) {
   const headingId = useId()
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-xl border border-slate-200 bg-white p-4"
-    >
-      <h2 id={headingId} className="text-lg font-semibold text-slate-900">
+    <Card as="section" aria-labelledby={headingId} padding="md">
+      <h2 id={headingId} className="font-display text-lg font-semibold text-ink">
         Productos más vendidos
       </h2>
 
       {items.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-600">
-          No hay productos vendidos en el período seleccionado.
-        </p>
+        <EmptyState
+          className="mt-4"
+          title="No hay productos vendidos en el período seleccionado."
+        />
       ) : (
         <>
           <div aria-hidden="true" className="mt-4 h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={items} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="nombre" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                <XAxis
+                  dataKey="nombre"
+                  tick={{ fill: '#57534e', fontSize: 12 }}
+                  stroke="#d6d3d1"
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fill: '#57534e', fontSize: 12 }}
+                  stroke="#d6d3d1"
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#ffffff',
+                    borderColor: '#e7e5e4',
+                    borderRadius: '12px',
+                    color: '#1c1917',
+                  }}
+                />
                 <Legend />
                 <Bar
                   dataKey="cantidad_vendida"
                   name="Cantidad vendida"
-                  fill="#16a34a"
+                  fill="#c23e19"
+                  radius={[6, 6, 0, 0]}
                   isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+          <div className="mt-4">
+            <Table>
               <caption className="sr-only">Ranking de productos</caption>
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                <tr>
-                  <th scope="col" className="px-3 py-2">
-                    Producto
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Cantidad vendida
-                  </th>
-                  <th scope="col" className="px-3 py-2">
-                    Ingreso total
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
+              <TableHead>
+                <TableRow className="hover:bg-transparent">
+                  <TableHeaderCell>Producto</TableHeaderCell>
+                  <TableHeaderCell>Cantidad vendida</TableHeaderCell>
+                  <TableHeaderCell>Ingreso total</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
                 {items.map((item) => (
-                  <tr key={item.producto_id}>
-                    <th scope="row" className="px-3 py-2 font-medium text-slate-900">
+                  <TableRow key={item.producto_id}>
+                    <th scope="row" className="px-4 py-3 font-medium text-ink">
                       {item.nombre}
                     </th>
-                    <td className="px-3 py-2 text-slate-700">
+                    <TableCell className="tabular-nums text-ink-muted">
                       {formatMetricCount(item.cantidad_vendida)}
-                    </td>
-                    <td className="px-3 py-2 text-slate-700">
+                    </TableCell>
+                    <TableCell className="tabular-nums text-ink-muted">
                       {formatMetricMoney(item.ingreso_total)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </>
       )}
-    </section>
+    </Card>
   )
 }

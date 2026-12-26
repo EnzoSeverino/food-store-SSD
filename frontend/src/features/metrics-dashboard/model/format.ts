@@ -27,9 +27,37 @@ function toUtcDateString(date: Date): string {
  * Returns the last 30 UTC calendar days, inclusive of today, formatted as
  * `YYYY-MM-DD` so date inputs and API params share the same calendar day.
  */
+export type MetricDatePreset = '7d' | '30d' | 'month'
+
+export const METRIC_DATE_PRESETS: ReadonlyArray<{ id: MetricDatePreset; label: string }> = [
+  { id: '7d', label: 'Últimos 7 días' },
+  { id: '30d', label: 'Últimos 30 días' },
+  { id: 'month', label: 'Mes actual' },
+]
+
 export function defaultDateRange(now: Date = new Date()): { desde: string; hasta: string } {
   const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   const startUtc = todayUtc - (DEFAULT_RANGE_DAYS - 1) * DAY_MS
+
+  return {
+    desde: toUtcDateString(new Date(startUtc)),
+    hasta: toUtcDateString(new Date(todayUtc)),
+  }
+}
+
+export function metricDatePresetRange(
+  preset: MetricDatePreset,
+  now: Date = new Date(),
+): { desde: string; hasta: string } {
+  if (preset === '30d') {
+    return defaultDateRange(now)
+  }
+
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  const startUtc =
+    preset === '7d'
+      ? todayUtc - 6 * DAY_MS
+      : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
 
   return {
     desde: toUtcDateString(new Date(startUtc)),

@@ -16,7 +16,7 @@ const SEARCH_DEBOUNCE_MS = 300
 export function useAdminUsuariosController() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
-  const [rol, setRol] = useState<Role | ''>('')
+  const [rol, setRolState] = useState<Role | ''>('')
   const [skip, setSkip] = useState(0)
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null)
   const [statusUser, setStatusUser] = useState<AdminUser | null>(null)
@@ -24,6 +24,11 @@ export function useAdminUsuariosController() {
   useEffect(() => {
     setSkip(0)
   }, [rol, debouncedSearch])
+
+  function setRol(next: Role | '') {
+    setRolState(next)
+    setSkip(0)
+  }
 
   const params: AdminUserListParams = { skip, limit: ADMIN_USUARIOS_PAGE_SIZE }
   if (debouncedSearch) {
@@ -96,11 +101,13 @@ export function useAdminUsuariosController() {
     setRol,
     items,
     total,
+    skip,
     hasData: Boolean(data),
     canPrev,
     canNext,
     goPrev: () => setSkip((current) => Math.max(0, current - ADMIN_USUARIOS_PAGE_SIZE)),
     goNext: () => setSkip((current) => current + ADMIN_USUARIOS_PAGE_SIZE),
+    goToSkip: setSkip,
     isLoading,
     isError,
     listError,
