@@ -366,4 +366,22 @@ describe('PedidoDetallePage', () => {
     expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument()
     useAuthStore.getState().logout()
   })
+
+  it('renders a visual progress bar for active orders and a cancelled alert for CANCELADO', async () => {
+    const { unmount } = renderAt()
+
+    expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
+    const progress = screen.getByRole('list', { name: 'Progreso del pedido' })
+    expect(within(progress).getAllByRole('listitem')).toHaveLength(5)
+    expect(progress.querySelector('[aria-current="step"]')).not.toBeNull()
+    unmount()
+
+    mockedGetPedido.mockResolvedValue({ ...detail, estado_codigo: 'CANCELADO' })
+    renderAt()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este pedido fue cancelado.')
+    expect(
+      screen.queryByRole('list', { name: 'Progreso del pedido' }),
+    ).not.toBeInTheDocument()
+  })
 })

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 import type { AddressPayload } from '@/shared/api'
 import { firstError } from '@/shared/lib'
-import { Button, Input } from '@/shared/ui'
+import { Alert, Button, Input } from '@/shared/ui'
 
 import { mapAddressError } from '../model/errors'
 
@@ -79,11 +79,7 @@ export function AddressForm({
         void form.handleSubmit()
       }}
     >
-      {formError ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <form.Field name="calle" validators={{ onChange: ({ value }) => required(value, 'La calle') }}>
         {(field) => (

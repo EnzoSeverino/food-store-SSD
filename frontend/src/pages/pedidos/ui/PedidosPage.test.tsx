@@ -121,6 +121,39 @@ describe('PedidosPage', () => {
     )
   })
 
+  it('syncs underline state tabs with the estado select', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+
+    await screen.findByRole('link', { name: 'Pedido #15' })
+
+    const todosTab = screen.getByRole('tab', { name: 'Todos' })
+    const confirmadoTab = screen.getByRole('tab', { name: 'Confirmado' })
+    const select = screen.getByLabelText('Estado')
+
+    expect(todosTab).toHaveAttribute('aria-selected', 'true')
+    expect(confirmadoTab).toHaveAttribute('aria-selected', 'false')
+
+    await actor.click(confirmadoTab)
+
+    expect(confirmadoTab).toHaveAttribute('aria-selected', 'true')
+    expect(select).toHaveValue('CONFIRMADO')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
+        skip: 0,
+        limit: 10,
+        estado: 'CONFIRMADO',
+      }),
+    )
+
+    await actor.click(todosTab)
+    expect(todosTab).toHaveAttribute('aria-selected', 'true')
+    expect(select).toHaveValue('')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+    )
+  })
+
   it('paginates forward and backward with disabled boundary states', async () => {
     const actor = userEvent.setup()
     renderPage()

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
@@ -43,7 +44,9 @@ function renderPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <PerfilPage />
+      <MemoryRouter>
+        <PerfilPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -268,5 +271,26 @@ describe('PerfilPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
 
     expect(await screen.findByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument()
+  })
+
+  it('shows quick link to /direcciones only for roles with access to addresses', async () => {
+    mockedGetMyProfile.mockResolvedValue(profile)
+    const { unmount } = renderPage()
+
+    const link = await screen.findByRole('link', { name: 'Gestionar mis direcciones' })
+    expect(link).toHaveAttribute('href', '/direcciones')
+    unmount()
+
+    useAuthStore.setState({
+      accessToken: 'access-token',
+      user: { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['STOCK'] },
+    })
+    mockedGetMyProfile.mockResolvedValue({ ...profile, roles: ['STOCK'] })
+    renderPage()
+
+    expect(await screen.findByText('Mi perfil')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Gestionar mis direcciones' }),
+    ).not.toBeInTheDocument()
   })
 })
