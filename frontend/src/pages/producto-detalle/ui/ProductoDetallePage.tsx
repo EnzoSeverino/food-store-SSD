@@ -1,11 +1,35 @@
-﻿import { Link, useParams } from 'react-router-dom'
+﻿import { AlertTriangle, ArrowLeft, PackageX } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
 
 import { AddToCartControl } from '@/features/cart'
 import { useProduct } from '@/features/products'
 import { isItemVisible, navItemForPath } from '@/shared/config/navigation'
 import { formatPrice, parsePositiveIntId } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
-import { Skeleton } from '@/shared/ui'
+import { Badge, Card, PageContainer, Skeleton } from '@/shared/ui'
+
+function ProductNotFound({ description }: { description: string }) {
+  return (
+    <PageContainer size="md">
+      <Card padding="lg" className="flex flex-col items-center gap-4 text-center">
+        <div className="flex size-12 items-center justify-center rounded-full bg-surface-muted text-ink-subtle">
+          <PackageX className="size-6" aria-hidden="true" />
+        </div>
+        <div className="space-y-2">
+          <h1 className="font-display text-2xl font-bold text-ink">Producto no encontrado</h1>
+          <p className="text-sm text-ink-muted">{description}</p>
+        </div>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Volver al catálogo
+        </Link>
+      </Card>
+    </PageContainer>
+  )
+}
 
 export function ProductoDetallePage() {
   const params = useParams<{ id: string }>()
@@ -23,57 +47,48 @@ export function ProductoDetallePage() {
 
   if (!hasValidId) {
     return (
-      <section className="mx-auto max-w-4xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Producto no encontrado</h1>
-        <p className="mt-3 text-sm text-slate-600">El producto que buscás no existe o ya no está disponible.</p>
-        <div className="mt-6">
-          <Link to="/" className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline">
-            Volver al catálogo
-          </Link>
-        </div>
-      </section>
+      <ProductNotFound description="El producto que buscás no existe o ya no está disponible." />
     )
   }
 
   if (isLoading) {
     return (
-      <section className="mx-auto max-w-4xl px-4 py-10" aria-label="Cargando producto">
-        <Skeleton className="h-6 w-40" />
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <Skeleton className="h-80 w-full rounded-xl" />
+      <PageContainer size="lg" aria-label="Cargando producto">
+        <Skeleton className="h-5 w-36" />
+        <div className="mt-6 grid gap-8 md:grid-cols-2">
+          <Skeleton className="h-80 w-full rounded-2xl" />
           <div className="space-y-4">
             <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-6 w-28" />
             <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-10 w-32 rounded-full" />
+            <Skeleton className="h-10 w-36 rounded-lg" />
           </div>
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
   if (isError || !product) {
     return (
-      <section className="mx-auto max-w-4xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Producto no encontrado</h1>
-        <p className="mt-3 text-sm text-slate-600">No pudimos mostrar este producto. Puede que no exista o no esté disponible.</p>
-        <div className="mt-6">
-          <Link to="/" className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline">
-            Volver al catálogo
-          </Link>
-        </div>
-      </section>
+      <ProductNotFound description="No pudimos mostrar este producto. Puede que no exista o no esté disponible." />
     )
   }
 
+  const isAvailable = product.disponible && product.hay_stock
+  const hasAllergens = product.ingredientes.some((ingredient) => ingredient.es_alergeno)
+
   return (
-    <section className="mx-auto max-w-5xl px-4 py-10">
-      <Link to="/" className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline">
-        ← Volver al catálogo
+    <PageContainer size="lg">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Volver al catálogo
       </Link>
 
-      <div className="mt-6 grid gap-8 md:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+      <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
+        <div className="overflow-hidden rounded-2xl border border-border bg-surface-muted shadow-xs">
           <img
             src={product.imagen_url}
             alt={product.nombre}
@@ -81,87 +96,91 @@ export function ProductoDetallePage() {
           />
         </div>
 
-        <div>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <h1 className="text-3xl font-semibold text-slate-900">{product.nombre}</h1>
-            <p className="text-2xl font-semibold text-brand-700">{formatPrice(product.precio_base)}</p>
+        <div className="flex flex-col gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-ink">
+                {product.nombre}
+              </h1>
+              <p className="font-display text-2xl font-bold tabular-nums text-brand-600">
+                {formatPrice(product.precio_base)}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={isAvailable ? 'success' : 'neutral'}>
+                {isAvailable ? 'Disponible' : 'No disponible'}
+              </Badge>
+              {!product.hay_stock ? (
+                <span className="text-sm text-ink-muted">Sin stock por el momento.</span>
+              ) : null}
+            </div>
+
+            <p className="text-base leading-7 text-ink-muted">{product.descripcion}</p>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span
-              className={[
-                'inline-flex rounded-full px-3 py-1 text-xs font-semibold',
-                product.disponible && product.hay_stock
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-slate-100 text-slate-700',
-              ].join(' ')}
-            >
-              {product.disponible && product.hay_stock ? 'Disponible' : 'No disponible'}
-            </span>
-            {!product.hay_stock ? (
-              <span className="text-sm text-slate-600">Sin stock por el momento.</span>
-            ) : null}
-          </div>
-
-          <p className="mt-5 text-base leading-7 text-slate-700">{product.descripcion}</p>
-
-          <div className="mt-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">Categorías</h2>
+          <div className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+              Categorías
+            </h2>
             {product.categorias.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">Sin categorías.</p>
+              <p className="text-sm text-ink-subtle">Sin categorías.</p>
             ) : (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
                 {product.categorias.map((category) => (
-                  <span
+                  <Badge
                     key={category.id}
-                    className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700"
+                    variant={category.es_principal ? 'brand' : 'neutral'}
                   >
                     {category.nombre}
                     {category.es_principal ? ' · Principal' : ''}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="mt-6">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">Ingredientes</h2>
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+              Ingredientes
+            </h2>
             {product.ingredientes.length === 0 ? (
-              <p className="mt-2 text-sm text-slate-500">Sin ingredientes informados.</p>
+              <p className="text-sm text-ink-subtle">Sin ingredientes informados.</p>
             ) : (
-              <ul className="mt-3 flex flex-wrap gap-2" aria-label="Ingredientes del producto">
+              <ul className="flex flex-wrap gap-2" aria-label="Ingredientes del producto">
                 {product.ingredientes.map((ingredient) => (
                   <li key={ingredient.id}>
-                    <span
-                      className={[
-                        'inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium',
-                        ingredient.es_alergeno
-                          ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
-                          : 'bg-slate-100 text-slate-700',
-                      ].join(' ')}
+                    <Badge
+                      variant={ingredient.es_alergeno ? 'warning' : 'neutral'}
+                      className="gap-1.5 px-3 py-1"
                     >
-                      {ingredient.es_alergeno ? <span aria-hidden="true">⚠</span> : null}
-                      {ingredient.nombre}
-                      {ingredient.es_alergeno ? <span className="sr-only">(alérgeno)</span> : null}
-                    </span>
+                      {ingredient.es_alergeno ? (
+                        <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                      ) : null}
+                      <span>{ingredient.nombre}</span>
+                      {ingredient.es_alergeno ? (
+                        <span className="sr-only">(alérgeno)</span>
+                      ) : null}
+                    </Badge>
                   </li>
                 ))}
               </ul>
             )}
-            {product.ingredientes.some((ingredient) => ingredient.es_alergeno) ? (
-              <p className="mt-3 text-sm text-amber-800">
-                Los ingredientes marcados son alérgenos.
+            {hasAllergens ? (
+              <p className="inline-flex items-center gap-1.5 text-sm text-warning-800">
+                <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+                <span>Los ingredientes marcados son alérgenos.</span>
               </p>
             ) : null}
           </div>
 
           {showAddToCart ? (
-            <div className="mt-8">
+            <Card padding="md" className="bg-surface-warm/40">
               <AddToCartControl product={product} />
-            </div>
+            </Card>
           ) : null}
         </div>
       </div>
-    </section>
+    </PageContainer>
   )
 }

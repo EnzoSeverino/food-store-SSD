@@ -16,6 +16,13 @@ vi.mock('@/shared/api', async (importOriginal) => {
     ...actual,
     logout: vi.fn().mockResolvedValue(undefined),
     getCategories: vi.fn().mockResolvedValue([]),
+    getCatalogAllergens: vi.fn().mockResolvedValue([]),
+    getPublicConfiguracion: vi.fn().mockResolvedValue({
+      costo_envio: 0,
+      horario_atencion: '',
+      mensaje_sistema: '',
+      zona_entrega: '',
+    }),
     getIngredients: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),
     getProducts: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 12 }),
     getPedidos: vi.fn().mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 }),

@@ -75,6 +75,7 @@ describe('ProductoDetallePage', () => {
     expect(screen.getByText('Pizzas · Principal')).toBeInTheDocument()
     expect(screen.getByText('Mozzarella')).toBeInTheDocument()
     expect(screen.getByText('(alérgeno)')).toBeInTheDocument()
+    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
     expect(screen.getByText('Disponible')).toBeInTheDocument()
     expect(screen.queryByText(/stock_cantidad/i)).not.toBeInTheDocument()
     expect(

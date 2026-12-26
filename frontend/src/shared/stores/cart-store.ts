@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import type { PublicProductDetail } from '@/shared/api'
+import type { PublicProductDetail, PublicProductSummary } from '@/shared/api'
 
 export interface CartProduct {
   id: number
@@ -137,13 +137,17 @@ export function cartLineKey(
   return `${productoId}|${normalized?.exclusiones.join(',') ?? ''}|${normalized?.nota ?? ''}`
 }
 
-export function cartProductFromDetail(product: PublicProductDetail): CartProduct {
+export function cartProductFromSummary(product: PublicProductSummary): CartProduct {
   return {
     id: product.id,
     nombre: product.nombre,
     precio: product.precio_base,
     imagenUrl: product.imagen_url,
   }
+}
+
+export function cartProductFromDetail(product: PublicProductDetail): CartProduct {
+  return cartProductFromSummary(product)
 }
 
 export function subtotalCents(item: CartItem): number {

@@ -2,18 +2,30 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   getConfiguracion,
+  getPublicConfiguracion,
   queryKeys,
   updateConfiguracion,
   type ActualizarConfiguracionPayload,
   type ConfiguracionResponse,
+  type PublicConfiguracion,
 } from '@/shared/api'
 
 export const CONFIGURACION_QUERY_KEY = queryKeys.admin.configuracion
+export const PUBLIC_CONFIGURACION_QUERY_KEY = queryKeys.configuracion.publica
 
 export function useConfiguracion() {
   return useQuery<ConfiguracionResponse>({
     queryKey: CONFIGURACION_QUERY_KEY,
     queryFn: () => getConfiguracion(),
+  })
+}
+
+export function usePublicConfiguracion() {
+  return useQuery<PublicConfiguracion>({
+    queryKey: PUBLIC_CONFIGURACION_QUERY_KEY,
+    queryFn: () => getPublicConfiguracion(),
+    staleTime: 5 * 60_000,
+    retry: false,
   })
 }
 

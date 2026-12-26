@@ -38,7 +38,9 @@ export async function getConfiguracion(): Promise<ConfiguracionResponse> {
 }
 
 export async function getPublicConfiguracion(): Promise<PublicConfiguracion> {
-  const { data } = await api.get<PublicConfiguracion>('/configuracion/publica')
+  const { data } = await api.get<PublicConfiguracion>('/configuracion/publica', {
+    skipErrorToast: true,
+  })
 
   return data
 }

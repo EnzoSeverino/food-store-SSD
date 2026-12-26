@@ -79,7 +79,9 @@ describe('configuracion api client', () => {
 
     const result = await getPublicConfiguracion()
 
-    expect(mockedApi.get).toHaveBeenCalledWith('/configuracion/publica')
+    expect(mockedApi.get).toHaveBeenCalledWith('/configuracion/publica', {
+      skipErrorToast: true,
+    })
     expect(result).toEqual(publicConfig)
   })
 
