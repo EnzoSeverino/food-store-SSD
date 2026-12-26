@@ -12,13 +12,7 @@ export interface ConfigFieldProps {
   onChange: (value: string) => void
 }
 
-export function ConfigField({
-  item,
-  value,
-  error,
-  disabled = false,
-  onChange,
-}: ConfigFieldProps) {
+export function ConfigField({ item, value, error, disabled = false, onChange }: ConfigFieldProps) {
   const attributes = configInputAttributes(item.tipo)
 
   return (

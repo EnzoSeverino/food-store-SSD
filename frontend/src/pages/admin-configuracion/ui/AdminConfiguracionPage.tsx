@@ -36,9 +36,7 @@ export function AdminConfiguracionPage() {
         ) : null}
 
         {!controller.isLoading && controller.isError ? (
-          <Alert variant="error">
-            {controller.loadError ?? 'Ocurrió un error inesperado.'}
-          </Alert>
+          <Alert variant="error">{controller.loadError ?? 'Ocurrió un error inesperado.'}</Alert>
         ) : null}
 
         {!controller.isLoading && !controller.isError && controller.hasData ? (
@@ -53,7 +51,9 @@ export function AdminConfiguracionPage() {
                   key={item.clave}
                   item={item}
                   value={controller.drafts[item.clave] ?? item.valor}
-                  error={controller.saveError.fields[item.clave] ?? controller.clientErrors[item.clave]}
+                  error={
+                    controller.saveError.fields[item.clave] ?? controller.clientErrors[item.clave]
+                  }
                   disabled={controller.isPending}
                   onChange={(value) => controller.handleChange(item.clave, value)}
                 />
@@ -69,7 +69,11 @@ export function AdminConfiguracionPage() {
             ) : null}
 
             <div className="flex justify-end border-t border-border pt-4">
-              <Button type="submit" loading={controller.isPending} disabled={controller.saveDisabled}>
+              <Button
+                type="submit"
+                loading={controller.isPending}
+                disabled={controller.saveDisabled}
+              >
                 <Save className="size-4" aria-hidden="true" />
                 Guardar cambios
               </Button>

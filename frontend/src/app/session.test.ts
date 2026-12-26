@@ -115,7 +115,10 @@ describe('installSessionHandlers', () => {
     const onSessionExpired = vi.fn()
     const queryClient = new QueryClient()
     queryClient.setQueryData(['pedidos'], [{ id: 1 }])
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, JSON.stringify({ pedidoId: 1, userId: 7 }))
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 1, userId: 7 }),
+    )
     useUiStore.getState().openCartDrawer()
     useUiStore.getState().setSidebarOpen(true)
 

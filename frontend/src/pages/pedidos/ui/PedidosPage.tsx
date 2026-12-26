@@ -59,9 +59,7 @@ export function PedidosPage() {
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Mis pedidos
         </h1>
-        <p className="text-sm text-ink-muted">
-          Revisá tus pedidos y seguí el estado de cada uno.
-        </p>
+        <p className="text-sm text-ink-muted">Revisá tus pedidos y seguí el estado de cada uno.</p>
       </div>
 
       {/* Underline tabs sincronizados con <Select label="Estado"> */}

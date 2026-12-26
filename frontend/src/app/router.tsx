@@ -1,29 +1,61 @@
-﻿import { createBrowserRouter, type RouteObject } from 'react-router-dom'
+﻿import { lazy } from 'react'
+import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { RouteErrorFallback } from '@/app/providers/error-boundary'
-import { AdminConfiguracionPage } from '@/pages/admin-configuracion'
-import { AdminMetricasPage } from '@/pages/admin-metricas'
-import { AdminUsuariosPage } from '@/pages/admin-usuarios'
-import { CarritoPage } from '@/pages/carrito'
-import { CategoriasPage } from '@/pages/categorias'
-import { CheckoutPage } from '@/pages/checkout'
-import { DireccionesPage } from '@/pages/direcciones'
-import { GestionPedidosPage } from '@/pages/gestion-pedidos'
-import { GestionProductosPage } from '@/pages/gestion-productos'
-import { GestionStockPage } from '@/pages/gestion-stock'
-import { IngredientesPage } from '@/pages/ingredientes'
 import { HomePage } from '@/pages/home'
-import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
-import { PagoResultadoPage, PagarPage } from '@/pages/pagar'
-import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
-import { PerfilPage } from '@/pages/perfil'
-import { ProductoDetallePage } from '@/pages/producto-detalle'
-import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
+
+const ProductoDetallePage = lazy(() =>
+  import('@/pages/producto-detalle').then((m) => ({ default: m.ProductoDetallePage })),
+)
+const LoginPage = lazy(() => import('@/pages/login').then((m) => ({ default: m.LoginPage })))
+const RegisterPage = lazy(() =>
+  import('@/pages/register').then((m) => ({ default: m.RegisterPage })),
+)
+const PerfilPage = lazy(() => import('@/pages/perfil').then((m) => ({ default: m.PerfilPage })))
+const DireccionesPage = lazy(() =>
+  import('@/pages/direcciones').then((m) => ({ default: m.DireccionesPage })),
+)
+const CarritoPage = lazy(() => import('@/pages/carrito').then((m) => ({ default: m.CarritoPage })))
+const CheckoutPage = lazy(() =>
+  import('@/pages/checkout').then((m) => ({ default: m.CheckoutPage })),
+)
+const PedidosPage = lazy(() => import('@/pages/pedidos').then((m) => ({ default: m.PedidosPage })))
+const PedidoDetallePage = lazy(() =>
+  import('@/pages/pedidos').then((m) => ({ default: m.PedidoDetallePage })),
+)
+const PagarPage = lazy(() => import('@/pages/pagar').then((m) => ({ default: m.PagarPage })))
+const PagoResultadoPage = lazy(() =>
+  import('@/pages/pagar').then((m) => ({ default: m.PagoResultadoPage })),
+)
+const CategoriasPage = lazy(() =>
+  import('@/pages/categorias').then((m) => ({ default: m.CategoriasPage })),
+)
+const IngredientesPage = lazy(() =>
+  import('@/pages/ingredientes').then((m) => ({ default: m.IngredientesPage })),
+)
+const GestionProductosPage = lazy(() =>
+  import('@/pages/gestion-productos').then((m) => ({ default: m.GestionProductosPage })),
+)
+const GestionStockPage = lazy(() =>
+  import('@/pages/gestion-stock').then((m) => ({ default: m.GestionStockPage })),
+)
+const GestionPedidosPage = lazy(() =>
+  import('@/pages/gestion-pedidos').then((m) => ({ default: m.GestionPedidosPage })),
+)
+const AdminUsuariosPage = lazy(() =>
+  import('@/pages/admin-usuarios').then((m) => ({ default: m.AdminUsuariosPage })),
+)
+const AdminMetricasPage = lazy(() =>
+  import('@/pages/admin-metricas').then((m) => ({ default: m.AdminMetricasPage })),
+)
+const AdminConfiguracionPage = lazy(() =>
+  import('@/pages/admin-configuracion').then((m) => ({ default: m.AdminConfiguracionPage })),
+)
 
 /**
  * `/perfil` and `/direcciones` are reachable by any authenticated user. `/perfil`

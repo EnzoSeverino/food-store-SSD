@@ -46,11 +46,7 @@ export async function login(payload: LoginPayload): Promise<TokenResponse> {
 }
 
 export async function register(payload: RegisterPayload): Promise<TokenResponse> {
-  const { data } = await api.post<TokenResponse>(
-    '/auth/register',
-    payload,
-    SESSION_REQUEST_CONFIG,
-  )
+  const { data } = await api.post<TokenResponse>('/auth/register', payload, SESSION_REQUEST_CONFIG)
 
   return data
 }

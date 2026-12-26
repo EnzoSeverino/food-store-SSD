@@ -7,12 +7,7 @@ import { PaymentStep } from './PaymentStep'
 describe('PaymentStep', () => {
   it('offers the three payment methods with labels and the selected value', () => {
     render(
-      <PaymentStep
-        value="MERCADOPAGO"
-        onChange={vi.fn()}
-        onBack={vi.fn()}
-        onContinue={vi.fn()}
-      />,
+      <PaymentStep value="MERCADOPAGO" onChange={vi.fn()} onBack={vi.fn()} onContinue={vi.fn()} />,
     )
 
     expect(screen.getByRole('heading', { name: 'Forma de pago' })).toBeInTheDocument()
@@ -37,12 +32,7 @@ describe('PaymentStep', () => {
     expect(onChange).toHaveBeenCalledWith('EFECTIVO')
 
     rerender(
-      <PaymentStep
-        value="EFECTIVO"
-        onChange={onChange}
-        onBack={onBack}
-        onContinue={onContinue}
-      />,
+      <PaymentStep value="EFECTIVO" onChange={onChange} onBack={onBack} onContinue={onContinue} />,
     )
     await actor.click(screen.getByRole('button', { name: 'Continuar' }))
     expect(onContinue).toHaveBeenCalledTimes(1)

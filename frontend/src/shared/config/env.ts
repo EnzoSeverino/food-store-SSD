@@ -4,8 +4,7 @@ export interface AppEnv {
 }
 
 export type EnvResult =
-  | { ok: true; env: AppEnv }
-  | { ok: false; variable: 'VITE_API_BASE_URL'; reason: string }
+  { ok: true; env: AppEnv } | { ok: false; variable: 'VITE_API_BASE_URL'; reason: string }
 
 const REQUIRED_VARIABLE = 'VITE_API_BASE_URL' as const
 

@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, type RequestOptions } from './client'
 
 export type ConfiguracionTipo = 'decimal' | 'texto'
 
@@ -31,15 +31,20 @@ export interface ActualizarConfiguracionPayload {
   items: ActualizarConfiguracionItemPayload[]
 }
 
-export async function getConfiguracion(): Promise<ConfiguracionResponse> {
-  const { data } = await api.get<ConfiguracionResponse>('/admin/configuracion')
+export async function getConfiguracion(options?: RequestOptions): Promise<ConfiguracionResponse> {
+  const { data } = options?.signal
+    ? await api.get<ConfiguracionResponse>('/admin/configuracion', { signal: options.signal })
+    : await api.get<ConfiguracionResponse>('/admin/configuracion')
 
   return data
 }
 
-export async function getPublicConfiguracion(): Promise<PublicConfiguracion> {
+export async function getPublicConfiguracion(
+  options?: RequestOptions,
+): Promise<PublicConfiguracion> {
   const { data } = await api.get<PublicConfiguracion>('/configuracion/publica', {
     skipErrorToast: true,
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
 
   return data

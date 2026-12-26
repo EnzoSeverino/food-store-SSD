@@ -204,10 +204,7 @@ describe('cartStore', () => {
 
   it('keeps its items through the logout of the auth store', () => {
     useCartStore.getState().addItem(burger, 2)
-    useAuthStore.getState().login(
-      { accessToken: 'access-1' },
-      authUser,
-    )
+    useAuthStore.getState().login({ accessToken: 'access-1' }, authUser)
 
     useAuthStore.getState().logout()
 

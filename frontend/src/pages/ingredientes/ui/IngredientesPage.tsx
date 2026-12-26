@@ -159,9 +159,7 @@ export function IngredientesPage() {
         title={controller.mode?.kind === 'edit' ? 'Editar ingrediente' : 'Nuevo ingrediente'}
       >
         <form className="flex flex-col gap-4" onSubmit={controller.handleSubmit} noValidate>
-          {controller.formError ? (
-            <Alert variant="error">{controller.formError}</Alert>
-          ) : null}
+          {controller.formError ? <Alert variant="error">{controller.formError}</Alert> : null}
           <Input
             label="Nombre"
             name="nombre"

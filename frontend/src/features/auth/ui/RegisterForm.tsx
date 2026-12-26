@@ -142,7 +142,12 @@ export function RegisterForm({ onSubmit, error, isSubmitting = false }: Register
 
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(submitting) => (
-          <Button type="submit" size="lg" className="mt-2 w-full" loading={isSubmitting || submitting}>
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-2 w-full"
+            loading={isSubmitting || submitting}
+          >
             Crear cuenta
           </Button>
         )}

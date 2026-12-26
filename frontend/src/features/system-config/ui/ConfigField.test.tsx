@@ -54,12 +54,7 @@ describe('ConfigField', () => {
 
   it('wires the error message through aria-describedby and aria-invalid', () => {
     render(
-      <ConfigField
-        item={COSTO}
-        value="-1"
-        error="Ingresá un número válido."
-        onChange={vi.fn()}
-      />,
+      <ConfigField item={COSTO} value="-1" error="Ingresá un número válido." onChange={vi.fn()} />,
     )
 
     const input = screen.getByLabelText('Costo de envío')

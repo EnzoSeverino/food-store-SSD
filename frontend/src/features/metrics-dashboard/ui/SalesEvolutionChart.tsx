@@ -38,10 +38,7 @@ export function SalesEvolutionChart({ puntos }: SalesEvolutionChartProps) {
       </h2>
 
       {puntos.length === 0 ? (
-        <EmptyState
-          className="mt-4"
-          title="No hay ventas para el período seleccionado."
-        />
+        <EmptyState className="mt-4" title="No hay ventas para el período seleccionado." />
       ) : (
         <>
           <div aria-hidden="true" className="mt-4 h-72 w-full">

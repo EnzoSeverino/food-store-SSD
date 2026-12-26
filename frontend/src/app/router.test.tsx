@@ -160,10 +160,12 @@ function renderAt(path: string) {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 const roleRoutePaths = NAV_GROUPS.flatMap((group) => group.items)
@@ -181,18 +183,23 @@ describe('router tree', () => {
     expect(routes[0].children?.map((route) => route.path)).toContain('*')
   })
 
-  it.each(['/', '/login', '/register'])('renders %s inside the shell without a session', async (path) => {
-    const router = renderAt(path)
+  it.each(['/', '/login', '/register'])(
+    'renders %s inside the shell without a session',
+    async (path) => {
+      const router = renderAt(path)
 
-    expect(await screen.findByRole('banner')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(path)
-    expect(screen.getByRole('link', { name: /Cat/ })).toBeInTheDocument()
-  })
+      expect(await screen.findByRole('banner')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(path)
+      expect(screen.getByRole('link', { name: /Cat/ })).toBeInTheDocument()
+    },
+  )
 
   it('renders the home page at /', async () => {
     renderAt('/')
 
-    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' }),
+    ).toBeInTheDocument()
   })
 
   it('redirects /perfil to the login page without a session', async () => {
@@ -232,7 +239,9 @@ describe('role routing', () => {
     signInWith(['ADMIN'])
     renderAt('/admin/metricas')
 
-    expect(await screen.findByRole('heading', { name: 'Métricas' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Métricas' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Usuarios' })).toBeInTheDocument()
     expect(screen.getByLabelText('Desde')).toBeInTheDocument()
@@ -240,9 +249,7 @@ describe('role routing', () => {
     expect(
       await screen.findByText('No hay ventas para el período seleccionado.'),
     ).toBeInTheDocument()
-    expect(
-      screen.queryByText('La sección Métricas llega con su feature.'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText('La sección Métricas llega con su feature.')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
 
@@ -266,9 +273,7 @@ describe('role routing', () => {
 
     expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
     expect(await screen.findByText('No hay usuarios para mostrar.')).toBeInTheDocument()
-    expect(
-      screen.queryByText('La sección Usuarios llega con su feature.'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText('La sección Usuarios llega con su feature.')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
 
@@ -312,7 +317,9 @@ describe('role routing', () => {
     signInWith(['ADMIN'])
     renderAt('/gestion/stock')
 
-    expect(await screen.findByRole('heading', { name: 'Inventario y control de stock' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Inventario y control de stock' }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
   })
 
@@ -323,7 +330,9 @@ describe('role routing', () => {
     signInWith(['STOCK'])
     renderAt('/gestion/categorias')
 
-    expect(await screen.findByRole('heading', { name: 'Gestión de categorías' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Gestión de categorías' }),
+    ).toBeInTheDocument()
     expect(await screen.findByText('Bebidas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Nueva categor/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
@@ -462,9 +471,7 @@ describe('role routing', () => {
       renderAt('/pagar/15')
 
       expect(await screen.findByRole('heading', { name: 'Pagar pedido #15' })).toBeInTheDocument()
-      expect(
-        screen.queryByText('El pago del pedido llega con su feature.'),
-      ).not.toBeInTheDocument()
+      expect(screen.queryByText('El pago del pedido llega con su feature.')).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
     },
   )
@@ -475,13 +482,9 @@ describe('role routing', () => {
       signInWith([role])
       renderAt('/pagar/15/resultado')
 
-      expect(
-        await screen.findByRole('heading', { name: 'Resultado del pago' }),
-      ).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Resultado del pago' })).toBeInTheDocument()
       expect(await screen.findByRole('heading', { name: 'Pago aprobado' })).toBeInTheDocument()
-      expect(
-        screen.queryByText('El pago del pedido llega con su feature.'),
-      ).not.toBeInTheDocument()
+      expect(screen.queryByText('El pago del pedido llega con su feature.')).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Acceso denegado' })).not.toBeInTheDocument()
     },
   )
@@ -498,8 +501,3 @@ describe('role routing', () => {
     expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
   })
 })
-
-
-
-
-

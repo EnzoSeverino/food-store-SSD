@@ -29,9 +29,7 @@ export function useDialogFocusTrap({ isOpen, containerRef, onClose }: UseDialogF
     document.body.style.overflow = 'hidden'
 
     const container = containerRef.current
-    const focusables = container
-      ? container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      : []
+    const focusables = container ? container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) : []
 
     if (focusables.length > 0) {
       focusables[0].focus()

@@ -13,7 +13,7 @@ export const CATEGORIES_QUERY_KEY = queryKeys.categorias.all
 
 export const categoriesQuery = queryOptions({
   queryKey: CATEGORIES_QUERY_KEY,
-  queryFn: getCategories,
+  queryFn: ({ signal }) => getCategories({ signal }),
   staleTime: 60_000,
 })
 

@@ -12,7 +12,12 @@ function Harness() {
       <button type="button" onClick={() => setOpen(true)}>
         Abrir panel
       </button>
-      <Drawer isOpen={open} onClose={() => setOpen(false)} title="Panel lateral" closeLabel="Cerrar panel">
+      <Drawer
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title="Panel lateral"
+        closeLabel="Cerrar panel"
+      >
         <button type="button">Acción interna</button>
       </Drawer>
     </div>

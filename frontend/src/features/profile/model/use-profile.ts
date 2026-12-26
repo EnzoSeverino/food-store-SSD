@@ -6,7 +6,7 @@ export const PROFILE_QUERY_KEY = queryKeys.profile.me
 
 export const profileQuery = queryOptions({
   queryKey: PROFILE_QUERY_KEY,
-  queryFn: getMyProfile,
+  queryFn: ({ signal }) => getMyProfile({ signal }),
   staleTime: 5 * 60 * 1000,
 })
 

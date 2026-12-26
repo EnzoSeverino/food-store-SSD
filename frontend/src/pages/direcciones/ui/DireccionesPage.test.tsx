@@ -33,7 +33,9 @@ vi.mock('@/shared/api', async (importOriginal) => {
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
+  })
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -43,10 +45,12 @@ function renderAt(path: string) {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 beforeEach(() => {

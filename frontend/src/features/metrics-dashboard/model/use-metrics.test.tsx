@@ -9,16 +9,13 @@ vi.mock('@/shared/api', async (importOriginal) => {
     getMetricasResumen: vi.fn(),
     getMetricasVentas: vi.fn(),
     getMetricasProductosTop: vi.fn(),
-    getMetricasPedidosPorEstado: vi.fn(),
   }
 })
 
 import {
-  getMetricasPedidosPorEstado,
   getMetricasProductosTop,
   getMetricasResumen,
   getMetricasVentas,
-  type MetricPedidosPorEstadoResponse,
   type MetricProductosTopResponse,
   type MetricResumen,
   type MetricVentasResponse,
@@ -26,11 +23,9 @@ import {
 
 import {
   METRICAS_QUERY_KEY,
-  metricasPedidosPorEstadoQueryKey,
   metricasProductosTopQueryKey,
   metricasResumenQueryKey,
   metricasVentasQueryKey,
-  useMetricasPedidosPorEstado,
   useMetricasProductosTop,
   useMetricasResumen,
   useMetricasVentas,
@@ -39,7 +34,6 @@ import {
 const mockedResumen = vi.mocked(getMetricasResumen)
 const mockedVentas = vi.mocked(getMetricasVentas)
 const mockedRanking = vi.mocked(getMetricasProductosTop)
-const mockedDistribucion = vi.mocked(getMetricasPedidosPorEstado)
 
 const resumen: MetricResumen = {
   desde: '2026-01-01',
@@ -72,13 +66,6 @@ const ranking: MetricProductosTopResponse = {
       ingreso_total: 450,
     },
   ],
-}
-
-const distribucion: MetricPedidosPorEstadoResponse = {
-  desde: null,
-  hasta: null,
-  total: 1,
-  items: [{ estado_codigo: 'ENTREGADO', cantidad: 1 }],
 }
 
 function setup() {
@@ -115,17 +102,11 @@ describe('metrics query keys', () => {
       'productos-top',
       { ...range, top: 10 },
     ])
-    expect(metricasPedidosPorEstadoQueryKey(range)).toEqual([
-      'admin',
-      'metricas',
-      'pedidos-por-estado',
-      range,
-    ])
   })
 })
 
 describe('metrics hooks', () => {
-  it('fetches the summary with its range params and caches it under its key', async () => {
+  it('fetches the summary with its range params and forwards AbortSignal', async () => {
     const params = { desde: '2026-01-01', hasta: '2026-01-31' }
     mockedResumen.mockResolvedValue(resumen)
     const { queryClient, Wrapper } = setup()
@@ -133,12 +114,14 @@ describe('metrics hooks', () => {
     const { result } = renderHook(() => useMetricasResumen(params), { wrapper: Wrapper })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedResumen).toHaveBeenCalledWith(params)
+    expect(mockedResumen).toHaveBeenCalledWith(params, {
+      signal: expect.any(AbortSignal),
+    })
     expect(result.current.data).toEqual(resumen)
     expect(queryClient.getQueryData(metricasResumenQueryKey(params))).toEqual(resumen)
   })
 
-  it('fetches sales evolution with granularity params', async () => {
+  it('fetches sales evolution with granularity params and forwards AbortSignal', async () => {
     const params = { granularidad: 'semana' as const, desde: '2026-01-01' }
     mockedVentas.mockResolvedValue(ventas)
     const { queryClient, Wrapper } = setup()
@@ -146,12 +129,14 @@ describe('metrics hooks', () => {
     const { result } = renderHook(() => useMetricasVentas(params), { wrapper: Wrapper })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedVentas).toHaveBeenCalledWith(params)
+    expect(mockedVentas).toHaveBeenCalledWith(params, {
+      signal: expect.any(AbortSignal),
+    })
     expect(result.current.data).toEqual(ventas)
     expect(queryClient.getQueryData(metricasVentasQueryKey(params))).toEqual(ventas)
   })
 
-  it('fetches the top products ranking with the top param', async () => {
+  it('fetches the top products ranking with the top param and forwards AbortSignal', async () => {
     const params = { top: 5, hasta: '2026-01-31' }
     mockedRanking.mockResolvedValue(ranking)
     const { queryClient, Wrapper } = setup()
@@ -159,26 +144,11 @@ describe('metrics hooks', () => {
     const { result } = renderHook(() => useMetricasProductosTop(params), { wrapper: Wrapper })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedRanking).toHaveBeenCalledWith(params)
+    expect(mockedRanking).toHaveBeenCalledWith(params, {
+      signal: expect.any(AbortSignal),
+    })
     expect(result.current.data).toEqual(ranking)
     expect(queryClient.getQueryData(metricasProductosTopQueryKey(params))).toEqual(ranking)
-  })
-
-  it('fetches the orders by state distribution with range params', async () => {
-    const params = { desde: '2026-01-01' }
-    mockedDistribucion.mockResolvedValue(distribucion)
-    const { queryClient, Wrapper } = setup()
-
-    const { result } = renderHook(() => useMetricasPedidosPorEstado(params), {
-      wrapper: Wrapper,
-    })
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedDistribucion).toHaveBeenCalledWith(params)
-    expect(result.current.data).toEqual(distribucion)
-    expect(queryClient.getQueryData(metricasPedidosPorEstadoQueryKey(params))).toEqual(
-      distribucion,
-    )
   })
 
   it('does not call the API when enabled is false', () => {
@@ -189,7 +159,6 @@ describe('metrics hooks', () => {
         resumen: useMetricasResumen({ desde: '2026-01-01' }, { enabled: false }),
         ventas: useMetricasVentas({ granularidad: 'dia' }, { enabled: false }),
         ranking: useMetricasProductosTop({ top: 10 }, { enabled: false }),
-        distribucion: useMetricasPedidosPorEstado({}, { enabled: false }),
       }),
       { wrapper: Wrapper },
     )
@@ -197,11 +166,9 @@ describe('metrics hooks', () => {
     expect(result.current.resumen.fetchStatus).toBe('idle')
     expect(result.current.ventas.fetchStatus).toBe('idle')
     expect(result.current.ranking.fetchStatus).toBe('idle')
-    expect(result.current.distribucion.fetchStatus).toBe('idle')
     expect(mockedResumen).not.toHaveBeenCalled()
     expect(mockedVentas).not.toHaveBeenCalled()
     expect(mockedRanking).not.toHaveBeenCalled()
-    expect(mockedDistribucion).not.toHaveBeenCalled()
   })
 
   it('keeps previous data while refetching after params change', async () => {
@@ -226,7 +193,10 @@ describe('metrics hooks', () => {
     rerender({ params: { desde: '2026-02-01' } })
 
     await waitFor(() =>
-      expect(mockedResumen).toHaveBeenLastCalledWith({ desde: '2026-02-01' }),
+      expect(mockedResumen).toHaveBeenLastCalledWith(
+        { desde: '2026-02-01' },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     expect(result.current.data).toEqual(resumen)
     expect(result.current.isPlaceholderData).toBe(true)

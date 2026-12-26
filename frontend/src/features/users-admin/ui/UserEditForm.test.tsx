@@ -14,7 +14,10 @@ const initialValues: UserEditFormValues = {
   roles: ['CLIENT'],
 }
 
-function apiError(status: number, overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) {
+function apiError(
+  status: number,
+  overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {},
+) {
   return new ApiError({
     status,
     type: `urn:foodstore:error:test-${status}`,
@@ -127,9 +130,7 @@ describe('UserEditForm', () => {
   it('calls onCancel from the secondary action', async () => {
     const user = userEvent.setup()
     const onCancel = vi.fn()
-    render(
-      <UserEditForm initialValues={initialValues} onSubmit={vi.fn()} onCancel={onCancel} />,
-    )
+    render(<UserEditForm initialValues={initialValues} onSubmit={vi.fn()} onCancel={onCancel} />)
 
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 

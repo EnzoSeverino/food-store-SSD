@@ -153,14 +153,12 @@ describe('PerfilPage', () => {
   it('keeps the password form mounted across a second consecutive submission', async () => {
     mockedGetMyProfile.mockResolvedValue(profile)
     let resolveSecond!: () => void
-    mockedChangeMyPassword
-      .mockResolvedValueOnce(undefined)
-      .mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve) => {
-            resolveSecond = resolve
-          }),
-      )
+    mockedChangeMyPassword.mockResolvedValueOnce(undefined).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSecond = resolve
+        }),
+    )
 
     const user = userEvent.setup()
     renderPage()
@@ -236,7 +234,9 @@ describe('PerfilPage', () => {
         status: 400,
         type: 'urn:foodstore:error:bad_request',
         title: 'Bad Request',
-        errors: [{ field: 'body.current_password', message: 'La contraseña actual es incorrecta.' }],
+        errors: [
+          { field: 'body.current_password', message: 'La contraseña actual es incorrecta.' },
+        ],
       }),
     )
 
@@ -258,7 +258,12 @@ describe('PerfilPage', () => {
         status: 400,
         type: 'urn:foodstore:error:bad_request',
         title: 'Bad Request',
-        errors: [{ field: 'body.new_password', message: 'La contraseña debe tener al menos 8 caracteres.' }],
+        errors: [
+          {
+            field: 'body.new_password',
+            message: 'La contraseña debe tener al menos 8 caracteres.',
+          },
+        ],
       }),
     )
 
@@ -270,7 +275,9 @@ describe('PerfilPage', () => {
     await user.type(screen.getByLabelText('Nueva contraseña'), 'short')
     await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
 
-    expect(await screen.findByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('La contraseña debe tener al menos 8 caracteres.'),
+    ).toBeInTheDocument()
   })
 
   it('shows quick link to /direcciones only for roles with access to addresses', async () => {

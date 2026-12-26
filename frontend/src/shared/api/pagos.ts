@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, type RequestOptions } from './client'
 
 export type PagoStatus = 'pending' | 'in_process' | 'approved' | 'rejected' | 'cancelled'
 export type PaymentTypeId = 'credit_card' | 'debit_card' | 'prepaid_card'
@@ -31,7 +31,9 @@ export async function crearPago(payload: CrearPagoPayload): Promise<PagoResponse
   return data
 }
 
-export async function getPago(pedidoId: number): Promise<PagoResponse> {
-  const { data } = await api.get<PagoResponse>(`/pagos/${pedidoId}`)
+export async function getPago(pedidoId: number, options?: RequestOptions): Promise<PagoResponse> {
+  const { data } = options?.signal
+    ? await api.get<PagoResponse>(`/pagos/${pedidoId}`, { signal: options.signal })
+    : await api.get<PagoResponse>(`/pagos/${pedidoId}`)
   return data
 }

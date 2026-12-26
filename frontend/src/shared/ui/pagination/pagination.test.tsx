@@ -19,7 +19,13 @@ describe('Pagination', () => {
     expect(onPageChange).toHaveBeenCalledWith(10)
 
     rerender(
-      <Pagination total={25} skip={20} limit={10} onPageChange={onPageChange} itemLabel="pedidos" />,
+      <Pagination
+        total={25}
+        skip={20}
+        limit={10}
+        onPageChange={onPageChange}
+        itemLabel="pedidos"
+      />,
     )
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Anterior' }))

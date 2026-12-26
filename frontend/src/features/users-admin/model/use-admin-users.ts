@@ -22,7 +22,7 @@ export function adminUsersQueryKey(params: AdminUserListParams = {}) {
 export function useAdminUsers(params: AdminUserListParams = {}) {
   return useQuery<AdminUserListResponse>({
     queryKey: adminUsersQueryKey(params),
-    queryFn: () => getAdminUsers(params),
+    queryFn: ({ signal }) => getAdminUsers(params, { signal }),
     placeholderData: keepPreviousData,
   })
 }
@@ -62,8 +62,7 @@ export function useSetAdminUserStatus() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, activo }: { id: number; activo: boolean }) =>
-      setAdminUserStatus(id, activo),
+    mutationFn: ({ id, activo }: { id: number; activo: boolean }) => setAdminUserStatus(id, activo),
     onSuccess: (updated) => afterUserMutation(queryClient, updated),
   })
 }

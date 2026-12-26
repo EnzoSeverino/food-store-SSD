@@ -37,10 +37,7 @@ export function OrderStatusChart({ items }: OrderStatusChartProps) {
       </h2>
 
       {!hasData ? (
-        <EmptyState
-          className="mt-4"
-          title="No hay pedidos para el período seleccionado."
-        />
+        <EmptyState className="mt-4" title="No hay pedidos para el período seleccionado." />
       ) : (
         <>
           <div aria-hidden="true" className="mt-4 h-72 w-full">
@@ -71,10 +68,7 @@ export function OrderStatusChart({ items }: OrderStatusChartProps) {
             </ResponsiveContainer>
           </div>
 
-          <ul
-            aria-label="Pedidos por estado"
-            className="mt-4 space-y-2 text-sm text-ink-muted"
-          >
+          <ul aria-label="Pedidos por estado" className="mt-4 space-y-2 text-sm text-ink-muted">
             {items.map((item) => (
               <li key={item.estado_codigo} className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2">

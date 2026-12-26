@@ -48,11 +48,7 @@ export function TopProductsChart({ items }: TopProductsChartProps) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={items} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-                <XAxis
-                  dataKey="nombre"
-                  tick={{ fill: '#57534e', fontSize: 12 }}
-                  stroke="#d6d3d1"
-                />
+                <XAxis dataKey="nombre" tick={{ fill: '#57534e', fontSize: 12 }} stroke="#d6d3d1" />
                 <YAxis
                   allowDecimals={false}
                   tick={{ fill: '#57534e', fontSize: 12 }}

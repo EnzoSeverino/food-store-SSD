@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -118,8 +118,8 @@ describe('PagoResultadoPage', () => {
     expect(screen.getByText('Confirmado')).toBeInTheDocument()
     expect(screen.getByText('accredited')).toBeInTheDocument()
     expect(screen.getByText(price(2550))).toBeInTheDocument()
-    expect(mockedGetPago).toHaveBeenCalledWith(15)
-    expect(mockedGetPedido).toHaveBeenCalledWith(15)
+    expect(mockedGetPago).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
+    expect(mockedGetPedido).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
     expect(screen.queryByRole('link', { name: 'Reintentar pago' })).not.toBeInTheDocument()
   })
 
@@ -269,7 +269,9 @@ describe('PagoResultadoPage', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    expect(screen.getByRole('heading', { name: 'Pago pendiente de confirmación' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Pago pendiente de confirmación' }),
+    ).toBeInTheDocument()
     expect(screen.getAllByText('Pendiente')).toHaveLength(2)
 
     await act(async () => {
@@ -318,7 +320,11 @@ describe('PagoResultadoPage', () => {
       .mockReset()
       .mockResolvedValueOnce(buildPago('pending'))
       .mockRejectedValueOnce(
-        new ApiError({ status: 503, type: 'urn:foodstore:error:unavailable', title: 'Unavailable' }),
+        new ApiError({
+          status: 503,
+          type: 'urn:foodstore:error:unavailable',
+          title: 'Unavailable',
+        }),
       )
       .mockResolvedValueOnce(buildPago('approved'))
     mockedGetPedido.mockReset().mockResolvedValue(buildDetail({ estado_codigo: 'PENDIENTE' }))
@@ -328,14 +334,18 @@ describe('PagoResultadoPage', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20)
     })
-    expect(screen.getByRole('heading', { name: 'Pago pendiente de confirmación' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Pago pendiente de confirmación' }),
+    ).toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000)
       await Promise.resolve()
       await vi.advanceTimersByTimeAsync(20)
     })
-    expect(screen.getByRole('heading', { name: 'Pago pendiente de confirmación' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Pago pendiente de confirmación' }),
+    ).toBeInTheDocument()
     expect(screen.getByText(/Seguiremos intentando automáticamente/)).toBeInTheDocument()
 
     await act(async () => {

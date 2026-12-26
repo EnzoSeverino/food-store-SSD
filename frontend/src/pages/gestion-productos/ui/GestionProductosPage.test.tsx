@@ -69,7 +69,9 @@ const detail = {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
+  })
   const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
@@ -90,8 +92,15 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockedGetProducts.mockResolvedValue(listPage)
   mockedGetProduct.mockResolvedValue(detail as never)
-  mockedGetCategories.mockResolvedValue([{ id: 10, nombre: 'Pizzas', padre_id: null, subcategories: [] }])
-  mockedGetIngredients.mockResolvedValue({ items: [{ id: 20, nombre: 'Queso', es_alergeno: true }], total: 1, skip: 0, limit: 100 })
+  mockedGetCategories.mockResolvedValue([
+    { id: 10, nombre: 'Pizzas', padre_id: null, subcategories: [] },
+  ])
+  mockedGetIngredients.mockResolvedValue({
+    items: [{ id: 20, nombre: 'Queso', es_alergeno: true }],
+    total: 1,
+    skip: 0,
+    limit: 100,
+  })
 })
 
 describe('GestionProductosPage', () => {
@@ -174,7 +183,12 @@ describe('GestionProductosPage', () => {
   it('shows API error on create', async () => {
     mockedGetProducts.mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 })
     mockedCreateProduct.mockRejectedValue(
-      new ApiError({ status: 409, type: 'urn:foodstore:error:conflict', title: 'Conflict', detail: 'Duplicate' }),
+      new ApiError({
+        status: 409,
+        type: 'urn:foodstore:error:conflict',
+        title: 'Conflict',
+        detail: 'Duplicate',
+      }),
     )
     const user = userEvent.setup()
     renderPage()
@@ -193,7 +207,10 @@ describe('GestionProductosPage', () => {
   it('disables submit while edit detail is loading and on error', async () => {
     let resolveDetail: (value: never) => void = () => undefined
     mockedGetProduct.mockImplementationOnce(
-      () => new Promise((resolve) => { resolveDetail = resolve }),
+      () =>
+        new Promise((resolve) => {
+          resolveDetail = resolve
+        }),
     )
     const user = userEvent.setup()
     const { queryClient } = renderPage()
@@ -213,7 +230,9 @@ describe('GestionProductosPage', () => {
     mockedGetProduct.mockRejectedValueOnce(new Error('network'))
     await user.click(screen.getByRole('button', { name: 'Editar Pizza' }))
 
-    expect(await screen.findByText('No se pudo cargar el detalle del producto.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No se pudo cargar el detalle del producto.'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
   })
 
@@ -281,6 +300,7 @@ describe('GestionProductosPage', () => {
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 10, limit: 10 }),
+        { signal: expect.any(AbortSignal) },
       ),
     )
 
@@ -288,6 +308,7 @@ describe('GestionProductosPage', () => {
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 0, categoria: 10 }),
+        { signal: expect.any(AbortSignal) },
       ),
     )
 
@@ -295,6 +316,7 @@ describe('GestionProductosPage', () => {
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 0, categoria: 10, disponible: false }),
+        { signal: expect.any(AbortSignal) },
       ),
     )
   })

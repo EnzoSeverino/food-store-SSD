@@ -22,7 +22,9 @@ function TreeNodes({
 }: CategoryTreeProps & { depth: number }) {
   if (nodes.length === 0) return null
   return (
-    <ul className={depth === 0 ? 'space-y-2.5' : 'mt-2 ml-4 space-y-2 border-l-2 border-border pl-4'}>
+    <ul
+      className={depth === 0 ? 'space-y-2.5' : 'mt-2 ml-4 space-y-2 border-l-2 border-border pl-4'}
+    >
       {nodes.map((node) => {
         const isRoot = node.padre_id === null
         const isSelected = selectedId === node.id

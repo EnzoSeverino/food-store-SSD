@@ -1,8 +1,4 @@
-import {
-  errorMessageFor,
-  toApiError,
-  type ActualizarConfiguracionPayload,
-} from '@/shared/api'
+import { errorMessageFor, toApiError, type ActualizarConfiguracionPayload } from '@/shared/api'
 import { normalizeFieldName } from '@/shared/lib'
 
 export interface ConfigErrorView {

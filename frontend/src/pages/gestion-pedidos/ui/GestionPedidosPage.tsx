@@ -2,11 +2,7 @@ import { ClipboardList, RotateCcw, X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 
 import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
-import {
-  PedidoDetailView,
-  PedidoEstadoBadge,
-  formatOrderDate,
-} from '@/features/order-visibility'
+import { PedidoDetailView, PedidoEstadoBadge, formatOrderDate } from '@/features/order-visibility'
 import { PaymentStatusSection } from '@/features/payments'
 import { errorMessageFor, toApiError, type EstadoPedidoCodigo } from '@/shared/api'
 import { cn, ESTADO_LABELS, formatPrice } from '@/shared/lib'
@@ -256,12 +252,7 @@ export function GestionPedidosPage() {
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">
                 Detalle del pedido seleccionado
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={controller.closeDetail}
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={controller.closeDetail}>
                 <X className="size-4" aria-hidden="true" />
                 Cerrar detalle
               </Button>

@@ -38,9 +38,7 @@ function renderAt(path: string) {
 
 function signInWith(roles: Role[]) {
   act(() => {
-    useAuthStore
-      .getState()
-      .login({ accessToken: 'access-1' }, { ...user, roles })
+    useAuthStore.getState().login({ accessToken: 'access-1' }, { ...user, roles })
   })
 }
 

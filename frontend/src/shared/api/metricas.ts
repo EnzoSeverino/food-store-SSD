@@ -1,5 +1,5 @@
 import type { EstadoPedidoCodigo } from './pedidos'
-import { api } from './client'
+import { api, type RequestOptions } from './client'
 
 export type MetricGranularidad = 'dia' | 'semana' | 'mes'
 
@@ -96,9 +96,11 @@ function buildProductosTopParams(
 
 export async function getMetricasResumen(
   params: MetricRangeParams = {},
+  options?: RequestOptions,
 ): Promise<MetricResumen> {
   const { data } = await api.get<MetricResumen>('/admin/metricas/resumen', {
     params: buildRangeParams(params),
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
 
   return data
@@ -106,9 +108,11 @@ export async function getMetricasResumen(
 
 export async function getMetricasVentas(
   params: MetricVentasParams = {},
+  options?: RequestOptions,
 ): Promise<MetricVentasResponse> {
   const { data } = await api.get<MetricVentasResponse>('/admin/metricas/ventas', {
     params: buildVentasParams(params),
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
 
   return data
@@ -116,9 +120,11 @@ export async function getMetricasVentas(
 
 export async function getMetricasProductosTop(
   params: MetricProductosTopParams = {},
+  options?: RequestOptions,
 ): Promise<MetricProductosTopResponse> {
   const { data } = await api.get<MetricProductosTopResponse>('/admin/metricas/productos-top', {
     params: buildProductosTopParams(params),
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
 
   return data
@@ -126,11 +132,13 @@ export async function getMetricasProductosTop(
 
 export async function getMetricasPedidosPorEstado(
   params: MetricRangeParams = {},
+  options?: RequestOptions,
 ): Promise<MetricPedidosPorEstadoResponse> {
   const { data } = await api.get<MetricPedidosPorEstadoResponse>(
     '/admin/metricas/pedidos-por-estado',
     {
       params: buildRangeParams(params),
+      ...(options?.signal ? { signal: options.signal } : {}),
     },
   )
 

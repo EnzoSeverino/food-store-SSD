@@ -62,10 +62,7 @@ function OrderProgressBar({ estado }: { estado: EstadoPedidoCodigo }) {
                 {hasNext ? (
                   <div
                     aria-hidden="true"
-                    className={cn(
-                      'h-0.5 flex-1',
-                      isCompleted ? 'bg-success-600' : 'bg-border',
-                    )}
+                    className={cn('h-0.5 flex-1', isCompleted ? 'bg-success-600' : 'bg-border')}
                   />
                 ) : null}
               </div>

@@ -212,9 +212,7 @@ export function PerfilPage() {
 
           <Card padding="lg">
             <h2 className="font-display text-lg font-semibold text-ink">Cambiar contraseña</h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Ingresá tu contraseña actual y la nueva.
-            </p>
+            <p className="mt-1 text-sm text-ink-muted">Ingresá tu contraseña actual y la nueva.</p>
             {passwordSuccess ? (
               <Alert variant="success" className="mt-4">
                 Contraseña actualizada correctamente.

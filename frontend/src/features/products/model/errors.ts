@@ -14,7 +14,20 @@ export function mapProductError(error: unknown): ProductErrorView {
 
   const knownField = error.errors.find((entry) => {
     const field = normalizeFieldName(entry.field)
-    return ['nombre', 'descripcion', 'imagen_url', 'precio_base', 'stock_cantidad', 'cantidad', 'categoria', 'categorias', 'ingredientes', 'precio_min', 'precio_max', 'excluir_alergenos'].includes(field)
+    return [
+      'nombre',
+      'descripcion',
+      'imagen_url',
+      'precio_base',
+      'stock_cantidad',
+      'cantidad',
+      'categoria',
+      'categorias',
+      'ingredientes',
+      'precio_min',
+      'precio_max',
+      'excluir_alergenos',
+    ].includes(field)
   })
   if (knownField) {
     return { form: null, field: `${normalizeFieldName(knownField.field)}: ${knownField.message}` }

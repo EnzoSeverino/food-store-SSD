@@ -55,12 +55,9 @@ describe('products hooks', () => {
       'list',
       { skip: 0, limit: 20, busqueda: 'pizza' },
     ])
-    expect(managementProductsListQuery({ skip: 0, limit: 20, busqueda: 'pizza' }).queryKey).toEqual([
-      'productos',
-      'management',
-      'list',
-      { skip: 0, limit: 20, busqueda: 'pizza' },
-    ])
+    expect(managementProductsListQuery({ skip: 0, limit: 20, busqueda: 'pizza' }).queryKey).toEqual(
+      ['productos', 'management', 'list', { skip: 0, limit: 20, busqueda: 'pizza' }],
+    )
     expect(productDetailQuery(5).queryKey).toEqual(['productos', 'public', 'detail', 5])
     expect(managementProductDetailQuery(5, true).queryKey).toEqual([
       'productos',
@@ -77,7 +74,10 @@ describe('products hooks', () => {
     const { result } = renderHook(() => useProducts({ skip: 0, limit: 20 }), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedGetProducts).toHaveBeenCalledWith({ skip: 0, limit: 20 })
+    expect(mockedGetProducts).toHaveBeenCalledWith(
+      { skip: 0, limit: 20 },
+      { signal: expect.any(AbortSignal) },
+    )
   })
 
   it('respects enabled: false in useProducts', () => {
@@ -110,19 +110,25 @@ describe('products hooks', () => {
       () => useManagementProducts({ skip: 0, limit: 10, incluir_eliminados: true }),
       { wrapper: wrapper() },
     )
-    const { result: detailResult } = renderHook(
-      () => useManagementProduct(7, true),
-      { wrapper: wrapper() },
-    )
+    const { result: detailResult } = renderHook(() => useManagementProduct(7, true), {
+      wrapper: wrapper(),
+    })
 
     await waitFor(() => expect(listResult.current.isSuccess).toBe(true))
     await waitFor(() => expect(detailResult.current.isSuccess).toBe(true))
-    expect(mockedGetManagementProducts).toHaveBeenCalledWith({
-      skip: 0,
-      limit: 10,
-      incluir_eliminados: true,
-    })
-    expect(mockedGetManagementProduct).toHaveBeenCalledWith(7, { incluir_eliminados: true })
+    expect(mockedGetManagementProducts).toHaveBeenCalledWith(
+      {
+        skip: 0,
+        limit: 10,
+        incluir_eliminados: true,
+      },
+      { signal: expect.any(AbortSignal) },
+    )
+    expect(mockedGetManagementProduct).toHaveBeenCalledWith(
+      7,
+      { incluir_eliminados: true },
+      { signal: expect.any(AbortSignal) },
+    )
     expect(mockedGetProducts).not.toHaveBeenCalled()
   })
 })

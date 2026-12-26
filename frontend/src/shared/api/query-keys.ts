@@ -1,8 +1,4 @@
-import type {
-  MetricProductosTopParams,
-  MetricRangeParams,
-  MetricVentasParams,
-} from './metricas'
+import type { MetricProductosTopParams, MetricRangeParams, MetricVentasParams } from './metricas'
 import type { PedidoListParams } from './pedidos'
 import type { ProductListParams } from './productos'
 import type { AdminUserListParams } from './usuarios-admin'
@@ -12,8 +8,7 @@ export const queryKeys = {
     all: ['productos'] as const,
     public: {
       all: ['productos', 'public'] as const,
-      list: (params: ProductListParams = {}) =>
-        ['productos', 'public', 'list', params] as const,
+      list: (params: ProductListParams = {}) => ['productos', 'public', 'list', params] as const,
       detail: (id: number) => ['productos', 'public', 'detail', id] as const,
     },
     management: {
@@ -56,15 +51,13 @@ export const queryKeys = {
   admin: {
     usuarios: {
       all: ['admin', 'usuarios'] as const,
-      list: (params: AdminUserListParams = {}) =>
-        ['admin', 'usuarios', 'list', params] as const,
+      list: (params: AdminUserListParams = {}) => ['admin', 'usuarios', 'list', params] as const,
     },
     metricas: {
       all: ['admin', 'metricas'] as const,
       resumen: (params: MetricRangeParams = {}) =>
         ['admin', 'metricas', 'resumen', params] as const,
-      ventas: (params: MetricVentasParams = {}) =>
-        ['admin', 'metricas', 'ventas', params] as const,
+      ventas: (params: MetricVentasParams = {}) => ['admin', 'metricas', 'ventas', params] as const,
       productosTop: (params: MetricProductosTopParams = {}) =>
         ['admin', 'metricas', 'productos-top', params] as const,
       pedidosPorEstado: (params: MetricRangeParams = {}) =>

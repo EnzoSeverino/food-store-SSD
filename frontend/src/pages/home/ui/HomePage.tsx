@@ -86,6 +86,7 @@ function ProductCard({ product, canUseCart, isAdding, onQuickAdd }: ProductCardP
 function CatalogSkeleton() {
   return (
     <div
+      role="status"
       className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
       aria-label="Cargando productos"
     >

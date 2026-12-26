@@ -159,7 +159,10 @@ describe('useLogout', () => {
 
   it('calls /auth/logout without body and clears store, confirmation storage and drawers', async () => {
     startSession()
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, JSON.stringify({ pedidoId: 12, userId: 7 }))
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 12, userId: 7 }),
+    )
     useUiStore.getState().openCartDrawer()
     useUiStore.getState().setSidebarOpen(true)
     mockedLogout.mockResolvedValue(undefined)
@@ -228,7 +231,10 @@ describe('query cache reset on session change', () => {
   it('does not let a new login inherit data or confirmation storage from the previous session', async () => {
     mockedLogin.mockResolvedValue(tokens)
     mockedMe.mockResolvedValue(apiUser)
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, JSON.stringify({ pedidoId: 99, userId: 1 }))
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 99, userId: 1 }),
+    )
     const { result, queryClient } = hookWithCache(() => useLogin())
     queryClient.setQueryData(['perfil'], { id: 1, nombre: 'Anterior' })
 

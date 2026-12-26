@@ -90,10 +90,7 @@ export function AppShell({
 
   if (resolvedVariant === 'sidebar' && showSession) {
     return (
-      <div
-        data-shell-variant="sidebar"
-        className="flex min-h-screen bg-canvas text-ink"
-      >
+      <div data-shell-variant="sidebar" className="flex min-h-screen bg-canvas text-ink">
         <SidebarNav
           variant="sidebar"
           groups={groups}
@@ -115,11 +112,7 @@ export function AppShell({
 
             <div className="flex items-center gap-2 sm:gap-3">
               {cartButton}
-              <UserMenu
-                user={user}
-                onLogout={onLogout}
-                onNavigate={() => onCloseSidebar?.()}
-              />
+              <UserMenu user={user} onLogout={onLogout} onNavigate={() => onCloseSidebar?.()} />
             </div>
           </header>
 
@@ -132,10 +125,7 @@ export function AppShell({
   }
 
   return (
-    <div
-      data-shell-variant="topbar"
-      className="flex min-h-screen flex-col bg-canvas text-ink"
-    >
+    <div data-shell-variant="topbar" className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="sticky top-0 z-30 border-b border-border bg-surface">
         <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8">
           <Link
@@ -154,11 +144,7 @@ export function AppShell({
             <>
               <div className="flex items-center gap-2 sm:gap-3 md:order-3">
                 {cartButton}
-                <UserMenu
-                  user={user}
-                  onLogout={onLogout}
-                  onNavigate={() => onCloseSidebar?.()}
-                />
+                <UserMenu user={user} onLogout={onLogout} onNavigate={() => onCloseSidebar?.()} />
                 {mobileMenuButton}
               </div>
 
@@ -170,7 +156,10 @@ export function AppShell({
               />
             </>
           ) : (
-            <nav aria-label="Navegación principal" className="flex items-center gap-3 sm:gap-6 text-sm">
+            <nav
+              aria-label="Navegación principal"
+              className="flex items-center gap-3 sm:gap-6 text-sm"
+            >
               <NavLink
                 to="/"
                 end

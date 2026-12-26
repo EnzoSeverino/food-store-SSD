@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  LEGACY_UI_STORAGE_KEY,
-  purgeLegacyUiStorage,
-  useUiStore,
-} from '@/shared/stores/ui-store'
+import { LEGACY_UI_STORAGE_KEY, purgeLegacyUiStorage, useUiStore } from '@/shared/stores/ui-store'
 import { resetStores } from '@/test/reset-stores'
 
 const initialState = useUiStore.getInitialState()

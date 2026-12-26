@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, type RequestOptions } from './client'
 import type { PagoResponse } from './pagos'
 
 export interface PedidoItemPayload {
@@ -84,12 +84,7 @@ export interface ValidacionPedidoResponse {
 }
 
 export type EstadoPedidoCodigo =
-  | 'PENDIENTE'
-  | 'CONFIRMADO'
-  | 'EN_PREP'
-  | 'EN_CAMINO'
-  | 'ENTREGADO'
-  | 'CANCELADO'
+  'PENDIENTE' | 'CONFIRMADO' | 'EN_PREP' | 'EN_CAMINO' | 'ENTREGADO' | 'CANCELADO'
 
 export interface HistorialEstadoPedido {
   id: number
@@ -178,23 +173,43 @@ export async function crearPedido(payload: CrearPedidoPayload): Promise<PedidoCr
   return data
 }
 
-export async function validarPedido(payload: ValidarPedidoPayload): Promise<ValidacionPedidoResponse> {
+export async function validarPedido(
+  payload: ValidarPedidoPayload,
+): Promise<ValidacionPedidoResponse> {
   const { data } = await api.post<ValidacionPedidoResponse>('/pedidos/validar', payload)
   return data
 }
 
-export async function getPedidos(params?: PedidoListParams): Promise<PedidoListResponse> {
-  const { data } = await api.get<PedidoListResponse>('/pedidos', { params })
+export async function getPedidos(
+  params?: PedidoListParams,
+  options?: RequestOptions,
+): Promise<PedidoListResponse> {
+  const { data } = await api.get<PedidoListResponse>('/pedidos', {
+    params,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  })
   return data
 }
 
-export async function getPedido(pedidoId: number): Promise<PedidoDetailResponse> {
-  const { data } = await api.get<PedidoDetailResponse>(`/pedidos/${pedidoId}`)
+export async function getPedido(
+  pedidoId: number,
+  options?: RequestOptions,
+): Promise<PedidoDetailResponse> {
+  const { data } = options?.signal
+    ? await api.get<PedidoDetailResponse>(`/pedidos/${pedidoId}`, { signal: options.signal })
+    : await api.get<PedidoDetailResponse>(`/pedidos/${pedidoId}`)
   return data
 }
 
-export async function obtenerHistorial(pedidoId: number): Promise<HistorialEstadoPedido[]> {
-  const { data } = await api.get<HistorialEstadoPedido[]>(`/pedidos/${pedidoId}/historial`)
+export async function obtenerHistorial(
+  pedidoId: number,
+  options?: RequestOptions,
+): Promise<HistorialEstadoPedido[]> {
+  const { data } = options?.signal
+    ? await api.get<HistorialEstadoPedido[]>(`/pedidos/${pedidoId}/historial`, {
+        signal: options.signal,
+      })
+    : await api.get<HistorialEstadoPedido[]>(`/pedidos/${pedidoId}/historial`)
   return data
 }
 

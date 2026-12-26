@@ -14,7 +14,7 @@ export const ADDRESSES_QUERY_KEY = queryKeys.direcciones.me
 
 export const addressesQuery = queryOptions({
   queryKey: ADDRESSES_QUERY_KEY,
-  queryFn: getMyAddresses,
+  queryFn: ({ signal }) => getMyAddresses({ signal }),
   staleTime: 60_000,
 })
 
@@ -35,7 +35,8 @@ export function useCreateAddress() {
 export function useUpdateAddress() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: AddressPayload }) => updateAddress(id, payload),
+    mutationFn: ({ id, payload }: { id: number; payload: AddressPayload }) =>
+      updateAddress(id, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY })
     },

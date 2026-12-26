@@ -15,7 +15,11 @@ export interface ChangePasswordFormProps {
   isSubmitting?: boolean
 }
 
-export function ChangePasswordForm({ onSubmit, error, isSubmitting = false }: ChangePasswordFormProps) {
+export function ChangePasswordForm({
+  onSubmit,
+  error,
+  isSubmitting = false,
+}: ChangePasswordFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
 

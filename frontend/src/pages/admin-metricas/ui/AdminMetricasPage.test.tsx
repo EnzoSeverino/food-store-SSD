@@ -102,19 +102,25 @@ describe('AdminMetricasPage', () => {
     expect(screen.getByLabelText('Hasta')).toHaveValue(expectedRange.hasta)
     expect(screen.getByLabelText('Granularidad')).toHaveValue('dia')
 
-    await waitFor(() => expect(mockedResumen).toHaveBeenCalledWith(expectedRange))
-    expect(mockedVentas).toHaveBeenCalledWith({ ...expectedRange, granularidad: 'dia' })
-    expect(mockedRanking).toHaveBeenCalledWith({ ...expectedRange, top: 10 })
+    await waitFor(() =>
+      expect(mockedResumen).toHaveBeenCalledWith(expectedRange, {
+        signal: expect.any(AbortSignal),
+      }),
+    )
+    expect(mockedVentas).toHaveBeenCalledWith(
+      { ...expectedRange, granularidad: 'dia' },
+      { signal: expect.any(AbortSignal) },
+    )
+    expect(mockedRanking).toHaveBeenCalledWith(
+      { ...expectedRange, top: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
     expect(mockedDistribucion).not.toHaveBeenCalled()
 
-    expect(
-      await screen.findByText(normalizeSpaces(formatPrice(599.5))),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(normalizeSpaces(formatPrice(599.5)))).toBeInTheDocument()
 
     const salesTable = screen.getByRole('table', { name: 'Ventas por período' })
-    const salesRow = within(salesTable)
-      .getByText('05/01/2026')
-      .closest('tr') as HTMLElement
+    const salesRow = within(salesTable).getByText('05/01/2026').closest('tr') as HTMLElement
     expect(within(salesRow).getByText(normalizeSpaces(formatPrice(150)))).toBeInTheDocument()
     expect(within(salesRow).getByText('2')).toBeInTheDocument()
 
@@ -124,13 +130,9 @@ describe('AdminMetricasPage', () => {
     expect(within(productRow).getByText(normalizeSpaces(formatPrice(450)))).toBeInTheDocument()
 
     const statusList = screen.getByRole('list', { name: 'Pedidos por estado' })
-    const pendienteItem = within(statusList)
-      .getByText('Pendiente')
-      .closest('li') as HTMLElement
+    const pendienteItem = within(statusList).getByText('Pendiente').closest('li') as HTMLElement
     expect(within(pendienteItem).getByText('2')).toBeInTheDocument()
-    const entregadoItem = within(statusList)
-      .getByText('Entregado')
-      .closest('li') as HTMLElement
+    const entregadoItem = within(statusList).getByText('Entregado').closest('li') as HTMLElement
     expect(within(entregadoItem).getByText('1')).toBeInTheDocument()
   })
 
@@ -150,31 +152,43 @@ describe('AdminMetricasPage', () => {
     })
 
     await waitFor(() =>
-      expect(mockedResumen).toHaveBeenLastCalledWith({
+      expect(mockedResumen).toHaveBeenLastCalledWith(
+        {
+          desde: '2026-01-01',
+          hasta: expectedRange.hasta,
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+    expect(mockedVentas).toHaveBeenLastCalledWith(
+      {
         desde: '2026-01-01',
         hasta: expectedRange.hasta,
-      }),
+        granularidad: 'dia',
+      },
+      { signal: expect.any(AbortSignal) },
     )
-    expect(mockedVentas).toHaveBeenLastCalledWith({
-      desde: '2026-01-01',
-      hasta: expectedRange.hasta,
-      granularidad: 'dia',
-    })
-    expect(mockedRanking).toHaveBeenLastCalledWith({
-      desde: '2026-01-01',
-      hasta: expectedRange.hasta,
-      top: 10,
-    })
+    expect(mockedRanking).toHaveBeenLastCalledWith(
+      {
+        desde: '2026-01-01',
+        hasta: expectedRange.hasta,
+        top: 10,
+      },
+      { signal: expect.any(AbortSignal) },
+    )
     expect(mockedDistribucion).not.toHaveBeenCalled()
 
     await user.selectOptions(screen.getByLabelText('Granularidad'), 'semana')
 
     await waitFor(() =>
-      expect(mockedVentas).toHaveBeenLastCalledWith({
-        desde: '2026-01-01',
-        hasta: expectedRange.hasta,
-        granularidad: 'semana',
-      }),
+      expect(mockedVentas).toHaveBeenLastCalledWith(
+        {
+          desde: '2026-01-01',
+          hasta: expectedRange.hasta,
+          granularidad: 'semana',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
@@ -193,9 +207,7 @@ describe('AdminMetricasPage', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(INVALID_RANGE_MESSAGE)
-    expect(
-      screen.queryByText(normalizeSpaces(formatPrice(599.5))),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText(normalizeSpaces(formatPrice(599.5)))).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
     expect(mockedResumen).toHaveBeenCalledTimes(1)
@@ -248,9 +260,7 @@ describe('AdminMetricasPage', () => {
     expect(
       screen.getByText('No hay productos vendidos en el período seleccionado.'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('No hay pedidos para el período seleccionado.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No hay pedidos para el período seleccionado.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Pedidos por estado' })).not.toBeInTheDocument()
   })
@@ -287,12 +297,20 @@ describe('AdminMetricasPage', () => {
     expect(btn30d).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByLabelText('Desde')).toHaveValue(expected7d.desde)
     expect(screen.getByLabelText('Hasta')).toHaveValue(expected7d.hasta)
-    await waitFor(() => expect(mockedResumen).toHaveBeenLastCalledWith(expected7d))
+    await waitFor(() =>
+      expect(mockedResumen).toHaveBeenLastCalledWith(expected7d, {
+        signal: expect.any(AbortSignal),
+      }),
+    )
 
     await user.click(btnMonth)
     expect(btnMonth).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Desde')).toHaveValue(expectedMonth.desde)
     expect(screen.getByLabelText('Hasta')).toHaveValue(expectedMonth.hasta)
-    await waitFor(() => expect(mockedResumen).toHaveBeenLastCalledWith(expectedMonth))
+    await waitFor(() =>
+      expect(mockedResumen).toHaveBeenLastCalledWith(expectedMonth, {
+        signal: expect.any(AbortSignal),
+      }),
+    )
   })
 })

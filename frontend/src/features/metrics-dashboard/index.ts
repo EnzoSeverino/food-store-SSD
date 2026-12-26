@@ -1,10 +1,8 @@
 export {
   METRICAS_QUERY_KEY,
-  metricasPedidosPorEstadoQueryKey,
   metricasProductosTopQueryKey,
   metricasResumenQueryKey,
   metricasVentasQueryKey,
-  useMetricasPedidosPorEstado,
   useMetricasProductosTop,
   useMetricasResumen,
   useMetricasVentas,

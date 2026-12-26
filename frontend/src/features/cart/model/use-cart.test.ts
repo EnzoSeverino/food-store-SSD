@@ -43,9 +43,7 @@ describe('cart hooks and bound line actions', () => {
 
     expect(useCartStore.getState().items).toHaveLength(2)
     expect(useCartStore.getState().getItem(pizza.id)?.cantidad).toBe(1)
-    expect(
-      useCartStore.getState().getItem(pizza.id, { exclusiones: [4] })?.cantidad,
-    ).toBe(5)
+    expect(useCartStore.getState().getItem(pizza.id, { exclusiones: [4] })?.cantidad).toBe(5)
 
     act(() => {
       removeLine(plainLine)

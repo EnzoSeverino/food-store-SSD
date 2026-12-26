@@ -10,7 +10,6 @@ import {
   getConfiguracion,
   updateConfiguracion,
   type ConfiguracionItem,
-  type ConfiguracionResponse,
 } from '@/shared/api'
 
 import { AdminConfiguracionPage, CONFIG_SAVED_MESSAGE } from './AdminConfiguracionPage'
@@ -311,8 +310,6 @@ describe('AdminConfiguracionPage', () => {
     mockedGetConfiguracion.mockResolvedValueOnce({ items: refreshedItems })
     await queryClient.invalidateQueries({ queryKey: ['admin', 'configuracion'] })
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('Zona de entrega')).toHaveValue('Rosario'),
-    )
+    await waitFor(() => expect(screen.getByLabelText('Zona de entrega')).toHaveValue('Rosario'))
   })
 })

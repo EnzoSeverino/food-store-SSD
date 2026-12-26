@@ -1,11 +1,7 @@
 import { useEffect } from 'react'
 
 import { me, refresh } from '@/shared/api'
-import {
-  purgeLegacyAuthStorage,
-  toAuthUser,
-  useAuthStore,
-} from '@/shared/stores/auth-store'
+import { purgeLegacyAuthStorage, toAuthUser, useAuthStore } from '@/shared/stores/auth-store'
 
 let inflightHydration: Promise<void> | null = null
 

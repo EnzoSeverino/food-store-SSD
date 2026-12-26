@@ -1,12 +1,7 @@
 import { initMercadoPago } from '@mercadopago/sdk-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  errorMessageFor,
-  toApiError,
-  type PagoResponse,
-  type PaymentTypeId,
-} from '@/shared/api'
+import { errorMessageFor, toApiError, type PagoResponse, type PaymentTypeId } from '@/shared/api'
 import { getMpPublicKey } from '@/shared/config/env'
 
 import { useCrearPago } from './use-payments'
@@ -19,11 +14,7 @@ export interface BrickFormData {
   issuer_id?: string
 }
 
-const VALID_PAYMENT_TYPES = new Set<PaymentTypeId>([
-  'credit_card',
-  'debit_card',
-  'prepaid_card',
-])
+const VALID_PAYMENT_TYPES = new Set<PaymentTypeId>(['credit_card', 'debit_card', 'prepaid_card'])
 
 function isValidPaymentTypeId(value: string | undefined): value is PaymentTypeId {
   return value !== undefined && VALID_PAYMENT_TYPES.has(value as PaymentTypeId)

@@ -53,7 +53,12 @@ export const NAV_GROUPS: NavGroup[] = [
         roles: STOCK_ROLES,
       },
       { id: 'stock', label: 'Stock', path: '/gestion/stock', roles: STOCK_ROLES },
-      { id: 'panel-pedidos', label: 'Panel de Pedidos', path: '/gestion/pedidos', roles: PEDIDOS_ROLES },
+      {
+        id: 'panel-pedidos',
+        label: 'Panel de Pedidos',
+        path: '/gestion/pedidos',
+        roles: PEDIDOS_ROLES,
+      },
     ],
   },
   {

@@ -38,10 +38,7 @@ export function Drawer({
 
   return createPortal(
     <div
-      className={cn(
-        'fixed inset-0 z-40 flex',
-        side === 'right' ? 'justify-end' : 'justify-start',
-      )}
+      className={cn('fixed inset-0 z-40 flex', side === 'right' ? 'justify-end' : 'justify-start')}
     >
       <div
         data-drawer-backdrop=""

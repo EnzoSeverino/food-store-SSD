@@ -1,4 +1,4 @@
-﻿import { api } from './client'
+﻿import { api, type RequestOptions } from './client'
 
 export interface ProductCategoryLinkPayload {
   categoria_id: number
@@ -124,24 +124,34 @@ export interface ProductStockPayload {
 
 export async function getProducts<T = PublicProductSummary>(
   params?: ProductListParams,
+  options?: RequestOptions,
 ): Promise<ProductListResponse<T>> {
-  const { data } = await api.get<ProductListResponse<T>>('/productos', { params })
+  const { data } = await api.get<ProductListResponse<T>>('/productos', {
+    params,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  })
   return data
 }
 
 export async function getProduct<T = PublicProductDetail>(
   id: number,
   params?: { incluir_eliminados?: boolean },
+  options?: RequestOptions,
 ): Promise<T> {
-  const { data } = await api.get<T>(`/productos/${id}`, { params })
+  const { data } = await api.get<T>(`/productos/${id}`, {
+    params,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  })
   return data
 }
 
 export async function getManagementProducts(
   params?: ProductListParams,
+  options?: RequestOptions,
 ): Promise<ManagementProductListResponse> {
   const { data } = await api.get<ManagementProductListResponse>('/gestion/productos', {
     params,
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
   return data
 }
@@ -149,19 +159,25 @@ export async function getManagementProducts(
 export async function getManagementProduct(
   id: number,
   params?: { incluir_eliminados?: boolean },
+  options?: RequestOptions,
 ): Promise<ManagementProductDetail> {
   const { data } = await api.get<ManagementProductDetail>(`/gestion/productos/${id}`, {
     params,
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
   return data
 }
 
-export async function getCatalogAllergens(): Promise<CatalogAllergen[]> {
-  const { data } = await api.get<CatalogAllergen[]>('/productos/alergenos')
+export async function getCatalogAllergens(options?: RequestOptions): Promise<CatalogAllergen[]> {
+  const { data } = options?.signal
+    ? await api.get<CatalogAllergen[]>('/productos/alergenos', { signal: options.signal })
+    : await api.get<CatalogAllergen[]>('/productos/alergenos')
   return data
 }
 
-export async function createProduct(payload: ProductCreatePayload): Promise<ManagementProductDetail> {
+export async function createProduct(
+  payload: ProductCreatePayload,
+): Promise<ManagementProductDetail> {
   const { data } = await api.post<ManagementProductDetail>('/productos', payload)
   return data
 }
@@ -198,7 +214,10 @@ export async function updateProductAvailability(
   id: number,
   payload: ProductAvailabilityPayload,
 ): Promise<ManagementProductDetail> {
-  const { data } = await api.patch<ManagementProductDetail>(`/productos/${id}/disponibilidad`, payload)
+  const { data } = await api.patch<ManagementProductDetail>(
+    `/productos/${id}/disponibilidad`,
+    payload,
+  )
   return data
 }
 

@@ -1,12 +1,4 @@
-import {
-  Banknote,
-  Clock,
-  CreditCard,
-  Landmark,
-  Lock,
-  MapPin,
-  UtensilsCrossed,
-} from 'lucide-react'
+import { Banknote, Clock, CreditCard, Landmark, Lock, MapPin, UtensilsCrossed } from 'lucide-react'
 
 import type { Address, ValidacionPedidoResponse } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
@@ -86,10 +78,7 @@ export function SummaryStep({
               const key = `${item.productoId}|${exclusiones.join(',')}|${item.personalizacion?.nota ?? ''}`
 
               return (
-                <li
-                  key={key}
-                  className="rounded-xl border border-border bg-surface p-4 shadow-xs"
-                >
+                <li key={key} className="rounded-xl border border-border bg-surface p-4 shadow-xs">
                   <div className="flex items-start gap-4">
                     {item.producto.imagenUrl ? (
                       <img

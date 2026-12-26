@@ -47,8 +47,7 @@ export function useCheckoutController() {
   const [rehydrateError, setRehydrateError] = useState<string | null>(null)
   const justCreatedRef = useRef(false)
 
-  const confirmationDetailId =
-    pedido === null && items.length === 0 ? storedPedidoId : null
+  const confirmationDetailId = pedido === null && items.length === 0 ? storedPedidoId : null
   const detailQuery = usePedidoDetail(confirmationDetailId)
 
   useEffect(() => {

@@ -80,7 +80,8 @@ export function AddressStep({
     )
   }
 
-  const selectedValid = selectedId !== null && addresses.some((address) => address.id === selectedId)
+  const selectedValid =
+    selectedId !== null && addresses.some((address) => address.id === selectedId)
 
   return (
     <div>

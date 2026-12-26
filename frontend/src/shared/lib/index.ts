@@ -18,6 +18,7 @@ export {
   type ClearSessionStateOptions,
 } from './session-cleanup'
 export { useDebouncedValue } from './use-debounced-value'
+export { usePaginatedSkip } from './use-paginated-skip'
 export {
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,

@@ -157,10 +157,12 @@ function renderAt(path = '/checkout') {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 async function goToSummary(actor: ReturnType<typeof userEvent.setup>) {
@@ -247,9 +249,7 @@ describe('Checkout wizard flow', () => {
     expect(await screen.findByRole('heading', { name: 'Resumen del pedido' })).toBeInTheDocument()
     await waitFor(() => expect(mockedValidarPedido).toHaveBeenCalledTimes(1))
     expect(mockedValidarPedido).toHaveBeenCalledWith({
-      items: [
-        { producto_id: 1, cantidad: 2, exclusiones: [], precio_unitario: 12.5 },
-      ],
+      items: [{ producto_id: 1, cantidad: 2, exclusiones: [], precio_unitario: 12.5 }],
     })
     expect(screen.getByText(/Av\. Siempre Viva 742, 2B/)).toBeInTheDocument()
     expect(screen.getByText('Efectivo')).toBeInTheDocument()
@@ -266,7 +266,9 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.type(screen.getByLabelText('Notas del pedido (opcional)'), 'Tocar timbre')
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
 
@@ -294,7 +296,9 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
     expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe(
@@ -306,7 +310,7 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     expect(await screen.findByRole('heading', { name: 'Pedido confirmado' })).toBeInTheDocument()
-    expect(mockedGetPedido).toHaveBeenCalledWith(42)
+    expect(mockedGetPedido).toHaveBeenCalledWith(42, { signal: expect.any(AbortSignal) })
     expect(screen.getByText('Pedido #42')).toBeInTheDocument()
     expect(screen.getByText('Confirmado')).toBeInTheDocument()
     expect(screen.queryByText('PENDIENTE - Esperando pago')).not.toBeInTheDocument()
@@ -388,7 +392,7 @@ describe('Checkout wizard flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Recurso no encontrado')
     expect(screen.getByText('Tu carrito está vacío.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Pedido confirmado' })).not.toBeInTheDocument()
-    expect(mockedGetPedido).toHaveBeenCalledWith(42)
+    expect(mockedGetPedido).toHaveBeenCalledWith(42, { signal: expect.any(AbortSignal) })
     await waitFor(() =>
       expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull(),
     )
@@ -409,7 +413,9 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -427,7 +433,9 @@ describe('Checkout wizard flow', () => {
     const router = renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
 
@@ -444,7 +452,9 @@ describe('Checkout wizard flow', () => {
     const router = renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
 
@@ -452,7 +462,7 @@ describe('Checkout wizard flow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Pedido #42' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/pedidos/42')
-    expect(mockedGetPedido).toHaveBeenCalledWith(42)
+    expect(mockedGetPedido).toHaveBeenCalledWith(42, { signal: expect.any(AbortSignal) })
     expect(
       screen.queryByText('El detalle del pedido llega con su feature.'),
     ).not.toBeInTheDocument()
@@ -504,7 +514,9 @@ describe('Checkout validation problems and price drift', () => {
     })
     expect(useCartStore.getState().items.map((item) => item.productoId)).toEqual([2])
     expect(await screen.findByText('$ 55,00')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
   })
 
   it('shows the empty cart state when removing the only blocked product empties the cart', async () => {
@@ -582,7 +594,9 @@ describe('Checkout validation problems and price drift', () => {
     expect(items[0].cantidad).toBe(1)
     expect(items[1].cantidad).toBe(2)
     expect(items[1].personalizacion).toEqual({ exclusiones: [5] })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
   })
 
   it('returns to the cart without changing prices or creating an order', async () => {
@@ -659,6 +673,8 @@ describe('Checkout public configuration horario_atencion', () => {
 
     expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
   })
 })

@@ -55,9 +55,7 @@ export function metricDatePresetRange(
 
   const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   const startUtc =
-    preset === '7d'
-      ? todayUtc - 6 * DAY_MS
-      : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+    preset === '7d' ? todayUtc - 6 * DAY_MS : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
 
   return {
     desde: toUtcDateString(new Date(startUtc)),

@@ -60,10 +60,12 @@ const productsPage = {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 function normalizedText(element: HTMLElement): string {
@@ -119,6 +121,7 @@ describe('HomePage catalog', () => {
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ busqueda: 'piz', skip: 0, limit: 12 }),
+        { signal: expect.any(AbortSignal) },
       )
     })
   })
@@ -132,6 +135,7 @@ describe('HomePage catalog', () => {
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ categoria: 1, skip: 0 }),
+        { signal: expect.any(AbortSignal) },
       )
     })
 
@@ -139,6 +143,7 @@ describe('HomePage catalog', () => {
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ excluir_alergenos: '7', skip: 0 }),
+        { signal: expect.any(AbortSignal) },
       )
     })
     expect(mockedGetCatalogAllergens).toHaveBeenCalled()
@@ -172,6 +177,7 @@ describe('HomePage catalog', () => {
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ categoria: 2, skip: 0 }),
+        { signal: expect.any(AbortSignal) },
       )
     })
 
@@ -191,7 +197,9 @@ describe('HomePage catalog', () => {
     mockedGetProducts.mockRejectedValue(new Error('boom'))
     renderPage()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar los productos')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudieron cargar los productos',
+    )
   })
 
   it('does not fetch products when price range is invalid', async () => {
@@ -203,6 +211,7 @@ describe('HomePage catalog', () => {
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ precio_min: 500 }),
+        { signal: expect.any(AbortSignal) },
       ),
     )
     mockedGetProducts.mockClear()
@@ -228,6 +237,7 @@ describe('HomePage catalog', () => {
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ excluir_alergenos: '2,9', skip: 0 }),
+        { signal: expect.any(AbortSignal) },
       )
     })
   })
@@ -366,10 +376,7 @@ describe('HomePage quick add and floating cart badge', () => {
     expect(screen.queryByRole('link', { name: /Ver pedido/ })).not.toBeInTheDocument()
 
     act(() => {
-      useCartStore.getState().addItem(
-        { id: 1, nombre: 'Pizza Margarita', precio: 1200 },
-        2,
-      )
+      useCartStore.getState().addItem({ id: 1, nombre: 'Pizza Margarita', precio: 1200 }, 2)
     })
 
     const badgeLink = await screen.findByRole('link', { name: /Ver pedido/ })

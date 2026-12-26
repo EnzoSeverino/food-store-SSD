@@ -53,9 +53,10 @@ describe('CartItemRow', () => {
     expect(within(row).getByRole('spinbutton')).toHaveValue(2)
     expect(within(row).getByText('Exclusiones: 10, 11')).toBeInTheDocument()
     expect(
-      within(row).getByText((_, element) =>
-        element?.tagName === 'P' &&
-        normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00',
+      within(row).getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00',
       ),
     ).toBeInTheDocument()
   })
@@ -82,9 +83,7 @@ describe('CartItemRow', () => {
     await actor.click(screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' }))
     await actor.click(screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' }))
     expect(useCartStore.getState().items[0].cantidad).toBe(1)
-    expect(
-      screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' })).toBeDisabled()
   })
 
   it('removes the line when the quantity is set to zero', async () => {

@@ -10,10 +10,7 @@ export function RegisterPage() {
   const from = (location.state as { from?: unknown } | null)?.from
 
   return (
-    <AuthSplitLayout
-      title="Crear cuenta"
-      subtitle="Completá tus datos para empezar a comprar."
-    >
+    <AuthSplitLayout title="Crear cuenta" subtitle="Completá tus datos para empezar a comprar.">
       <RegisterForm
         onSubmit={async (values) => {
           try {

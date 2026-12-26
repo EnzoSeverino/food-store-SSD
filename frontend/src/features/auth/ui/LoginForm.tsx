@@ -95,7 +95,12 @@ export function LoginForm({ onSubmit, error, isSubmitting = false }: LoginFormPr
 
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(submitting) => (
-          <Button type="submit" size="lg" className="mt-2 w-full" loading={isSubmitting || submitting}>
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-2 w-full"
+            loading={isSubmitting || submitting}
+          >
             Iniciar sesión
           </Button>
         )}

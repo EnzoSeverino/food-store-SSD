@@ -14,9 +14,7 @@ const TREE: CategoryTreeNode[] = [
         id: 2,
         nombre: 'Hamburguesas',
         padre_id: 1,
-        subcategories: [
-          { id: 3, nombre: 'Dobles', padre_id: 2, subcategories: [] },
-        ],
+        subcategories: [{ id: 3, nombre: 'Dobles', padre_id: 2, subcategories: [] }],
       },
     ],
   },

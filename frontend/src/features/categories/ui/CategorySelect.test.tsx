@@ -28,12 +28,7 @@ describe('CategorySelect', () => {
     const onChange = vi.fn()
 
     render(
-      <CategorySelect
-        label="Categoría padre"
-        value={null}
-        onChange={onChange}
-        categories={tree}
-      />,
+      <CategorySelect label="Categoría padre" value={null} onChange={onChange} categories={tree} />,
     )
 
     const select = screen.getByLabelText('Categoría padre')

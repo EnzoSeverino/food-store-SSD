@@ -44,10 +44,7 @@ export interface CartState {
   clearCart: () => void
   totalItems: () => number
   totalPrice: () => number
-  getItem: (
-    productoId: number,
-    personalizacion?: CartCustomization | null,
-  ) => CartItem | undefined
+  getItem: (productoId: number, personalizacion?: CartCustomization | null) => CartItem | undefined
 }
 
 export const CART_STORAGE_KEY = 'food-store-cart'
@@ -248,9 +245,7 @@ export const useCartStore = create<CartState>()(
 
         set({
           items: items.map((item) =>
-            lineKeyOf(item) === key
-              ? { ...item, producto: { ...item.producto, precio } }
-              : item,
+            lineKeyOf(item) === key ? { ...item, producto: { ...item.producto, precio } } : item,
           ),
         })
       },

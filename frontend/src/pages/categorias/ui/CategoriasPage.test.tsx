@@ -71,9 +71,9 @@ describe('CategoriasPage', () => {
   })
 
   it('creates a root category', async () => {
-    mockedGetCategories.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      { id: 1, nombre: 'Bebidas', padre_id: null, subcategories: [] },
-    ])
+    mockedGetCategories
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 1, nombre: 'Bebidas', padre_id: null, subcategories: [] }])
     mockedCreateCategory.mockResolvedValue({ id: 1, nombre: 'Bebidas', padre_id: null })
 
     const user = userEvent.setup()
@@ -84,7 +84,9 @@ describe('CategoriasPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Bebidas')
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
 
-    await waitFor(() => expect(mockedCreateCategory).toHaveBeenCalledWith({ nombre: 'Bebidas', padre_id: null }))
+    await waitFor(() =>
+      expect(mockedCreateCategory).toHaveBeenCalledWith({ nombre: 'Bebidas', padre_id: null }),
+    )
     expect(await screen.findByText('Bebidas')).toBeInTheDocument()
   })
 
@@ -95,7 +97,12 @@ describe('CategoriasPage', () => {
         status: 400,
         type: 'urn:foodstore:error:validation',
         title: 'Bad Request',
-        errors: [{ field: 'body.nombre', message: 'A category with this name already exists at the same level.' }],
+        errors: [
+          {
+            field: 'body.nombre',
+            message: 'A category with this name already exists at the same level.',
+          },
+        ],
       }),
     )
 
@@ -107,7 +114,9 @@ describe('CategoriasPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Bebidas')
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
 
-    expect(await screen.findByText('A category with this name already exists at the same level.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('A category with this name already exists at the same level.'),
+    ).toBeInTheDocument()
   })
 
   it('shows conflict error when delete is blocked', async () => {
@@ -128,7 +137,11 @@ describe('CategoriasPage', () => {
     await user.click(screen.getByRole('button', { name: 'Eliminar Bebidas' }))
     await user.click(screen.getByRole('button', { name: 'Eliminar' }))
 
-    expect(await screen.findByText('Category has active child categories; reassign or remove them first.')).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'Category has active child categories; reassign or remove them first.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('shows guided empty state in side panel before selecting a category', async () => {
@@ -156,7 +169,10 @@ describe('CategoriasPage', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() =>
-      expect(mockedUpdateCategory).toHaveBeenCalledWith(1, { nombre: 'Bebidas frías', padre_id: null }),
+      expect(mockedUpdateCategory).toHaveBeenCalledWith(1, {
+        nombre: 'Bebidas frías',
+        padre_id: null,
+      }),
     )
   })
 

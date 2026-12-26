@@ -121,7 +121,9 @@ describe('OrderStateActions', () => {
   it('does not offer a manual confirmation action for PENDIENTE', () => {
     renderHarness('PENDIENTE', ['PEDIDOS'])
 
-    expect(screen.queryByRole('button', { name: /Confirmar|Iniciar preparación/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Confirmar|Iniciar preparación/ }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancelar pedido' })).toBeInTheDocument()
   })
 

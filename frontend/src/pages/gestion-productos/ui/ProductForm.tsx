@@ -80,7 +80,10 @@ export function ProductForm({
       {formError ? <Alert variant="error">{formError}</Alert> : null}
       {fieldError ? <Alert variant="error">{fieldError}</Alert> : null}
       {editDetailLoading ? (
-        <div aria-busy="true" className="space-y-2 rounded-lg border border-border bg-surface-muted/40 p-3">
+        <div
+          aria-busy="true"
+          className="space-y-2 rounded-lg border border-border bg-surface-muted/40 p-3"
+        >
           <p role="status" className="text-sm text-ink-muted">
             Cargando producto...
           </p>
@@ -238,7 +241,9 @@ export function ProductForm({
             <p className="text-sm text-ink-subtle">No hay ingredientes.</p>
           ) : null}
           {ingredientOptions.length > 0 && filteredIngredients.length === 0 ? (
-            <p className="text-sm text-ink-subtle">No hay ingredientes que coincidan con la búsqueda.</p>
+            <p className="text-sm text-ink-subtle">
+              No hay ingredientes que coincidan con la búsqueda.
+            </p>
           ) : null}
           {filteredIngredients.map((ingredient) => {
             const selected = form.ingredientes.find((i) => i.ingrediente_id === ingredient.id)

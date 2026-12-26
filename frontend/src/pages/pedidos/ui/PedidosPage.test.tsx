@@ -81,9 +81,7 @@ describe('PedidosPage', () => {
       within(row as HTMLTableRowElement).getByText(formatOrderDate('2026-12-21T12:00:00Z')),
     ).toBeInTheDocument()
     expect(within(row as HTMLTableRowElement).getByText('2')).toBeInTheDocument()
-    expect(
-      within(row as HTMLTableRowElement).getByText(price(2550)),
-    ).toBeInTheDocument()
+    expect(within(row as HTMLTableRowElement).getByText(price(2550))).toBeInTheDocument()
     expect(screen.getByText('Total: 12 pedidos')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Pedido #16' })).toHaveAttribute('href', '/pedidos/16')
   })
@@ -94,7 +92,10 @@ describe('PedidosPage', () => {
     renderPage()
 
     await screen.findByRole('link', { name: 'Pedido #15' })
-    expect(mockedGetPedidos).toHaveBeenCalledWith({ skip: 0, limit: 10 })
+    expect(mockedGetPedidos).toHaveBeenCalledWith(
+      { skip: 0, limit: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
 
     const select = screen.getByLabelText('Estado')
     expect(select).toHaveValue('')
@@ -103,21 +104,30 @@ describe('PedidosPage', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     await actor.selectOptions(select, 'CONFIRMADO')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'CONFIRMADO',
-      }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'CONFIRMADO',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     await actor.selectOptions(select, '')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
@@ -139,18 +149,24 @@ describe('PedidosPage', () => {
     expect(confirmadoTab).toHaveAttribute('aria-selected', 'true')
     expect(select).toHaveValue('CONFIRMADO')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'CONFIRMADO',
-      }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'CONFIRMADO',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     await actor.click(todosTab)
     expect(todosTab).toHaveAttribute('aria-selected', 'true')
     expect(select).toHaveValue('')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
@@ -166,14 +182,20 @@ describe('PedidosPage', () => {
 
     await actor.click(siguiente)
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     await waitFor(() => expect(screen.getByRole('button', { name: 'Anterior' })).toBeEnabled())
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
 
     await actor.click(screen.getByRole('button', { name: 'Anterior' }))
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
   })

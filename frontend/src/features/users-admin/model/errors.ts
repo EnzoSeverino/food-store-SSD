@@ -26,8 +26,7 @@ export function mapAdminUserError(error: unknown): AdminUserErrorView {
 
     for (const { field, message } of error.errors) {
       const normalized = normalizeFieldName(field)
-      const key =
-        normalized === 'roles' || normalized.startsWith('roles.') ? 'roles' : normalized
+      const key = normalized === 'roles' || normalized.startsWith('roles.') ? 'roles' : normalized
       fields[key] = message
     }
 
@@ -39,6 +38,14 @@ export function mapAdminUserError(error: unknown): AdminUserErrorView {
   }
 
   if (error.status === 409) {
+    if (error.type === 'urn:foodstore:error:duplicate-email') {
+      return { form: DUPLICATE_EMAIL_MESSAGE, fields: {} }
+    }
+
+    if (error.type === 'urn:foodstore:error:last-admin') {
+      return { form: LAST_ADMIN_MESSAGE, fields: {} }
+    }
+
     if (error.detail === 'Email already registered') {
       return { form: DUPLICATE_EMAIL_MESSAGE, fields: {} }
     }

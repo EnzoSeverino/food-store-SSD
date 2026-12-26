@@ -1,6 +1,6 @@
 import type { Role } from '@/shared/stores/auth-store'
 
-import { api } from './client'
+import { api, type RequestOptions } from './client'
 
 export interface AdminUser {
   id: number
@@ -46,9 +46,11 @@ function buildListParams(params: AdminUserListParams): Record<string, string | n
 
 export async function getAdminUsers(
   params: AdminUserListParams = {},
+  options?: RequestOptions,
 ): Promise<AdminUserListResponse> {
   const { data } = await api.get<AdminUserListResponse>('/admin/usuarios', {
     params: buildListParams(params),
+    ...(options?.signal ? { signal: options.signal } : {}),
   })
 
   return data

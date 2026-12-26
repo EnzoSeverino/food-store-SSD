@@ -30,7 +30,9 @@ const mockedApi = vi.mocked(api, true)
 
 describe('productos api', () => {
   it('lists products with filters', async () => {
-    mockedApi.get.mockResolvedValueOnce({ data: { items: [], total: 0, skip: 0, limit: 20 } } as never)
+    mockedApi.get.mockResolvedValueOnce({
+      data: { items: [], total: 0, skip: 0, limit: 20 },
+    } as never)
 
     const result = await getProducts({ skip: 0, limit: 20, categoria: 3, busqueda: 'pizza' })
 
@@ -45,7 +47,9 @@ describe('productos api', () => {
 
     const result = await getProduct(1, { incluir_eliminados: true })
 
-    expect(mockedApi.get).toHaveBeenCalledWith('/productos/1', { params: { incluir_eliminados: true } })
+    expect(mockedApi.get).toHaveBeenCalledWith('/productos/1', {
+      params: { incluir_eliminados: true },
+    })
     expect(result.id).toBe(1)
   })
 
@@ -78,8 +82,14 @@ describe('productos api', () => {
     })
     await deleteProduct(10)
 
-    expect(mockedApi.post).toHaveBeenCalledWith('/productos', expect.objectContaining({ nombre: 'Pizza' }))
-    expect(mockedApi.put).toHaveBeenCalledWith('/productos/10', expect.objectContaining({ nombre: 'Nuevo' }))
+    expect(mockedApi.post).toHaveBeenCalledWith(
+      '/productos',
+      expect.objectContaining({ nombre: 'Pizza' }),
+    )
+    expect(mockedApi.put).toHaveBeenCalledWith(
+      '/productos/10',
+      expect.objectContaining({ nombre: 'Nuevo' }),
+    )
     expect(mockedApi.delete).toHaveBeenCalledWith('/productos/10')
   })
 
@@ -88,7 +98,9 @@ describe('productos api', () => {
     mockedApi.patch.mockResolvedValue({ data: { id: 1 } } as never)
 
     await replaceProductCategories(1, { categorias: [{ categoria_id: 2, es_principal: true }] })
-    await replaceProductIngredients(1, { ingredientes: [{ ingrediente_id: 3, es_removible: false }] })
+    await replaceProductIngredients(1, {
+      ingredientes: [{ ingrediente_id: 3, es_removible: false }],
+    })
     await updateProductAvailability(1, { disponible: false })
     await updateProductStock(1, { cantidad: -1, operacion: 'incremento' })
 
@@ -98,8 +110,13 @@ describe('productos api', () => {
     expect(mockedApi.put).toHaveBeenCalledWith('/productos/1/ingredientes', {
       ingredientes: [{ ingrediente_id: 3, es_removible: false }],
     })
-    expect(mockedApi.patch).toHaveBeenCalledWith('/productos/1/disponibilidad', { disponible: false })
-    expect(mockedApi.patch).toHaveBeenCalledWith('/productos/1/stock', { cantidad: -1, operacion: 'incremento' })
+    expect(mockedApi.patch).toHaveBeenCalledWith('/productos/1/disponibilidad', {
+      disponible: false,
+    })
+    expect(mockedApi.patch).toHaveBeenCalledWith('/productos/1/stock', {
+      cantidad: -1,
+      operacion: 'incremento',
+    })
   })
 
   it('lists and gets products from dedicated management endpoints', async () => {
@@ -117,5 +134,23 @@ describe('productos api', () => {
       params: { incluir_eliminados: true },
     })
     expect(detail.stock_cantidad).toBe(3)
+  })
+
+  it('forwards AbortSignal to GET product endpoints when provided', async () => {
+    const controller = new AbortController()
+    mockedApi.get
+      .mockResolvedValueOnce({ data: { items: [], total: 0, skip: 0, limit: 12 } } as never)
+      .mockResolvedValueOnce({ data: [] } as never)
+
+    await getProducts({ skip: 0, limit: 12 }, { signal: controller.signal })
+    await getCatalogAllergens({ signal: controller.signal })
+
+    expect(mockedApi.get).toHaveBeenNthCalledWith(1, '/productos', {
+      params: { skip: 0, limit: 12 },
+      signal: controller.signal,
+    })
+    expect(mockedApi.get).toHaveBeenNthCalledWith(2, '/productos/alergenos', {
+      signal: controller.signal,
+    })
   })
 })

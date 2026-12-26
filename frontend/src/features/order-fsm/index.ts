@@ -6,7 +6,7 @@ export {
   nextStatusOptions,
 } from './model/fsm'
 export type { AdvanceAction, CanCancelOptions } from './model/fsm'
-export { orderHistoryQueryKey, useAvanzarEstado, useOrderHistory } from './model/use-order-fsm'
+export { useAvanzarEstado } from './model/use-order-fsm'
 export { useOrderStateActionsController } from './model/use-order-state-actions-controller'
 export type {
   OrderStateModalKind,

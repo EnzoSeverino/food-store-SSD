@@ -36,20 +36,14 @@ function ErrorFallbackView({
         >
           <AlertTriangle className="size-7" />
         </div>
-        <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink">
-          {title}
-        </h1>
+        <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink">{title}</h1>
         <p className="mt-2 max-w-sm text-sm text-ink-muted">{description}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button type="button" onClick={handleReload}>
             Recargar página
           </Button>
           {onReset ? (
-            <a
-              href={homeHref}
-              onClick={onReset}
-              className={buttonVariants('secondary')}
-            >
+            <a href={homeHref} onClick={onReset} className={buttonVariants('secondary')}>
               Volver al inicio
             </a>
           ) : (

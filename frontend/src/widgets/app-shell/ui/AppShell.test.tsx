@@ -29,9 +29,7 @@ function ConnectedShell({
   authenticated = true,
   onLogout = vi.fn(),
 }: Omit<RenderOptions, 'path'>) {
-  const user = authenticated
-    ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles }
-    : null
+  const user = authenticated ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles } : null
   const sidebarOpen = useUiStore((state) => state.sidebarOpen)
   const toggleSidebar = useUiStore((state) => state.toggleSidebar)
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen)
@@ -145,22 +143,25 @@ describe('AppShell role navigation', () => {
         'Configuración',
       ],
     },
-  ])('renders the $role menu in the $variant shell with a single Mi Perfil link', ({ role, variant, labels }) => {
-    renderShell({ roles: [role] })
+  ])(
+    'renders the $role menu in the $variant shell with a single Mi Perfil link',
+    ({ role, variant, labels }) => {
+      renderShell({ roles: [role] })
 
-    expect(document.querySelector(`[data-shell-variant="${variant}"]`)).toBeInTheDocument()
+      expect(document.querySelector(`[data-shell-variant="${variant}"]`)).toBeInTheDocument()
 
-    for (const label of labels) {
-      expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
-    }
+      for (const label of labels) {
+        expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
+      }
 
-    const profileLinks = screen.getAllByRole('link', { name: 'Mi Perfil' })
-    expect(profileLinks).toHaveLength(1)
-    expect(profileLinks[0]).toHaveAttribute('href', '/perfil')
+      const profileLinks = screen.getAllByRole('link', { name: 'Mi Perfil' })
+      expect(profileLinks).toHaveLength(1)
+      expect(profileLinks[0]).toHaveAttribute('href', '/perfil')
 
-    expect(screen.getByText('Ada')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-  })
+      expect(screen.getByText('Ada')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+    },
+  )
 
   it('uses the sidebar shell for mixed CLIENT + PEDIDOS roles', () => {
     renderShell({ roles: ['CLIENT', 'PEDIDOS'] })
@@ -178,10 +179,7 @@ describe('AppShell role navigation', () => {
   it('announces the active option as the current page', () => {
     renderShell({ roles: ['CLIENT'], path: '/carrito' })
 
-    expect(screen.getByRole('link', { name: 'Mi Carrito' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    expect(screen.getByRole('link', { name: 'Mi Carrito' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Mis Pedidos' })).not.toHaveAttribute('aria-current')
   })
 

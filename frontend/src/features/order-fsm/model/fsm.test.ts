@@ -66,18 +66,41 @@ describe('order fsm model', () => {
       expected: { nuevoEstado: 'CONFIRMADO', label: 'Confirmar pedido' },
     },
     { estado: 'PENDIENTE', roles: ['CLIENT'], formaPago: 'EFECTIVO', expected: null },
-    { estado: 'CONFIRMADO', roles: ['PEDIDOS'], expected: { nuevoEstado: 'EN_PREP', label: 'Iniciar preparación' } },
-    { estado: 'CONFIRMADO', roles: ['ADMIN'], expected: { nuevoEstado: 'EN_PREP', label: 'Iniciar preparación' } },
+    {
+      estado: 'CONFIRMADO',
+      roles: ['PEDIDOS'],
+      expected: { nuevoEstado: 'EN_PREP', label: 'Iniciar preparación' },
+    },
+    {
+      estado: 'CONFIRMADO',
+      roles: ['ADMIN'],
+      expected: { nuevoEstado: 'EN_PREP', label: 'Iniciar preparación' },
+    },
     { estado: 'CONFIRMADO', roles: ['CLIENT'], expected: null },
-    { estado: 'EN_PREP', roles: ['PEDIDOS'], expected: { nuevoEstado: 'EN_CAMINO', label: 'Marcar en camino' } },
-    { estado: 'EN_PREP', roles: ['ADMIN'], expected: { nuevoEstado: 'EN_CAMINO', label: 'Marcar en camino' } },
-    { estado: 'EN_CAMINO', roles: ['PEDIDOS'], expected: { nuevoEstado: 'ENTREGADO', label: 'Marcar entregado' } },
+    {
+      estado: 'EN_PREP',
+      roles: ['PEDIDOS'],
+      expected: { nuevoEstado: 'EN_CAMINO', label: 'Marcar en camino' },
+    },
+    {
+      estado: 'EN_PREP',
+      roles: ['ADMIN'],
+      expected: { nuevoEstado: 'EN_CAMINO', label: 'Marcar en camino' },
+    },
+    {
+      estado: 'EN_CAMINO',
+      roles: ['PEDIDOS'],
+      expected: { nuevoEstado: 'ENTREGADO', label: 'Marcar entregado' },
+    },
     { estado: 'EN_CAMINO', roles: ['CLIENT'], expected: null },
     { estado: 'ENTREGADO', roles: ['ADMIN'], expected: null },
     { estado: 'CANCELADO', roles: ['ADMIN'], expected: null },
-  ])('advanceActionFor($estado, $roles, $formaPago) -> $expected', ({ estado, roles, formaPago, expected }) => {
-    expect(advanceActionFor(estado, roles, formaPago)).toEqual(expected)
-  })
+  ])(
+    'advanceActionFor($estado, $roles, $formaPago) -> $expected',
+    ({ estado, roles, formaPago, expected }) => {
+      expect(advanceActionFor(estado, roles, formaPago)).toEqual(expected)
+    },
+  )
 
   it.each<{
     estado: Parameters<typeof canCancel>[0]
@@ -98,9 +121,12 @@ describe('order fsm model', () => {
     { estado: 'EN_CAMINO', roles: ['ADMIN'], expected: false },
     { estado: 'ENTREGADO', roles: ['ADMIN'], expected: false },
     { estado: 'CANCELADO', roles: ['ADMIN'], expected: false },
-  ])('canCancel($estado, $roles, isOwner=$isOwner) -> $expected', ({ estado, roles, isOwner, expected }) => {
-    expect(canCancel(estado, roles, { isOwner })).toBe(expected)
-  })
+  ])(
+    'canCancel($estado, $roles, isOwner=$isOwner) -> $expected',
+    ({ estado, roles, isOwner, expected }) => {
+      expect(canCancel(estado, roles, { isOwner })).toBe(expected)
+    },
+  )
 
   it('combines advance and cancel options per state, role and payment method', () => {
     expect(nextStatusOptions('PENDIENTE', ['PEDIDOS'])).toEqual(['CANCELADO'])

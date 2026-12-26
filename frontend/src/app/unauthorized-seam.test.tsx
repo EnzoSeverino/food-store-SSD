@@ -172,8 +172,6 @@ describe('401 seam with the installed handler', () => {
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(useAuthStore.getState().user).toBeNull()
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
-    expect(
-      await screen.findByRole('heading', { name: 'Iniciar sesión' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
 })

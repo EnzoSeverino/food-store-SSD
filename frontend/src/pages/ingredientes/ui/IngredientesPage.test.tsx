@@ -87,17 +87,22 @@ describe('IngredientesPage', () => {
     await user.selectOptions(screen.getByLabelText('Filtro'), 'true')
 
     await waitFor(() =>
-      expect(mockedGetIngredients).toHaveBeenLastCalledWith({ skip: 0, limit: 10, es_alergeno: true }),
+      expect(mockedGetIngredients).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10, es_alergeno: true },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
   it('creates an ingredient', async () => {
-    mockedGetIngredients.mockResolvedValueOnce({ items: [], total: 0, skip: 0, limit: 10 }).mockResolvedValueOnce({
-      items: [{ id: 1, nombre: 'Leche', es_alergeno: true }],
-      total: 1,
-      skip: 0,
-      limit: 10,
-    })
+    mockedGetIngredients
+      .mockResolvedValueOnce({ items: [], total: 0, skip: 0, limit: 10 })
+      .mockResolvedValueOnce({
+        items: [{ id: 1, nombre: 'Leche', es_alergeno: true }],
+        total: 1,
+        skip: 0,
+        limit: 10,
+      })
     mockedCreateIngredient.mockResolvedValue({ id: 1, nombre: 'Leche', es_alergeno: true })
 
     const user = userEvent.setup()
@@ -134,7 +139,9 @@ describe('IngredientesPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Leche')
     await user.click(screen.getByRole('button', { name: 'Crear ingrediente' }))
 
-    expect(await screen.findByText('An ingredient with this name already exists.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('An ingredient with this name already exists.'),
+    ).toBeInTheDocument()
   })
 
   it('updates an ingredient', async () => {
@@ -152,7 +159,10 @@ describe('IngredientesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() =>
-      expect(mockedUpdateIngredient).toHaveBeenCalledWith(1, { nombre: 'Leche entera', es_alergeno: true }),
+      expect(mockedUpdateIngredient).toHaveBeenCalledWith(1, {
+        nombre: 'Leche entera',
+        es_alergeno: true,
+      }),
     )
   })
 
@@ -172,5 +182,3 @@ describe('IngredientesPage', () => {
     await waitFor(() => expect(mockedDeleteIngredient).toHaveBeenCalledWith(1))
   })
 })
-
-

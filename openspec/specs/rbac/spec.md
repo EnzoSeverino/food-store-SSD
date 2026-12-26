@@ -2,44 +2,44 @@
 
 ## Purpose
 
-Define quǸ rutas exigen autenticaci��n y c��mo se autoriza el acceso segǧn los roles vigentes del usuario, para que cualquier m��dulo posterior proteja sus endpoints con el mismo mecanismo y las mismas respuestas.
+Define qué rutas exigen autenticación y cómo se autoriza el acceso según los roles vigentes del usuario, para que cualquier módulo posterior proteja sus endpoints con el mismo mecanismo y las mismas respuestas.
 
 ## Requirements
 
-### Requirement: Rutas pǧblicas sin autenticaci��n
+### Requirement: Rutas públicas sin autenticación
 
 Registro y login SHALL aceptar peticiones sin header `Authorization`. El endpoint de refresh MUST aceptar el refresh token del cuerpo sin exigir access token.
 
-#### Scenario: Registro an��nimo
+#### Scenario: Registro anónimo
 - **WHEN** un visitante sin token invoca el registro
-- **THEN** la petici��n se procesa y no responde `401` por falta de credenciales
+- **THEN** la petición se procesa y no responde `401` por falta de credenciales
 
-#### Scenario: Login an��nimo
+#### Scenario: Login anónimo
 - **WHEN** un visitante sin token invoca el login
-- **THEN** la petici��n se procesa y no responde `401` por falta de credenciales
+- **THEN** la petición se procesa y no responde `401` por falta de credenciales
 
-#### Scenario: Refresh an��nimo
-- **WHEN** un cliente sin access token env��a un refresh token vigente
-- **THEN** la petici��n se procesa y no responde `401` por falta de access token
+#### Scenario: Refresh anónimo
+- **WHEN** un cliente sin access token envía un refresh token vigente
+- **THEN** la petición se procesa y no responde `401` por falta de access token
 
-### Requirement: Autenticaci��n obligatoria en rutas protegidas
+### Requirement: Autenticación obligatoria en rutas protegidas
 
-Toda ruta protegida SHALL exigir un access token vǭlido en `Authorization: Bearer <token>` y MUST responder `401` con `WWW-Authenticate: Bearer` cuando falte, sea invǭlido o estǸ expirado.
+Toda ruta protegida SHALL exigir un access token válido en `Authorization: Bearer <token>` y MUST responder `401` con `WWW-Authenticate: Bearer` cuando falte, sea inválido o esté expirado.
 
-#### Scenario: Sin cabecera de autorizaci��n
+#### Scenario: Sin cabecera de autorización
 - **WHEN** se solicita una ruta protegida sin header `Authorization`
 - **THEN** recibe `401` con cabecera `WWW-Authenticate` de tipo Bearer
 
-#### Scenario: Token invǭlido
-- **WHEN** se solicita una ruta protegida con un token con firma invǭlida o formato incorrecto
+#### Scenario: Token inválido
+- **WHEN** se solicita una ruta protegida con un token con firma inválida o formato incorrecto
 - **THEN** recibe `401` y no se ejecuta el endpoint
 
 #### Scenario: Token expirado
-- **WHEN** se solicita una ruta protegida con un token cuya expiraci��n pas��
-- **THEN** recibe `401` con un mensaje que indica que el token expir��
+- **WHEN** se solicita una ruta protegida con un token cuya expiración pasó
+- **THEN** recibe `401` con un mensaje que indica que el token expiró
 
 #### Scenario: Usuario inexistente
-- **WHEN** se presenta un token vǭlido cuyo usuario ya no existe
+- **WHEN** se presenta un token válido cuyo usuario ya no existe
 - **THEN** recibe `401` y no se ejecuta el endpoint
 
 #### Scenario: Cuenta desactivada
@@ -58,29 +58,29 @@ Cuando una ruta declara roles permitidos y el usuario autenticado no posee ningu
 
 #### Scenario: Rol insuficiente
 - **GIVEN** un usuario autenticado con rol `CLIENT`
-- **WHEN** solicita una ruta que declara ǧnicamente el rol `ADMIN`
+- **WHEN** solicita una ruta que declara únicamente el rol `ADMIN`
 - **THEN** recibe `403` con el envelope de error
 
 #### Scenario: Rol suficiente
 - **GIVEN** un usuario autenticado con rol `ADMIN`
 - **WHEN** solicita una ruta que declara el rol `ADMIN`
-- **THEN** la petici��n se ejecuta y responde con Ǹxito
+- **THEN** la petición se ejecuta y responde con éxito
 
-#### Scenario: Usuario con mǧltiples roles
+#### Scenario: Usuario con múltiples roles
 - **GIVEN** un usuario autenticado con roles `CLIENT` y `PEDIDOS`
 - **WHEN** solicita una ruta que declara el rol `PEDIDOS`
-- **THEN** la petici��n se ejecuta y responde con Ǹxito
+- **THEN** la petición se ejecuta y responde con éxito
 
 ### Requirement: Roles evaluados contra el estado vigente
 
-La autorizaci��n SHALL resolverse con los roles actuales del usuario en la base de datos y MUST NOT confiar ǧnicamente en los roles incluidos en el token.
+La autorización SHALL resolverse con los roles actuales del usuario en la base de datos y MUST NOT confiar únicamente en los roles incluidos en el token.
 
-#### Scenario: Rol revocado despuǸs de emitir el token
-- **GIVEN** un access token emitido cuando el usuario ten��a rol `ADMIN`
+#### Scenario: Rol revocado después de emitir el token
+- **GIVEN** un access token emitido cuando el usuario tenía rol `ADMIN`
 - **WHEN** el rol `ADMIN` se revoca en la base y el usuario solicita una ruta solo para `ADMIN`
-- **THEN** recibe `403` aunque el token todav��a mencione `ADMIN`
+- **THEN** recibe `403` aunque el token todavía mencione `ADMIN`
 
-#### Scenario: Rol otorgado despuǸs de emitir el token
-- **GIVEN** un access token emitido cuando el usuario no ten��a rol `ADMIN`
+#### Scenario: Rol otorgado después de emitir el token
+- **GIVEN** un access token emitido cuando el usuario no tenía rol `ADMIN`
 - **WHEN** el rol `ADMIN` se otorga en la base y el usuario solicita una ruta solo para `ADMIN`
-- **THEN** la petici��n se ejecuta sin exigir un login nuevo
+- **THEN** la petición se ejecuta sin exigir un login nuevo

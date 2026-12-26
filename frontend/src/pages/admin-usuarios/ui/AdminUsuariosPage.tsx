@@ -101,9 +101,7 @@ export function AdminUsuariosPage() {
         ) : null}
 
         {!controller.isLoading && controller.isError ? (
-          <Alert variant="error">
-            {controller.listError ?? 'Ocurrió un error inesperado.'}
-          </Alert>
+          <Alert variant="error">{controller.listError ?? 'Ocurrió un error inesperado.'}</Alert>
         ) : null}
 
         {!controller.isLoading && !controller.isError && controller.hasData ? (

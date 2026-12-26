@@ -7,10 +7,12 @@ import { useAuthStore, type Role } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
 function startSession(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 function renderPage() {
@@ -31,7 +33,9 @@ describe('ForbiddenPage', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument()
-    expect(screen.getByText('No tenés los permisos necesarios para ver esta sección.')).toBeVisible()
+    expect(
+      screen.getByText('No tenés los permisos necesarios para ver esta sección.'),
+    ).toBeVisible()
     expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/')
   })
 

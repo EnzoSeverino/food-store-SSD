@@ -84,7 +84,8 @@ describe('navigation matrix', () => {
 
   it('declares ADMIN explicitly on every shared route', () => {
     const sharedItems = NAV_GROUPS.flatMap((group) => group.items).filter(
-      (item) => item.path !== '/admin/usuarios' &&
+      (item) =>
+        item.path !== '/admin/usuarios' &&
         item.path !== '/admin/metricas' &&
         item.path !== '/admin/configuracion',
     )

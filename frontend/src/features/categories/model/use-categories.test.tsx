@@ -55,7 +55,10 @@ describe('categories mutations invalidations', () => {
       await result.current.create.mutateAsync({ nombre: 'Pizzas', padre_id: null })
     })
     await act(async () => {
-      await result.current.update.mutateAsync({ id: 1, payload: { nombre: 'Pizzas!', padre_id: null } })
+      await result.current.update.mutateAsync({
+        id: 1,
+        payload: { nombre: 'Pizzas!', padre_id: null },
+      })
     })
     await act(async () => {
       await result.current.remove.mutateAsync(1)
@@ -64,8 +67,8 @@ describe('categories mutations invalidations', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: CATEGORIES_QUERY_KEY })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['productos'] })
     expect(
-      invalidateSpy.mock.calls.filter(([arg]) =>
-        JSON.stringify(arg?.queryKey) === JSON.stringify(['productos']),
+      invalidateSpy.mock.calls.filter(
+        ([arg]) => JSON.stringify(arg?.queryKey) === JSON.stringify(['productos']),
       ),
     ).toHaveLength(3)
   })

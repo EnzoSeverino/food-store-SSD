@@ -88,7 +88,11 @@ describe('payment query keys and polling interval', () => {
         true,
         'pending',
         'error',
-        new ApiError({ status: 503, type: 'urn:foodstore:error:unavailable', title: 'Unavailable' }),
+        new ApiError({
+          status: 503,
+          type: 'urn:foodstore:error:unavailable',
+          title: 'Unavailable',
+        }),
       ),
     ).toBe(PAYMENT_POLLING_INTERVAL_MS)
     expect(paymentRefetchInterval(true, 'pending', 'success', undefined, true)).toBe(false)
@@ -105,7 +109,7 @@ describe('usePago', () => {
     const { result } = renderHook(() => usePago(15), { wrapper })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedGetPago).toHaveBeenCalledWith(15)
+    expect(mockedGetPago).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
     expect(result.current.data).toEqual(pending)
     expect(queryClient.getQueryData(pagoQueryKey(15))).toEqual(pending)
   })
@@ -192,7 +196,11 @@ describe('usePago', () => {
     mockedGetPago
       .mockResolvedValueOnce(pagoWith('pending'))
       .mockRejectedValueOnce(
-        new ApiError({ status: 503, type: 'urn:foodstore:error:unavailable', title: 'Unavailable' }),
+        new ApiError({
+          status: 503,
+          type: 'urn:foodstore:error:unavailable',
+          title: 'Unavailable',
+        }),
       )
       .mockResolvedValueOnce(pagoWith('approved'))
     const { wrapper } = buildWrapper()

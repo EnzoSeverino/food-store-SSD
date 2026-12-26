@@ -13,8 +13,7 @@ import {
 import type { MetricGranularidad } from '@/shared/api'
 
 export const TOP_PRODUCTS = 10
-export const INVALID_RANGE_MESSAGE =
-  'La fecha desde no puede ser posterior a la fecha hasta.'
+export const INVALID_RANGE_MESSAGE = 'La fecha desde no puede ser posterior a la fecha hasta.'
 
 export function useAdminMetricasController() {
   const [referenceNow] = useState(() => new Date())
@@ -49,14 +48,8 @@ export function useAdminMetricasController() {
     { enabled: queriesEnabled },
   )
 
-  const error =
-    resumenQuery.error ??
-    ventasQuery.error ??
-    productosTopQuery.error
-  const isLoading =
-    resumenQuery.isLoading ||
-    ventasQuery.isLoading ||
-    productosTopQuery.isLoading
+  const error = resumenQuery.error ?? ventasQuery.error ?? productosTopQuery.error
+  const isLoading = resumenQuery.isLoading || ventasQuery.isLoading || productosTopQuery.isLoading
 
   return {
     desde,

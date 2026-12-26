@@ -11,7 +11,10 @@ import {
   normalizeFieldName,
 } from './errors'
 
-function apiError(status: number, overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) {
+function apiError(
+  status: number,
+  overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {},
+) {
   return new ApiError({
     status,
     type: `urn:foodstore:error:test-${status}`,
@@ -36,7 +39,9 @@ describe('mapAuthError', () => {
   })
 
   it('uses a single message for 401 without field details', () => {
-    expect(mapAuthError(apiError(401, { errors: [{ field: 'body.email', message: 'x' }] }))).toEqual({
+    expect(
+      mapAuthError(apiError(401, { errors: [{ field: 'body.email', message: 'x' }] })),
+    ).toEqual({
       form: INVALID_CREDENTIALS_MESSAGE,
       fields: {},
     })

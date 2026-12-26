@@ -13,7 +13,7 @@ import {
   type ProductCategoryLinkPayload,
   type ProductIngredientLinkPayload,
 } from '@/features/products'
-import { flattenCategoryOptions, useDebouncedValue } from '@/shared/lib'
+import { flattenCategoryOptions, useDebouncedValue, usePaginatedSkip } from '@/shared/lib'
 
 export const GESTION_PRODUCTOS_PAGE_SIZE = 10
 export const PRODUCT_INGREDIENTS_PAGE_SIZE = 100
@@ -21,9 +21,7 @@ export const PRODUCT_INGREDIENTS_PAGE_SIZE = 100
 export type AvailabilityFilter = 'all' | 'true' | 'false'
 
 export type ProductModalMode =
-  | { kind: 'create' }
-  | { kind: 'edit'; product: ManagementProductSummary }
-  | null
+  { kind: 'create' } | { kind: 'edit'; product: ManagementProductSummary } | null
 
 export interface ProductFormState {
   nombre: string
@@ -65,18 +63,25 @@ export function toProductFormState(product?: {
     precio_base: String(product.precio_base),
     stock_cantidad: String(product.stock_cantidad ?? 0),
     disponible: product.disponible,
-    categorias: (product.categorias ?? []).map((c) => ({ categoria_id: c.id, es_principal: c.es_principal })),
-    ingredientes: (product.ingredientes ?? []).map((i) => ({ ingrediente_id: i.id, es_removible: i.es_removible })),
+    categorias: (product.categorias ?? []).map((c) => ({
+      categoria_id: c.id,
+      es_principal: c.es_principal,
+    })),
+    ingredientes: (product.ingredientes ?? []).map((i) => ({
+      ingrediente_id: i.id,
+      es_removible: i.es_removible,
+    })),
   }
 }
 
 export function useGestionProductosController() {
-  const [skip, setSkip] = useState(0)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [categoriaId, setCategoriaIdState] = useState<number | null>(null)
   const [disponibilidad, setDisponibilidadState] = useState<AvailabilityFilter>('all')
   const [includeDeleted, setIncludeDeleted] = useState(false)
+  const filterKey = `${debouncedSearch}|${categoriaId ?? ''}|${disponibilidad}|${includeDeleted}`
+  const [skip, setSkip] = usePaginatedSkip(filterKey)
   const [mode, setMode] = useState<ProductModalMode>(null)
   const [form, setForm] = useState<ProductFormState>(EMPTY_PRODUCT_FORM)
   const [isFormDirty, setIsFormDirty] = useState(false)
@@ -85,10 +90,6 @@ export function useGestionProductosController() {
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ManagementProductSummary | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setSkip(0)
-  }, [debouncedSearch, categoriaId, disponibilidad, includeDeleted])
 
   const { data, isLoading, isError } = useManagementProducts({
     skip,
@@ -219,7 +220,10 @@ export function useGestionProductosController() {
     setIsFormDirty(true)
     setForm((current) => ({
       ...current,
-      categorias: current.categorias.map((c) => ({ ...c, es_principal: c.categoria_id === categoryId })),
+      categorias: current.categorias.map((c) => ({
+        ...c,
+        es_principal: c.categoria_id === categoryId,
+      })),
     }))
   }
 
@@ -228,11 +232,17 @@ export function useGestionProductosController() {
     setForm((current) => {
       const exists = current.ingredientes.find((i) => i.ingrediente_id === ingredientId)
       if (exists) {
-        return { ...current, ingredientes: current.ingredientes.filter((i) => i.ingrediente_id !== ingredientId) }
+        return {
+          ...current,
+          ingredientes: current.ingredientes.filter((i) => i.ingrediente_id !== ingredientId),
+        }
       }
       return {
         ...current,
-        ingredientes: [...current.ingredientes, { ingrediente_id: ingredientId, es_removible: true }],
+        ingredientes: [
+          ...current.ingredientes,
+          { ingrediente_id: ingredientId, es_removible: true },
+        ],
       }
     })
   }
@@ -265,7 +275,8 @@ export function useGestionProductosController() {
     if (!nombre) return setFieldError('El nombre es requerido.')
     if (!descripcion) return setFieldError('La descripción es requerida.')
     if (!imagen_url) return setFieldError('La imagen es requerida.')
-    if (!Number.isFinite(precio) || precio <= 0) return setFieldError('El precio debe ser mayor a 0.')
+    if (!Number.isFinite(precio) || precio <= 0)
+      return setFieldError('El precio debe ser mayor a 0.')
     if (mode?.kind !== 'edit' && (!Number.isInteger(stock) || stock < 0)) {
       return setFieldError('El stock debe ser un entero mayor o igual a 0.')
     }

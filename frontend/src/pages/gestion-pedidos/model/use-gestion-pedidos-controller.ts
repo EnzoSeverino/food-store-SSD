@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { usePedidoDetail, usePedidos } from '@/features/order-visibility'
 import type { EstadoPedidoCodigo, PedidoListParams } from '@/shared/api'
-import { useDebouncedValue } from '@/shared/lib'
+import { useDebouncedValue, usePaginatedSkip } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
 export const GESTION_PEDIDOS_PAGE_SIZE = 10
@@ -17,12 +17,9 @@ export function useGestionPedidosController() {
   const [hasta, setHastaState] = useState('')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
-  const [skip, setSkip] = useState(0)
+  const filterKey = `${estado}|${desde}|${hasta}|${debouncedSearch}`
+  const [skip, setSkip] = usePaginatedSkip(filterKey)
   const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null)
-
-  useEffect(() => {
-    setSkip(0)
-  }, [estado, desde, hasta, debouncedSearch])
 
   function setEstado(next: EstadoPedidoCodigo | '') {
     setEstadoState(next)

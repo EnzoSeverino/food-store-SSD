@@ -1,7 +1,14 @@
-﻿export { api, createApiClient, setErrorHandler, setUnauthorizedHandler, API_TIMEOUT_MS } from './client'
+﻿export {
+  api,
+  createApiClient,
+  setErrorHandler,
+  setUnauthorizedHandler,
+  API_TIMEOUT_MS,
+} from './client'
 export type {
   CreateApiClientOptions,
   ErrorHandler,
+  RequestOptions,
   RetryUnauthorizedHandler,
   RetryableConfig,
   UnauthorizedHandler,
@@ -35,11 +42,22 @@ export type {
   ConfiguracionTipo,
   PublicConfiguracion,
 } from './configuracion'
-export { getMyAddresses, createAddress, updateAddress, deleteAddress, setPrincipalAddress } from './addresses'
+export {
+  getMyAddresses,
+  createAddress,
+  updateAddress,
+  deleteAddress,
+  setPrincipalAddress,
+} from './addresses'
 export type { Address, AddressPayload } from './addresses'
 export { getCategories, createCategory, updateCategory, deleteCategory } from './categorias'
 export type { CategoryTreeNode, CategoryResponse, CategoryPayload } from './categorias'
-export { getIngredients, createIngredient, updateIngredient, deleteIngredient } from './ingredientes'
+export {
+  getIngredients,
+  createIngredient,
+  updateIngredient,
+  deleteIngredient,
+} from './ingredientes'
 export type { Ingredient, IngredientListResponse, IngredientPayload } from './ingredientes'
 export {
   getProducts,

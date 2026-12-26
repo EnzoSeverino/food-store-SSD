@@ -16,14 +16,14 @@ export const PUBLIC_CONFIGURACION_QUERY_KEY = queryKeys.configuracion.publica
 export function useConfiguracion() {
   return useQuery<ConfiguracionResponse>({
     queryKey: CONFIGURACION_QUERY_KEY,
-    queryFn: () => getConfiguracion(),
+    queryFn: ({ signal }) => getConfiguracion({ signal }),
   })
 }
 
 export function usePublicConfiguracion() {
   return useQuery<PublicConfiguracion>({
     queryKey: PUBLIC_CONFIGURACION_QUERY_KEY,
-    queryFn: () => getPublicConfiguracion(),
+    queryFn: ({ signal }) => getPublicConfiguracion({ signal }),
     staleTime: 5 * 60_000,
     retry: false,
   })

@@ -30,7 +30,7 @@ export interface IngredientsListParams {
 export function ingredientsQuery(params: IngredientsListParams) {
   return queryOptions({
     queryKey: queryKeys.ingredientes.list({ ...params }),
-    queryFn: () => getIngredients(params),
+    queryFn: ({ signal }) => getIngredients(params, { signal }),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })
@@ -44,7 +44,7 @@ export function useInfiniteIngredients(limit = 100) {
   return useInfiniteQuery({
     queryKey: queryKeys.ingredientes.list({ infinite: true, limit }),
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getIngredients({ skip: pageParam, limit }),
+    queryFn: ({ pageParam, signal }) => getIngredients({ skip: pageParam, limit }, { signal }),
     getNextPageParam: (lastPage) => {
       const nextSkip = lastPage.skip + lastPage.items.length
       return nextSkip < lastPage.total ? nextSkip : undefined
@@ -56,7 +56,7 @@ export function useInfiniteIngredients(limit = 100) {
 export function catalogAllergensQuery() {
   return queryOptions<CatalogAllergen[]>({
     queryKey: CATALOG_ALLERGENS_QUERY_KEY,
-    queryFn: () => getCatalogAllergens(),
+    queryFn: ({ signal }) => getCatalogAllergens({ signal }),
     staleTime: 30_000,
   })
 }

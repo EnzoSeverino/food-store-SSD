@@ -32,16 +32,10 @@ const payablePedido = {
   forma_pago_codigo: 'MERCADOPAGO',
 }
 
-function renderSection(
-  props: Partial<React.ComponentProps<typeof PaymentStatusSection>> = {},
-) {
+function renderSection(props: Partial<React.ComponentProps<typeof PaymentStatusSection>> = {}) {
   return render(
     <MemoryRouter>
-      <PaymentStatusSection
-        pedido={payablePedido}
-        pago={null}
-        {...props}
-      />
+      <PaymentStatusSection pedido={payablePedido} pago={null} {...props} />
     </MemoryRouter>,
   )
 }
@@ -51,10 +45,7 @@ describe('PaymentStatusSection', () => {
     renderSection()
 
     expect(screen.getByText('Todavía no hay intentos de pago.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Pagar ahora' })).toHaveAttribute(
-      'href',
-      '/pagar/15',
-    )
+    expect(screen.getByRole('link', { name: 'Pagar ahora' })).toHaveAttribute('href', '/pagar/15')
   })
 
   it.each(['rejected', 'cancelled'] as const)(
@@ -64,7 +55,9 @@ describe('PaymentStatusSection', () => {
         pago: buildPago(status, { mp_status_detail: 'cc_rejected_detail' }),
       })
 
-      expect(screen.getByText(status === 'rejected' ? 'Rechazado' : 'Cancelado')).toBeInTheDocument()
+      expect(
+        screen.getByText(status === 'rejected' ? 'Rechazado' : 'Cancelado'),
+      ).toBeInTheDocument()
       expect(screen.getByText('cc_rejected_detail')).toBeInTheDocument()
       expect(screen.getByText(price(2550))).toBeInTheDocument()
       const time = document.querySelector('time')
@@ -90,7 +83,9 @@ describe('PaymentStatusSection', () => {
     (status) => {
       renderSection({ pago: buildPago(status) })
 
-      expect(screen.getByText(status === 'pending' ? 'Pendiente' : 'En proceso')).toBeInTheDocument()
+      expect(
+        screen.getByText(status === 'pending' ? 'Pendiente' : 'En proceso'),
+      ).toBeInTheDocument()
       expect(screen.queryByRole('link')).not.toBeInTheDocument()
     },
   )

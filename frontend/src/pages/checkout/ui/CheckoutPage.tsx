@@ -1,12 +1,7 @@
 import { Check, ShoppingCart } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 
-import {
-  AddressStep,
-  OrderConfirmation,
-  PaymentStep,
-  SummaryStep,
-} from '@/features/checkout'
+import { AddressStep, OrderConfirmation, PaymentStep, SummaryStep } from '@/features/checkout'
 import { cn } from '@/shared/lib'
 import { Alert, Card, EmptyState, PageContainer, Skeleton, buttonVariants } from '@/shared/ui'
 
@@ -135,8 +130,7 @@ export function CheckoutPage() {
     )
   }
 
-  const wizardStep =
-    controller.paso === 'confirmacion' ? 'resumen' : controller.paso
+  const wizardStep = controller.paso === 'confirmacion' ? 'resumen' : controller.paso
 
   return (
     <PageContainer size={controller.paso === 'resumen' ? 'xl' : 'md'}>

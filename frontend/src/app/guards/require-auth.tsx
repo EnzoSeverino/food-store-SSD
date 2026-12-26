@@ -19,11 +19,7 @@ export function RequireAuth() {
 
   if (!isAuthenticated) {
     return (
-      <Navigate
-        to="/login"
-        replace
-        state={{ from: `${location.pathname}${location.search}` }}
-      />
+      <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
     )
   }
 

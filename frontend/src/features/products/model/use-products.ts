@@ -1,4 +1,11 @@
-﻿import { keepPreviousData, queryOptions, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import {
+  keepPreviousData,
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import {
   createProduct,
@@ -28,7 +35,7 @@ export interface ProductsQueryOptions {
 export function productsListQuery(params: ProductListParams = {}) {
   return queryOptions({
     queryKey: queryKeys.productos.public.list(params),
-    queryFn: () => getProducts<PublicProductSummary>(params),
+    queryFn: ({ signal }) => getProducts<PublicProductSummary>(params, { signal }),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })
@@ -39,7 +46,9 @@ export function productDetailQuery(id: number | null) {
 
   return queryOptions({
     queryKey: queryKeys.productos.public.detail(id ?? 0),
-    queryFn: isValidId ? () => getProduct<PublicProductDetail>(id) : skipToken,
+    queryFn: isValidId
+      ? ({ signal }) => getProduct<PublicProductDetail>(id, undefined, { signal })
+      : skipToken,
     staleTime: 30_000,
   })
 }
@@ -47,7 +56,7 @@ export function productDetailQuery(id: number | null) {
 export function managementProductsListQuery(params: ProductListParams = {}) {
   return queryOptions({
     queryKey: queryKeys.productos.management.list(params),
-    queryFn: () => getManagementProducts(params),
+    queryFn: ({ signal }) => getManagementProducts(params, { signal }),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })
@@ -59,7 +68,8 @@ export function managementProductDetailQuery(id: number | null, incluirEliminado
   return queryOptions({
     queryKey: queryKeys.productos.management.detail(id ?? 0, incluirEliminados),
     queryFn: isValidId
-      ? () => getManagementProduct(id, { incluir_eliminados: incluirEliminados })
+      ? ({ signal }) =>
+          getManagementProduct(id, { incluir_eliminados: incluirEliminados }, { signal })
       : skipToken,
     staleTime: 30_000,
   })
@@ -107,7 +117,8 @@ export function useCreateProduct() {
 export function useUpdateProduct() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: ProductUpdatePayload }) => updateProduct(id, payload),
+    mutationFn: ({ id, payload }: { id: number; payload: ProductUpdatePayload }) =>
+      updateProduct(id, payload),
     onSuccess: async () => {
       await invalidateProducts(queryClient)
     },

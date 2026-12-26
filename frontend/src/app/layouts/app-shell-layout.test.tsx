@@ -30,10 +30,12 @@ import { logout as logoutRequest } from '@/shared/api'
 const mockedLogout = vi.mocked(logoutRequest)
 
 function startSession(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 function renderLayout(initialPath: string) {
@@ -106,7 +108,9 @@ describe('AppShellLayout', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
-    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
@@ -119,7 +123,9 @@ describe('AppShellLayout', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
-    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' }),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
     expect(useAuthStore.getState().accessToken).toBeNull()
   })

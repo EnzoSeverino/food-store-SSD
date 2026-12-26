@@ -4,10 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  LAST_ADMIN_MESSAGE,
-  formatRegistrationDate,
-} from '@/features/users-admin'
+import { LAST_ADMIN_MESSAGE, formatRegistrationDate } from '@/features/users-admin'
 import {
   ApiError,
   getAdminUsers,
@@ -121,10 +118,9 @@ describe('AdminUsuariosPage', () => {
     expect(grace.getByText('Stock')).toBeInTheDocument()
     expect(grace.getByText('Inactivo')).toBeInTheDocument()
     expect(grace.getByText(formatRegistrationDate('2026-12-20T12:00:00Z'))).toBeInTheDocument()
-    expect(grace.getByText(formatRegistrationDate('2026-12-20T12:00:00Z')).closest('time')).toHaveAttribute(
-      'dateTime',
-      '2026-12-20T12:00:00Z',
-    )
+    expect(
+      grace.getByText(formatRegistrationDate('2026-12-20T12:00:00Z')).closest('time'),
+    ).toHaveAttribute('dateTime', '2026-12-20T12:00:00Z')
 
     const adaRow = screen.getByText('Ada Lovelace').closest('tr')
     const ada = within(adaRow as HTMLTableRowElement)
@@ -133,7 +129,10 @@ describe('AdminUsuariosPage', () => {
     expect(ada.getByText('Activo')).toBeInTheDocument()
 
     expect(screen.getByText('Total: 12 usuarios')).toBeInTheDocument()
-    expect(mockedGetAdminUsers).toHaveBeenCalledWith({ skip: 0, limit: 10 })
+    expect(mockedGetAdminUsers).toHaveBeenCalledWith(
+      { skip: 0, limit: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
   })
 
   it('sends debounced search and role filters and resets pagination to the first page', async () => {
@@ -144,27 +143,36 @@ describe('AdminUsuariosPage', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() =>
-      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     await actor.selectOptions(screen.getByLabelText('Rol'), 'STOCK')
     await waitFor(() =>
-      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        rol: 'STOCK',
-      }),
+      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          rol: 'STOCK',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     await actor.type(screen.getByLabelText('Buscar usuario'), '  Ada  ')
     await waitFor(
       () =>
-        expect(mockedGetAdminUsers).toHaveBeenLastCalledWith({
-          skip: 0,
-          limit: 10,
-          rol: 'STOCK',
-          busqueda: 'Ada',
-        }),
+        expect(mockedGetAdminUsers).toHaveBeenLastCalledWith(
+          {
+            skip: 0,
+            limit: 10,
+            rol: 'STOCK',
+            busqueda: 'Ada',
+          },
+          { signal: expect.any(AbortSignal) },
+        ),
       { timeout: 2000 },
     )
   })
@@ -182,14 +190,20 @@ describe('AdminUsuariosPage', () => {
 
     await actor.click(siguiente)
     await waitFor(() =>
-      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     await waitFor(() => expect(screen.getByRole('button', { name: 'Anterior' })).toBeEnabled())
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
 
     await actor.click(screen.getByRole('button', { name: 'Anterior' }))
     await waitFor(() =>
-      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetAdminUsers).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled())
   })

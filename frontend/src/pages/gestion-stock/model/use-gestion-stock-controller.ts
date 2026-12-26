@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import {
   mapProductError,
@@ -7,7 +7,7 @@ import {
   useUpdateProductStock,
   type ManagementProductSummary,
 } from '@/features/products'
-import { useDebouncedValue } from '@/shared/lib'
+import { useDebouncedValue, usePaginatedSkip } from '@/shared/lib'
 
 export const GESTION_STOCK_PAGE_SIZE = 10
 
@@ -15,19 +15,16 @@ export type StockMode = 'incremento' | 'absoluto'
 export type StockAvailabilityFilter = 'all' | 'true' | 'false'
 
 export function useGestionStockController() {
-  const [skip, setSkip] = useState(0)
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [disponibilidad, setDisponibilidadState] = useState<StockAvailabilityFilter>('all')
   const [includeDeleted, setIncludeDeleted] = useState(false)
+  const filterKey = `${debouncedSearch}|${disponibilidad}|${includeDeleted}`
+  const [skip, setSkip] = usePaginatedSkip(filterKey)
   const [amounts, setAmounts] = useState<Record<number, string>>({})
   const [modes, setModes] = useState<Record<number, StockMode>>({})
   const [rowError, setRowError] = useState<Record<number, string | null>>({})
   const [busyRow, setBusyRow] = useState<number | null>(null)
-
-  useEffect(() => {
-    setSkip(0)
-  }, [debouncedSearch, disponibilidad, includeDeleted])
 
   const { data, isLoading, isError } = useManagementProducts({
     skip,

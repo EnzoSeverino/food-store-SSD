@@ -1,9 +1,4 @@
-import type {
-  HTMLAttributes,
-  TableHTMLAttributes,
-  TdHTMLAttributes,
-  ThHTMLAttributes,
-} from 'react'
+import type { HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react'
 
 import { cn } from '@/shared/lib/cn'
 
@@ -24,12 +19,7 @@ export function TableBody({ className, ...rest }: HTMLAttributes<HTMLTableSectio
 }
 
 export function TableRow({ className, ...rest }: HTMLAttributes<HTMLTableRowElement>) {
-  return (
-    <tr
-      {...rest}
-      className={cn('transition-colors hover:bg-surface-muted/50', className)}
-    />
-  )
+  return <tr {...rest} className={cn('transition-colors hover:bg-surface-muted/50', className)} />
 }
 
 export function TableHeaderCell({
@@ -41,7 +31,10 @@ export function TableHeaderCell({
     <th
       {...rest}
       scope={scope}
-      className={cn('px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-muted', className)}
+      className={cn(
+        'px-4 py-3 text-xs font-semibold uppercase tracking-wide text-ink-muted',
+        className,
+      )}
     />
   )
 }

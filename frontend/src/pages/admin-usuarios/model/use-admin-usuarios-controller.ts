@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import {
   mapAdminUserError,
@@ -7,7 +7,7 @@ import {
   useUpdateAdminUser,
 } from '@/features/users-admin'
 import type { AdminUser, AdminUserListParams, UpdateAdminUserPayload } from '@/shared/api'
-import { useDebouncedValue } from '@/shared/lib'
+import { useDebouncedValue, usePaginatedSkip } from '@/shared/lib'
 import type { Role } from '@/shared/stores/auth-store'
 
 export const ADMIN_USUARIOS_PAGE_SIZE = 10
@@ -17,13 +17,10 @@ export function useAdminUsuariosController() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const [rol, setRolState] = useState<Role | ''>('')
-  const [skip, setSkip] = useState(0)
+  const filterKey = `${debouncedSearch}|${rol}`
+  const [skip, setSkip] = usePaginatedSkip(filterKey)
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null)
   const [statusUser, setStatusUser] = useState<AdminUser | null>(null)
-
-  useEffect(() => {
-    setSkip(0)
-  }, [rol, debouncedSearch])
 
   function setRol(next: Role | '') {
     setRolState(next)

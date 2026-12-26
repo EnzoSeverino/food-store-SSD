@@ -7,7 +7,10 @@ import { ApiError } from '@/shared/api'
 import { RegisterForm } from './RegisterForm'
 import { EMAIL_TAKEN_MESSAGE } from '../model/errors'
 
-function apiError(status: number, overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) {
+function apiError(
+  status: number,
+  overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {},
+) {
   return new ApiError({
     status,
     type: `urn:foodstore:error:test-${status}`,

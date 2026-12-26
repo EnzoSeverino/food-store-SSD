@@ -6,7 +6,7 @@ import { useCatalogAllergens } from '@/features/ingredients'
 import { useProducts, type PublicProductSummary } from '@/features/products'
 import { usePublicConfiguracion } from '@/features/system-config'
 import { isItemVisible, navItemForPath } from '@/shared/config/navigation'
-import { flattenCategoryOptions, useDebouncedValue } from '@/shared/lib'
+import { flattenCategoryOptions, useDebouncedValue, usePaginatedSkip } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { cartProductFromSummary, useCartStore } from '@/shared/stores/cart-store'
 import { useUiStore } from '@/shared/stores/ui-store'
@@ -25,7 +25,6 @@ export function useCatalogController() {
   const [precioMin, setPrecioMin] = useState('')
   const [precioMax, setPrecioMax] = useState('')
   const [excludedAllergens, setExcludedAllergens] = useState<number[]>([])
-  const [skip, setSkip] = useState(0)
   const [addingProductIds, setAddingProductIds] = useState<number[]>([])
   const quickAddTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
 
@@ -33,9 +32,12 @@ export function useCatalogController() {
   const debouncedPrecioMin = useDebouncedValue(precioMin, 300)
   const debouncedPrecioMax = useDebouncedValue(precioMax, 300)
 
-  useEffect(() => {
-    setSkip(0)
-  }, [debouncedBusqueda, categoria, debouncedPrecioMin, debouncedPrecioMax, excludedAllergens])
+  const serializedAllergens = useMemo(
+    () => [...excludedAllergens].sort((a, b) => a - b).join(','),
+    [excludedAllergens],
+  )
+  const filterKey = `${debouncedBusqueda}|${categoria}|${debouncedPrecioMin}|${debouncedPrecioMax}|${serializedAllergens}`
+  const [skip, setSkip] = usePaginatedSkip(filterKey)
 
   useEffect(() => {
     const timers = quickAddTimersRef.current
@@ -66,14 +68,8 @@ export function useCatalogController() {
     cartNavItem !== undefined &&
     isItemVisible(cartNavItem, user.roles)
 
-  const allergenIngredients = useMemo(
-    () => allergensQuery.data ?? [],
-    [allergensQuery.data],
-  )
-  const rootCategories = useMemo(
-    () => categoriesQuery.data ?? [],
-    [categoriesQuery.data],
-  )
+  const allergenIngredients = useMemo(() => allergensQuery.data ?? [], [allergensQuery.data])
+  const rootCategories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
   const categoryOptions = useMemo(
     () => flattenCategoryOptions(rootCategories, { separator: '- ' }),
     [rootCategories],
@@ -89,11 +85,6 @@ export function useCatalogController() {
     (debouncedPrecioMin !== '' && Number.isNaN(minValue)) ||
     (debouncedPrecioMax !== '' && Number.isNaN(maxValue)) ||
     (minValue !== undefined && maxValue !== undefined && minValue > maxValue)
-
-  const serializedAllergens = useMemo(
-    () => [...excludedAllergens].sort((a, b) => a - b).join(','),
-    [excludedAllergens],
-  )
 
   const productsQuery = useProducts(
     {

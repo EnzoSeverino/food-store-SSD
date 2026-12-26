@@ -16,7 +16,12 @@ export interface ProfileFormProps {
   isSubmitting?: boolean
 }
 
-export function ProfileForm({ initialValues, onSubmit, error, isSubmitting = false }: ProfileFormProps) {
+export function ProfileForm({
+  initialValues,
+  onSubmit,
+  error,
+  isSubmitting = false,
+}: ProfileFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const normalizedInitialEmail = initialValues.email.trim().toLowerCase()

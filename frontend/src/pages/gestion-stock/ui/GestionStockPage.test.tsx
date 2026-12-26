@@ -47,7 +47,9 @@ const listPage = {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
+  })
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
@@ -74,7 +76,9 @@ describe('GestionStockPage', () => {
 
     expect(await screen.findByText('Pizza')).toBeInTheDocument()
     expect(screen.getByText('5')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Aplicar ajuste de stock para Pizza' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Aplicar ajuste de stock para Pizza' }),
+    ).toBeInTheDocument()
   })
 
   it('adjusts stock with increment', async () => {
@@ -93,7 +97,12 @@ describe('GestionStockPage', () => {
 
   it('shows conflict when stock would become negative', async () => {
     mockedUpdateStock.mockRejectedValue(
-      new ApiError({ status: 409, type: 'urn:foodstore:error:conflict', title: 'Conflict', detail: 'Stock would become negative.' }),
+      new ApiError({
+        status: 409,
+        type: 'urn:foodstore:error:conflict',
+        title: 'Conflict',
+        detail: 'Stock would become negative.',
+      }),
     )
     const user = userEvent.setup()
     renderPage()
@@ -113,7 +122,9 @@ describe('GestionStockPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cambiar disponibilidad de Pizza' }))
 
-    await waitFor(() => expect(mockedUpdateAvailability).toHaveBeenCalledWith(1, { disponible: false }))
+    await waitFor(() =>
+      expect(mockedUpdateAvailability).toHaveBeenCalledWith(1, { disponible: false }),
+    )
   })
 
   it('adjusts stock with quick stepper buttons +1 and -1', async () => {
@@ -140,7 +151,10 @@ describe('GestionStockPage', () => {
     })
     let resolvePatch: (value: never) => void = () => undefined
     mockedUpdateStock.mockImplementationOnce(
-      () => new Promise((resolve) => { resolvePatch = resolve }),
+      () =>
+        new Promise((resolve) => {
+          resolvePatch = resolve
+        }),
     )
     const user = userEvent.setup()
     renderPage()
@@ -175,6 +189,7 @@ describe('GestionStockPage', () => {
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 10, limit: 10 }),
+        { signal: expect.any(AbortSignal) },
       ),
     )
 
@@ -182,6 +197,7 @@ describe('GestionStockPage', () => {
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 0, disponible: true }),
+        { signal: expect.any(AbortSignal) },
       ),
     )
 
@@ -190,6 +206,7 @@ describe('GestionStockPage', () => {
       () =>
         expect(mockedGetProducts).toHaveBeenLastCalledWith(
           expect.objectContaining({ skip: 0, disponible: true, busqueda: 'muzza' }),
+          { signal: expect.any(AbortSignal) },
         ),
       { timeout: 2000 },
     )

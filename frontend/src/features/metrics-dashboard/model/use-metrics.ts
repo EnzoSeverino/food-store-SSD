@@ -1,12 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import {
-  getMetricasPedidosPorEstado,
   getMetricasProductosTop,
   getMetricasResumen,
   getMetricasVentas,
   queryKeys,
-  type MetricPedidosPorEstadoResponse,
   type MetricProductosTopParams,
   type MetricProductosTopResponse,
   type MetricRangeParams,
@@ -33,17 +31,13 @@ export function metricasProductosTopQueryKey(params: MetricProductosTopParams = 
   return queryKeys.admin.metricas.productosTop(params)
 }
 
-export function metricasPedidosPorEstadoQueryKey(params: MetricRangeParams = {}) {
-  return queryKeys.admin.metricas.pedidosPorEstado(params)
-}
-
 export function useMetricasResumen(
   params: MetricRangeParams = {},
   options: MetricsQueryOptions = {},
 ) {
   return useQuery<MetricResumen>({
     queryKey: metricasResumenQueryKey(params),
-    queryFn: () => getMetricasResumen(params),
+    queryFn: ({ signal }) => getMetricasResumen(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })
@@ -55,7 +49,7 @@ export function useMetricasVentas(
 ) {
   return useQuery<MetricVentasResponse>({
     queryKey: metricasVentasQueryKey(params),
-    queryFn: () => getMetricasVentas(params),
+    queryFn: ({ signal }) => getMetricasVentas(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })
@@ -67,19 +61,7 @@ export function useMetricasProductosTop(
 ) {
   return useQuery<MetricProductosTopResponse>({
     queryKey: metricasProductosTopQueryKey(params),
-    queryFn: () => getMetricasProductosTop(params),
-    placeholderData: keepPreviousData,
-    enabled: options.enabled ?? true,
-  })
-}
-
-export function useMetricasPedidosPorEstado(
-  params: MetricRangeParams = {},
-  options: MetricsQueryOptions = {},
-) {
-  return useQuery<MetricPedidosPorEstadoResponse>({
-    queryKey: metricasPedidosPorEstadoQueryKey(params),
-    queryFn: () => getMetricasPedidosPorEstado(params),
+    queryFn: ({ signal }) => getMetricasProductosTop(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })

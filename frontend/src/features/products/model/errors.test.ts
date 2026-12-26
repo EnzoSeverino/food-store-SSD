@@ -10,7 +10,10 @@ describe('mapProductError', () => {
   })
 
   it('maps unknown errors to generic form message', () => {
-    expect(mapProductError(new Error('boom'))).toEqual({ form: UNEXPECTED_PRODUCT_MESSAGE, field: null })
+    expect(mapProductError(new Error('boom'))).toEqual({
+      form: UNEXPECTED_PRODUCT_MESSAGE,
+      field: null,
+    })
   })
 
   it('maps field errors with normalized names', () => {
@@ -21,7 +24,10 @@ describe('mapProductError', () => {
       errors: [{ field: 'body.precio_base', message: 'must be greater than 0' }],
     })
 
-    expect(mapProductError(error)).toEqual({ form: null, field: 'precio_base: must be greater than 0' })
+    expect(mapProductError(error)).toEqual({
+      form: null,
+      field: 'precio_base: must be greater than 0',
+    })
   })
 
   it('maps stock conflicts to form message', () => {

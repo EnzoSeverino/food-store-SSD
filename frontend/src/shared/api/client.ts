@@ -21,6 +21,10 @@ declare module 'axios' {
   }
 }
 
+export interface RequestOptions {
+  signal?: AbortSignal
+}
+
 export interface RetryableConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
   _sessionGeneration?: number

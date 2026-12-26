@@ -80,7 +80,9 @@ export function GestionStockPage() {
               id="stock-disponibilidad-filter"
               label="Disponibilidad"
               value={controller.disponibilidad}
-              onChange={(e) => controller.setDisponibilidad(e.target.value as StockAvailabilityFilter)}
+              onChange={(e) =>
+                controller.setDisponibilidad(e.target.value as StockAvailabilityFilter)
+              }
             >
               <option value="all">Todos</option>
               <option value="true">Disponibles</option>
@@ -224,7 +226,9 @@ export function GestionStockPage() {
                           <Select
                             label="Modo"
                             value={controller.modeFor(product.id)}
-                            onChange={(e) => controller.setMode(product.id, e.target.value as StockMode)}
+                            onChange={(e) =>
+                              controller.setMode(product.id, e.target.value as StockMode)
+                            }
                             disabled={disabled}
                             aria-label={`Modo de ajuste para ${product.nombre}`}
                           >

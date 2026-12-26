@@ -149,6 +149,7 @@ export function CategoriasPage() {
                     value={controller.padreId}
                     onChange={controller.setPadreId}
                     categories={controller.parentOptions}
+                    error={controller.parentFieldError ?? undefined}
                     includeEmptyOption
                     emptyOptionLabel="Sin categoría padre (raíz)"
                   />

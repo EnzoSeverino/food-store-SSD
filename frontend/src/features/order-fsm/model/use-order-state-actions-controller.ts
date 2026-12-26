@@ -38,9 +38,7 @@ export function useOrderStateActionsController({
   allowAdvance = true,
   onSuccess,
 }: UseOrderStateActionsControllerOptions) {
-  const advanceAction = allowAdvance
-    ? advanceActionFor(estadoActual, roles, formaPagoCodigo)
-    : null
+  const advanceAction = allowAdvance ? advanceActionFor(estadoActual, roles, formaPagoCodigo) : null
   const cancelAllowed = canCancel(estadoActual, roles, { isOwner })
   const mutation = useAvanzarEstado(pedidoId)
   const [modal, setModal] = useState<OrderStateModalKind>(null)

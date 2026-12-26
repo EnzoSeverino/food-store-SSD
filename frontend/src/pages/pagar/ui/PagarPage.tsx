@@ -122,7 +122,10 @@ export function PagarPage() {
         Pagar pedido #{data.id}
       </h1>
 
-      <Card padding="sm" className="mt-4 flex items-center justify-between gap-4 bg-surface-warm/50">
+      <Card
+        padding="sm"
+        className="mt-4 flex items-center justify-between gap-4 bg-surface-warm/50"
+      >
         <p className="text-sm font-medium text-ink-muted">Total a pagar</p>
         <p className="font-display text-2xl font-bold tabular-nums text-ink">
           {formatPrice(data.total)}

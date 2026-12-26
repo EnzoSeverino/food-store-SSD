@@ -30,7 +30,9 @@ describe('App', () => {
 
     render(<AppProviders router={router} queryClient={createQueryClient()} />)
 
-    expect(await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Encontrá tu próxima comida' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(consoleError).not.toHaveBeenCalled()
   })

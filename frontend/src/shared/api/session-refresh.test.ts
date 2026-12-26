@@ -8,7 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TokenResponse } from '@/shared/api/auth'
 import { createApiClient } from '@/shared/api/client'
-import { createSessionRefreshHandler, type SessionRefreshHandler } from '@/shared/api/session-refresh'
+import {
+  createSessionRefreshHandler,
+  type SessionRefreshHandler,
+} from '@/shared/api/session-refresh'
 import { useAuthStore, type AuthUser } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 

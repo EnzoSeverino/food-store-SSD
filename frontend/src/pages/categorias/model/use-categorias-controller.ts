@@ -10,9 +10,7 @@ import {
 } from '@/features/categories'
 
 export type CategoryModalMode =
-  | { kind: 'create'; parentId: number | null }
-  | { kind: 'edit'; node: CategoryTreeNode }
-  | null
+  { kind: 'create'; parentId: number | null } | { kind: 'edit'; node: CategoryTreeNode } | null
 
 function collectDescendantIds(node: CategoryTreeNode): Set<number> {
   const ids = new Set<number>([node.id])
@@ -39,6 +37,7 @@ export function useCategoriasController() {
   const [padreId, setPadreId] = useState<number | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
+  const [parentFieldError, setParentFieldError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<CategoryTreeNode | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -56,6 +55,7 @@ export function useCategoriasController() {
     setPadreId(parentId)
     setFormError(null)
     setFieldError(null)
+    setParentFieldError(null)
     setActionError(null)
   }
 
@@ -65,6 +65,7 @@ export function useCategoriasController() {
     setPadreId(node.padre_id)
     setFormError(null)
     setFieldError(null)
+    setParentFieldError(null)
     setActionError(null)
   }
 
@@ -74,12 +75,14 @@ export function useCategoriasController() {
     setPadreId(null)
     setFormError(null)
     setFieldError(null)
+    setParentFieldError(null)
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     setFormError(null)
     setFieldError(null)
+    setParentFieldError(null)
     const trimmed = nombre.trim()
     if (!trimmed) {
       setFieldError('El nombre es requerido.')
@@ -99,6 +102,7 @@ export function useCategoriasController() {
       const mapped = mapCategoryError(err)
       setFormError(mapped.form)
       setFieldError(mapped.field)
+      setParentFieldError(mapped.parentField)
     }
   }
 
@@ -138,6 +142,7 @@ export function useCategoriasController() {
     setPadreId,
     formError,
     fieldError,
+    parentFieldError,
     deleteTarget,
     actionError,
     parentOptions,

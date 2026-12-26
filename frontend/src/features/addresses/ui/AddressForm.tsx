@@ -81,7 +81,10 @@ export function AddressForm({
     >
       {formError ? <Alert variant="error">{formError}</Alert> : null}
 
-      <form.Field name="calle" validators={{ onChange: ({ value }) => required(value, 'La calle') }}>
+      <form.Field
+        name="calle"
+        validators={{ onChange: ({ value }) => required(value, 'La calle') }}
+      >
         {(field) => (
           <Input
             label="Calle"
@@ -94,7 +97,10 @@ export function AddressForm({
         )}
       </form.Field>
 
-      <form.Field name="numero" validators={{ onChange: ({ value }) => required(value, 'El número') }}>
+      <form.Field
+        name="numero"
+        validators={{ onChange: ({ value }) => required(value, 'El número') }}
+      >
         {(field) => (
           <Input
             label="Número"
@@ -120,7 +126,10 @@ export function AddressForm({
         )}
       </form.Field>
 
-      <form.Field name="ciudad" validators={{ onChange: ({ value }) => required(value, 'La ciudad') }}>
+      <form.Field
+        name="ciudad"
+        validators={{ onChange: ({ value }) => required(value, 'La ciudad') }}
+      >
         {(field) => (
           <Input
             label="Ciudad"
@@ -133,7 +142,10 @@ export function AddressForm({
         )}
       </form.Field>
 
-      <form.Field name="codigo_postal" validators={{ onChange: ({ value }) => required(value, 'El código postal') }}>
+      <form.Field
+        name="codigo_postal"
+        validators={{ onChange: ({ value }) => required(value, 'El código postal') }}
+      >
         {(field) => (
           <Input
             label="Código postal"
@@ -153,7 +165,12 @@ export function AddressForm({
               {submitLabel}
             </Button>
             {onCancel ? (
-              <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting || submitting}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onCancel}
+                disabled={isSubmitting || submitting}
+              >
                 Cancelar
               </Button>
             ) : null}

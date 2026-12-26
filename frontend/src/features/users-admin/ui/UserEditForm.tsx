@@ -137,7 +137,10 @@ export function UserEditForm({
               <legend className="px-1 text-sm font-semibold text-ink">Roles</legend>
               <div className="flex flex-wrap gap-3">
                 {ROLE_OPTIONS.map((role) => (
-                  <label key={role} className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                  <label
+                    key={role}
+                    className="flex cursor-pointer items-center gap-2 text-sm text-ink"
+                  >
                     <input
                       type="checkbox"
                       name={field.name}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useLogout } from '@/features/auth'
@@ -13,6 +13,8 @@ import {
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { useUiStore } from '@/shared/stores/ui-store'
 import { AppShell } from '@/widgets/app-shell'
+
+import { RouteFallback } from './route-fallback'
 
 export function AppShellLayout() {
   const navigate = useNavigate()
@@ -70,7 +72,9 @@ export function AppShellLayout() {
       cartDrawer={showCart ? <CartDrawer /> : null}
       onLogout={handleLogout}
     >
-      <Outlet />
+      <Suspense fallback={<RouteFallback />}>
+        <Outlet />
+      </Suspense>
     </AppShell>
   )
 }

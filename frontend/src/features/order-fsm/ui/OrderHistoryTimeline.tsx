@@ -59,9 +59,7 @@ export function OrderHistoryTimeline({
               </time>
             </div>
             <p className="mt-1 text-xs text-ink-muted">Actor: {entry.actor}</p>
-            {entry.motivo ? (
-              <p className="mt-1 text-sm text-ink">Motivo: {entry.motivo}</p>
-            ) : null}
+            {entry.motivo ? <p className="mt-1 text-sm text-ink">Motivo: {entry.motivo}</p> : null}
           </li>
         )
       })}

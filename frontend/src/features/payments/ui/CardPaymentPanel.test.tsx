@@ -196,9 +196,7 @@ describe('CardPaymentPanel', () => {
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
 
     resolvePayment(approvedPago)
-    await waitFor(() =>
-      expect(screen.queryByText('Procesando pago...')).not.toBeInTheDocument(),
-    )
+    await waitFor(() => expect(screen.queryByText('Procesando pago...')).not.toBeInTheDocument())
   })
 
   it('shows an API error alert when creation fails', async () => {

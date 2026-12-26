@@ -135,9 +135,7 @@ describe('AddToCartControl', () => {
       <AddToCartControl
         product={{
           ...baseProduct,
-          ingredientes: [
-            { id: 10, nombre: 'Mozzarella', es_alergeno: true, es_removible: false },
-          ],
+          ingredientes: [{ id: 10, nombre: 'Mozzarella', es_alergeno: true, es_removible: false }],
         }}
       />,
     )

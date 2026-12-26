@@ -197,9 +197,7 @@ describe('PagarPage', () => {
 
       renderPage()
 
-      expect(
-        await screen.findByText(/no se paga con MercadoPago/),
-      ).toBeInTheDocument()
+      expect(await screen.findByText(/no se paga con MercadoPago/)).toBeInTheDocument()
       expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
     },
   )

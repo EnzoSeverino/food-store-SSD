@@ -8,7 +8,8 @@ export interface AddressErrorView {
 
 export function mapAddressError(error: unknown): AddressErrorView {
   if (!error) return { form: null, fields: {} }
-  if (!isApiError(error)) return { form: 'No pudimos completar la operación. Intentá de nuevo.', fields: {} }
+  if (!isApiError(error))
+    return { form: 'No pudimos completar la operación. Intentá de nuevo.', fields: {} }
 
   const fields: Record<string, string> = {}
   for (const { field, message } of error.errors) {

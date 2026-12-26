@@ -24,7 +24,7 @@ export function pedidoDetailQueryKey(id: number) {
 export function usePedidos(params: PedidoListParams = {}, options: PedidosQueryOptions = {}) {
   return useQuery<PedidoListResponse>({
     queryKey: pedidosListQueryKey(params),
-    queryFn: () => getPedidos(params),
+    queryFn: ({ signal }) => getPedidos(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })
@@ -35,6 +35,6 @@ export function usePedidoDetail(id: number | null) {
 
   return useQuery<PedidoDetailResponse>({
     queryKey: pedidoDetailQueryKey(id ?? 0),
-    queryFn: isValidId ? () => getPedido(id) : skipToken,
+    queryFn: isValidId ? ({ signal }) => getPedido(id, { signal }) : skipToken,
   })
 }

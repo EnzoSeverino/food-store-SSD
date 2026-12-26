@@ -47,17 +47,18 @@ describe('CartSummary', () => {
     expect(within(rows[0]).getByText('Hamburguesa')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Exclusiones: 5')).toBeInTheDocument()
     expect(
-      within(rows[0]).getByText((_, element) =>
-        element?.tagName === 'P' &&
-        normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00',
+      within(rows[0]).getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00',
       ),
     ).toBeInTheDocument()
 
     expect(within(rows[1]).getByText('Papas')).toBeInTheDocument()
     expect(
-      within(rows[1]).getByText((_, element) =>
-        element?.tagName === 'P' &&
-        normalizedText(element as HTMLElement) === 'Subtotal: $ 0,30',
+      within(rows[1]).getByText(
+        (_, element) =>
+          element?.tagName === 'P' && normalizedText(element as HTMLElement) === 'Subtotal: $ 0,30',
       ),
     ).toBeInTheDocument()
 

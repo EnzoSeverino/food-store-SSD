@@ -26,7 +26,10 @@ export function isNonRetryablePaymentError(error: unknown): boolean {
     return false
   }
   const apiError = toApiError(error)
-  return isApiError(apiError) && (apiError.status === 401 || apiError.status === 403 || apiError.status === 404)
+  return (
+    isApiError(apiError) &&
+    (apiError.status === 401 || apiError.status === 403 || apiError.status === 404)
+  )
 }
 
 export function paymentRefetchInterval(
@@ -68,7 +71,7 @@ export function usePago(pedidoId: number | null, options: UsePagoOptions = {}) {
 
   const query = useQuery<PagoResponse>({
     queryKey: pagoQueryKey(pedidoId ?? 0),
-    queryFn: isValidId ? () => getPago(pedidoId) : skipToken,
+    queryFn: isValidId ? ({ signal }) => getPago(pedidoId, { signal }) : skipToken,
     refetchInterval: (currentQuery) => {
       if (isPollingTimedOut) {
         return false
@@ -94,8 +97,7 @@ export function usePago(pedidoId: number | null, options: UsePagoOptions = {}) {
 
   const status = query.data?.mp_status
   const isErrorFatal =
-    query.status === 'error' &&
-    (!status || isNonRetryablePaymentError(query.error))
+    query.status === 'error' && (!status || isNonRetryablePaymentError(query.error))
 
   useEffect(() => {
     clearPollTimeout()

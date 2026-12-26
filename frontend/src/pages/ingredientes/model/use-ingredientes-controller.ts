@@ -11,7 +11,8 @@ import {
 
 export const INGREDIENTES_PAGE_SIZE = 10
 
-export type IngredientModalMode = { kind: 'create' } | { kind: 'edit'; ingredient: Ingredient } | null
+export type IngredientModalMode =
+  { kind: 'create' } | { kind: 'edit'; ingredient: Ingredient } | null
 export type AllergenFilter = 'all' | 'true' | 'false'
 
 function toFilterValue(value: AllergenFilter): boolean | undefined {

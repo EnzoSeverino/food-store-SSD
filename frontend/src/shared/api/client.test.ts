@@ -148,9 +148,9 @@ describe('createApiClient', () => {
     const client = clientWith(adapter, onUnauthorized)
     useAuthStore.getState().login({ accessToken: 'access-1' }, user)
 
-    await expect(
-      client.post('/auth/login', {}, { skipAuthRefresh: true }),
-    ).rejects.toMatchObject({ status: 401 })
+    await expect(client.post('/auth/login', {}, { skipAuthRefresh: true })).rejects.toMatchObject({
+      status: 401,
+    })
 
     expect(onUnauthorized).not.toHaveBeenCalled()
     expect(requests).toHaveLength(1)

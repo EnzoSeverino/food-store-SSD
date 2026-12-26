@@ -1,6 +1,6 @@
 import type { Role } from '@/shared/stores/auth-store'
 
-import { api } from './client'
+import { api, type RequestOptions } from './client'
 
 export interface ProfileUserResponse {
   id: number
@@ -23,8 +23,10 @@ export interface ChangePasswordPayload {
   new_password: string
 }
 
-export async function getMyProfile(): Promise<ProfileUserResponse> {
-  const { data } = await api.get<ProfileUserResponse>('/users/me')
+export async function getMyProfile(options?: RequestOptions): Promise<ProfileUserResponse> {
+  const { data } = options?.signal
+    ? await api.get<ProfileUserResponse>('/users/me', { signal: options.signal })
+    : await api.get<ProfileUserResponse>('/users/me')
 
   return data
 }

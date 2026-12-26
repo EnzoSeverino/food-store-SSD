@@ -82,9 +82,7 @@ export function PaymentResultView({
 }: PaymentResultViewProps) {
   const kind = paymentResultKind(pago.mp_status)
   const title =
-    kind === 'failure' && pago.mp_status === 'cancelled'
-      ? 'Pago cancelado'
-      : RESULT_TITLES[kind]
+    kind === 'failure' && pago.mp_status === 'cancelled' ? 'Pago cancelado' : RESULT_TITLES[kind]
   const message = RESULT_MESSAGES[kind]
   const showRetry = canRetryPayment(pago.mp_status) && (Boolean(retryHref) || Boolean(onRetry))
   const stateLabel = orderState
@@ -105,9 +103,7 @@ export function PaymentResultView({
         <div className="flex items-center justify-between gap-3">
           <dt>Estado del pago</dt>
           <dd>
-            <Badge variant={RESULT_BADGE_VARIANT[kind]}>
-              {paymentStatusLabel(pago.mp_status)}
-            </Badge>
+            <Badge variant={RESULT_BADGE_VARIANT[kind]}>{paymentStatusLabel(pago.mp_status)}</Badge>
           </dd>
         </div>
         {pago.mp_status_detail ? (

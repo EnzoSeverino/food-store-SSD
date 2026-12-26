@@ -1,11 +1,7 @@
 import { CheckCircle2, CreditCard, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
-import type {
-  EstadoPedidoCodigo,
-  PedidoCreateResponse,
-  PedidoDetailResponse,
-} from '@/shared/api'
+import type { EstadoPedidoCodigo, PedidoCreateResponse, PedidoDetailResponse } from '@/shared/api'
 import { ESTADO_LABELS, formatAddress, formatPrice } from '@/shared/lib'
 import { Badge, Button } from '@/shared/ui'
 
@@ -17,9 +13,7 @@ export interface OrderConfirmationProps {
   pedido: PedidoCreateResponse | PedidoDetailResponse
 }
 
-type OrderItem =
-  | PedidoCreateResponse['items'][number]
-  | PedidoDetailResponse['items'][number]
+type OrderItem = PedidoCreateResponse['items'][number] | PedidoDetailResponse['items'][number]
 
 function estadoLabel(estado: string): string {
   if (estado === 'PENDIENTE') {

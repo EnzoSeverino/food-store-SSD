@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PedidoDetailResponse, PedidoListResponse } from '@/shared/api'
 
-import { pedidoDetailQueryKey, pedidosListQueryKey, usePedidoDetail, usePedidos } from './use-orders'
+import {
+  pedidoDetailQueryKey,
+  pedidosListQueryKey,
+  usePedidoDetail,
+  usePedidos,
+} from './use-orders'
 
 vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
@@ -109,7 +114,7 @@ describe('order visibility hooks', () => {
     const { result } = renderHook(() => usePedidos(params), { wrapper })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedGetPedidos).toHaveBeenCalledWith(params)
+    expect(mockedGetPedidos).toHaveBeenCalledWith(params, { signal: expect.any(AbortSignal) })
     expect(result.current.data).toEqual(listResponse)
     expect(queryClient.getQueryData(pedidosListQueryKey(params))).toEqual(listResponse)
   })
@@ -139,7 +144,7 @@ describe('order visibility hooks', () => {
     const { result } = renderHook(() => usePedidoDetail(15), { wrapper })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedGetPedido).toHaveBeenCalledWith(15)
+    expect(mockedGetPedido).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
     expect(result.current.data).toEqual(detailResponse)
     expect(queryClient.getQueryData(pedidoDetailQueryKey(15))).toEqual(detailResponse)
   })

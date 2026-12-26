@@ -128,10 +128,7 @@ export function ProductoDetallePage() {
             ) : (
               <div className="flex flex-wrap gap-2">
                 {product.categorias.map((category) => (
-                  <Badge
-                    key={category.id}
-                    variant={category.es_principal ? 'brand' : 'neutral'}
-                  >
+                  <Badge key={category.id} variant={category.es_principal ? 'brand' : 'neutral'}>
                     {category.nombre}
                     {category.es_principal ? ' · Principal' : ''}
                   </Badge>
@@ -158,9 +155,7 @@ export function ProductoDetallePage() {
                         <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                       ) : null}
                       <span>{ingredient.nombre}</span>
-                      {ingredient.es_alergeno ? (
-                        <span className="sr-only">(alérgeno)</span>
-                      ) : null}
+                      {ingredient.es_alergeno ? <span className="sr-only">(alérgeno)</span> : null}
                     </Badge>
                   </li>
                 ))}

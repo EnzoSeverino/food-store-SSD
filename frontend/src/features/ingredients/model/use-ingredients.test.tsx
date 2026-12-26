@@ -69,8 +69,8 @@ describe('ingredients mutations invalidations', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: CATALOG_ALLERGENS_QUERY_KEY })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['productos'] })
     expect(
-      invalidateSpy.mock.calls.filter(([arg]) =>
-        JSON.stringify(arg?.queryKey) === JSON.stringify(['productos']),
+      invalidateSpy.mock.calls.filter(
+        ([arg]) => JSON.stringify(arg?.queryKey) === JSON.stringify(['productos']),
       ),
     ).toHaveLength(3)
   })

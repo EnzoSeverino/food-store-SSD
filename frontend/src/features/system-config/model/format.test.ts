@@ -21,9 +21,7 @@ describe('formatAuditTimestamp', () => {
 
 describe('formatConfigAudit', () => {
   it('shows the empty label when the key was never updated', () => {
-    expect(formatConfigAudit({ actualizado_por: null, actualizado_en: null })).toBe(
-      NO_AUDIT_LABEL,
-    )
+    expect(formatConfigAudit({ actualizado_por: null, actualizado_en: null })).toBe(NO_AUDIT_LABEL)
   })
 
   it('shows the actor display name and formatted timestamp', () => {
@@ -40,14 +38,16 @@ describe('formatConfigAudit', () => {
     const expectedPrefix = `${UNKNOWN_ACTOR_LABEL} · `
 
     expect(
-      formatConfigAudit({ actualizado_por: null, actualizado_en: '2026-12-24T12:30:00Z' }).startsWith(
-        expectedPrefix,
-      ),
+      formatConfigAudit({
+        actualizado_por: null,
+        actualizado_en: '2026-12-24T12:30:00Z',
+      }).startsWith(expectedPrefix),
     ).toBe(true)
     expect(
-      formatConfigAudit({ actualizado_por: '   ', actualizado_en: '2026-12-24T12:30:00Z' }).startsWith(
-        expectedPrefix,
-      ),
+      formatConfigAudit({
+        actualizado_por: '   ',
+        actualizado_en: '2026-12-24T12:30:00Z',
+      }).startsWith(expectedPrefix),
     ).toBe(true)
   })
 })

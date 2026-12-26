@@ -1,6 +1,7 @@
 import { homePathForRoles } from '@/shared/config/navigation'
 import type { Role } from '@/shared/stores/auth-store'
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional check rejecting ASCII control chars in redirect paths
 const CONTROL_CHARS_PATTERN = /[\u0000-\u001f\u007f]/
 const DUMMY_ORIGIN = 'https://foodstore.local'
 

@@ -1,4 +1,9 @@
-export { CONFIG_CATALOG, configDescription, configInputAttributes, configLabel } from './model/config-catalog'
+export {
+  CONFIG_CATALOG,
+  configDescription,
+  configInputAttributes,
+  configLabel,
+} from './model/config-catalog'
 export type { ConfigCatalogEntry, ConfigInputAttributes } from './model/config-catalog'
 export {
   DECIMAL_ERROR_MESSAGE,

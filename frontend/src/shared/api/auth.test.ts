@@ -2,14 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/problems'
-import {
-  SESSION_REQUEST_CONFIG,
-  login,
-  logout,
-  me,
-  refresh,
-  register,
-} from '@/shared/api/auth'
+import { SESSION_REQUEST_CONFIG, login, logout, me, refresh, register } from '@/shared/api/auth'
 
 vi.mock('@/shared/api/client', () => ({
   api: {

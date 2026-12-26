@@ -47,10 +47,13 @@ export function Toast({ toast, onDismiss, duration = DEFAULT_TOAST_DURATION }: T
       return
     }
     startedAtRef.current = Date.now()
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null
-      onDismissRef.current(toast.id)
-    }, Math.max(0, remainingRef.current))
+    timerRef.current = setTimeout(
+      () => {
+        timerRef.current = null
+        onDismissRef.current(toast.id)
+      },
+      Math.max(0, remainingRef.current),
+    )
   }, [clearTimer, toast.id])
 
   const pauseTimer = useCallback(() => {
