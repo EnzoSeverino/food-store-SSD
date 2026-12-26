@@ -1,3 +1,5 @@
+import { Info } from 'lucide-react'
+
 import type { CambioPrecio } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
 import { Button } from '@/shared/ui'
@@ -14,15 +16,18 @@ export function PriceDriftNotice({ cambios, onAccept, onReturnToCart }: PriceDri
   }
 
   return (
-    <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
-      <h3 className="text-sm font-semibold text-sky-900">Cambios de precio</h3>
-      <p className="mt-1 text-sm text-sky-800">
+    <div className="rounded-xl border border-info-200 bg-info-50 p-4 text-info-800">
+      <div className="flex items-center gap-2">
+        <Info className="size-4 shrink-0 text-info-700" aria-hidden="true" />
+        <h3 className="text-sm font-semibold">Cambios de precio</h3>
+      </div>
+      <p className="mt-1 text-sm">
         Algunos precios cambiaron desde que agregaste los productos al carrito.
       </p>
       <ul className="mt-3 space-y-2" aria-label="Cambios de precio">
         {cambios.map((cambio) => (
-          <li key={cambio.producto_id} className="text-sm text-sky-900">
-            <span className="font-medium">{cambio.nombre}</span>:{' '}
+          <li key={cambio.producto_id} className="text-sm tabular-nums">
+            <span className="font-medium text-ink">{cambio.nombre}</span>:{' '}
             {formatPrice(cambio.precio_carrito)} → {formatPrice(cambio.precio_actual)}
           </li>
         ))}

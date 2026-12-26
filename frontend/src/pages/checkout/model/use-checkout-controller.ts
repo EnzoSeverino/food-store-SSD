@@ -13,6 +13,7 @@ import {
   type FormaPagoCodigo,
 } from '@/features/checkout'
 import { usePedidoDetail } from '@/features/order-visibility'
+import { usePublicConfiguracion } from '@/features/system-config'
 import { errorMessageFor, isApiError, type PedidoCreateResponse } from '@/shared/api'
 import { useAuthStore } from '@/shared/stores/auth-store'
 import { useCartStore } from '@/shared/stores/cart-store'
@@ -27,7 +28,9 @@ export function useCheckoutController() {
   const updateLinePrice = useCartStore((state) => state.updateLinePrice)
 
   const addressesQuery = useAddresses()
+  const publicConfigQuery = usePublicConfiguracion()
   const addresses = addressesQuery.data
+  const horarioAtencion = publicConfigQuery.data?.horario_atencion?.trim() || null
   const validarMutation = useValidarPedido()
   const crearMutation = useCrearPedido()
   const { mutate: runValidar } = validarMutation
@@ -143,6 +146,7 @@ export function useCheckoutController() {
     addressesLoading: addressesQuery.isLoading,
     addressesError: addressesQuery.isError,
     selectedAddress,
+    horarioAtencion,
     direccionId,
     setDireccionId,
     formaPago,

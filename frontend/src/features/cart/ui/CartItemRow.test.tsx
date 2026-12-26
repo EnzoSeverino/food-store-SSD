@@ -54,7 +54,8 @@ describe('CartItemRow', () => {
     expect(within(row).getByText('Exclusiones: 10, 11')).toBeInTheDocument()
     expect(
       within(row).getByText((_, element) =>
-        element ? normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00' : false,
+        element?.tagName === 'P' &&
+        normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00',
       ),
     ).toBeInTheDocument()
   })
@@ -127,5 +128,18 @@ describe('CartItemRow', () => {
     expect(remaining).toHaveLength(1)
     expect(remaining[0].cantidad).toBe(1)
     expect(remaining[0].personalizacion).toBeNull()
+  })
+
+  it('renders a product thumbnail when imagenUrl is provided and omits img otherwise', () => {
+    useCartStore.getState().addItem({ ...pizza, imagenUrl: 'https://img.test/pizza.png' }, 1)
+    useCartStore.getState().addItem({ id: 2, nombre: 'Bebida', precio: 5 }, 1)
+    render(<CartHarness />)
+
+    const rows = screen.getAllByRole('listitem')
+    expect(within(rows[0]).getByRole('img', { name: 'Pizza' })).toHaveAttribute(
+      'src',
+      'https://img.test/pizza.png',
+    )
+    expect(within(rows[1]).queryByRole('img')).not.toBeInTheDocument()
   })
 })

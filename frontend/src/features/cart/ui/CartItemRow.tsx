@@ -1,3 +1,4 @@
+import { Minus, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
 import { useEffect, useState, type ChangeEvent } from 'react'
 
 import { formatPrice } from '@/shared/lib'
@@ -38,61 +39,83 @@ export function CartItemRow({ item }: CartItemRowProps) {
   const exclusions = formatCartExclusions(item.personalizacion)
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-medium text-slate-900">{item.producto.nombre}</p>
-          <p className="mt-1 text-sm text-slate-600">
-            Precio unitario: {formatPrice(item.producto.precio)}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => removeLine(item)}
-          className="rounded px-2 py-1 text-sm text-slate-600 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-        >
-          Eliminar
-        </button>
-      </div>
-
-      {exclusions.length > 0 ? (
-        <p className="mt-2 text-sm text-slate-600">Exclusiones: {exclusions.join(', ')}</p>
-      ) : null}
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={`Disminuir cantidad de ${item.producto.nombre}`}
-            disabled={item.cantidad <= 1}
-            onClick={() => updateLineQuantity(item, item.cantidad - 1)}
-            className="size-8 rounded border border-slate-300 text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-          >
-            −
-          </button>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            aria-label={`Cantidad de ${item.producto.nombre}`}
-            value={draftQuantity}
-            onChange={handleQuantityChange}
-            onBlur={handleQuantityBlur}
-            className="h-8 w-16 rounded border border-slate-300 px-2 text-center text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+    <li className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+      <div className="flex items-start gap-4">
+        {item.producto.imagenUrl ? (
+          <img
+            src={item.producto.imagenUrl}
+            alt={item.producto.nombre}
+            className="h-16 w-20 shrink-0 rounded-lg border border-border bg-surface-muted object-cover"
           />
-          <button
-            type="button"
-            aria-label={`Aumentar cantidad de ${item.producto.nombre}`}
-            onClick={() => updateLineQuantity(item, item.cantidad + 1)}
-            className="size-8 rounded border border-slate-300 text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        ) : (
+          <div
+            aria-hidden="true"
+            className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-muted text-ink-subtle"
           >
-            +
-          </button>
+            <UtensilsCrossed className="size-5" aria-hidden="true" />
+          </div>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-base font-semibold leading-snug text-ink">
+                {item.producto.nombre}
+              </p>
+              <p className="mt-1 text-sm tabular-nums text-ink-muted">
+                Precio unitario: {formatPrice(item.producto.precio)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => removeLine(item)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm text-ink-muted transition-colors hover:bg-danger-50 hover:text-danger-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Eliminar
+            </button>
+          </div>
+
+          {exclusions.length > 0 ? (
+            <p className="mt-1.5 text-xs text-ink-muted">Exclusiones: {exclusions.join(', ')}</p>
+          ) : null}
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center overflow-hidden rounded-lg border border-border bg-surface">
+              <button
+                type="button"
+                aria-label={`Disminuir cantidad de ${item.producto.nombre}`}
+                disabled={item.cantidad <= 1}
+                onClick={() => updateLineQuantity(item, item.cantidad - 1)}
+                className="flex size-8 items-center justify-center text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+              >
+                <Minus className="size-3.5" aria-hidden="true" />
+              </button>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                aria-label={`Cantidad de ${item.producto.nombre}`}
+                value={draftQuantity}
+                onChange={handleQuantityChange}
+                onBlur={handleQuantityBlur}
+                className="h-8 w-14 border-x border-border bg-surface px-1.5 text-center text-sm font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+              />
+              <button
+                type="button"
+                aria-label={`Aumentar cantidad de ${item.producto.nombre}`}
+                onClick={() => updateLineQuantity(item, item.cantidad + 1)}
+                className="flex size-8 items-center justify-center text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="text-sm font-semibold tabular-nums text-ink">
+              Subtotal: {formatPrice(lineSubtotal(item))}
+            </p>
+          </div>
         </div>
-        <p className="text-sm font-medium text-slate-900">
-          Subtotal: {formatPrice(lineSubtotal(item))}
-        </p>
       </div>
     </li>
   )

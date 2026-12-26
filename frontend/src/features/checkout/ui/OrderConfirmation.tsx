@@ -1,3 +1,4 @@
+import { CheckCircle2, CreditCard, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import type {
@@ -6,7 +7,7 @@ import type {
   PedidoDetailResponse,
 } from '@/shared/api'
 import { ESTADO_LABELS, formatAddress, formatPrice } from '@/shared/lib'
-import { Button } from '@/shared/ui'
+import { Badge, Button } from '@/shared/ui'
 
 import { paymentMethodLabel } from '../model/use-checkout'
 
@@ -53,16 +54,27 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold text-slate-900">Pedido confirmado</h2>
-        <p className="mt-2 text-base font-medium text-slate-900">Pedido #{pedido.id}</p>
-        <p className="mt-2 inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">
-          {estadoLabel(pedido.estado_codigo)}
-        </p>
+      <div className="flex items-start gap-3">
+        <div
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-700"
+        >
+          <CheckCircle2 className="size-5" aria-hidden="true" />
+        </div>
+        <div>
+          <h2 className="font-display text-xl font-bold text-ink">Pedido confirmado</h2>
+          <p className="mt-1 text-base font-medium tabular-nums text-ink">Pedido #{pedido.id}</p>
+          <Badge
+            variant={pedido.estado_codigo === 'PENDIENTE' ? 'warning' : 'info'}
+            className="mt-2"
+          >
+            {estadoLabel(pedido.estado_codigo)}
+          </Badge>
+        </div>
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold text-slate-800">Productos</h3>
+        <h3 className="text-sm font-semibold text-ink">Productos</h3>
         <ul className="mt-3 space-y-3" aria-label="Items del pedido">
           {pedido.items.map((item, index) => {
             const exclusiones = exclusionLabel(item)
@@ -70,22 +82,22 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
             return (
               <li
                 key={`${item.producto_id}|${item.nombre_snapshot}|${index}`}
-                className="rounded-xl border border-slate-200 bg-white p-4"
+                className="rounded-xl border border-border bg-surface p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-medium text-slate-900">{item.nombre_snapshot}</p>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="font-display font-semibold text-ink">{item.nombre_snapshot}</p>
+                    <p className="mt-1 text-sm tabular-nums text-ink-muted">
                       Cantidad: {item.cantidad} × {formatPrice(item.precio_snapshot)}
                     </p>
                     {exclusiones ? (
-                      <p className="mt-1 text-sm text-slate-600">Exclusiones: {exclusiones}</p>
+                      <p className="mt-1 text-xs text-ink-muted">Exclusiones: {exclusiones}</p>
                     ) : null}
                     {item.nota ? (
-                      <p className="mt-1 text-sm text-slate-600">Nota: {item.nota}</p>
+                      <p className="mt-1 text-xs text-ink-muted">Nota: {item.nota}</p>
                     ) : null}
                   </div>
-                  <p className="text-sm font-medium text-slate-900">
+                  <p className="text-sm font-semibold tabular-nums text-ink">
                     Subtotal: {formatPrice(item.subtotal)}
                   </p>
                 </div>
@@ -95,34 +107,52 @@ export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
         </ul>
       </div>
 
-      <dl className="space-y-1 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800">
+      <dl className="space-y-2 rounded-xl border border-border bg-surface p-4 text-sm text-ink-muted">
         <div className="flex justify-between">
           <dt>Subtotal</dt>
-          <dd>{formatPrice(pedido.subtotal)}</dd>
+          <dd className="tabular-nums text-ink">{formatPrice(pedido.subtotal)}</dd>
         </div>
         <div className="flex justify-between">
           <dt>Envío</dt>
-          <dd>{formatPrice(pedido.costo_envio)}</dd>
+          <dd className="tabular-nums text-ink">{formatPrice(pedido.costo_envio)}</dd>
         </div>
-        <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold text-slate-900">
+        <div className="flex justify-between border-t border-border pt-2 font-display text-base font-bold text-ink">
           <dt>Total</dt>
-          <dd>{formatPrice(pedido.total)}</dd>
+          <dd className="tabular-nums">{formatPrice(pedido.total)}</dd>
         </div>
       </dl>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <h3 className="text-sm font-semibold text-slate-800">Dirección de entrega</h3>
-          <p className="mt-2 text-sm text-slate-700">
-            {formatAddress(pedido.direccion_snapshot)}
-          </p>
+        <div className="flex items-start gap-3 rounded-xl border border-border bg-surface-warm/50 p-4">
+          <div
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface text-brand-700"
+          >
+            <MapPin className="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-ink">Dirección de entrega</h3>
+            <p className="mt-1 text-sm text-ink-muted">
+              {formatAddress(pedido.direccion_snapshot)}
+            </p>
+          </div>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <h3 className="text-sm font-semibold text-slate-800">Forma de pago</h3>
-          <p className="mt-2 text-sm text-slate-700">
-            {paymentMethodLabel(pedido.forma_pago_codigo)}
-          </p>
-          {pedido.notas ? <p className="mt-2 text-sm text-slate-600">Notas: {pedido.notas}</p> : null}
+        <div className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4">
+          <div
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-muted text-ink-muted"
+          >
+            <CreditCard className="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-ink">Forma de pago</h3>
+            <p className="mt-1 text-sm text-ink-muted">
+              {paymentMethodLabel(pedido.forma_pago_codigo)}
+            </p>
+            {pedido.notas ? (
+              <p className="mt-1 text-xs text-ink-subtle">Notas: {pedido.notas}</p>
+            ) : null}
+          </div>
         </div>
       </div>
 

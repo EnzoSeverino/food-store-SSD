@@ -1,18 +1,20 @@
+import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { usePedidoDetail } from '@/features/order-visibility'
 import { CardPaymentPanel, isActivePaymentStatus } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
 import { formatPrice, parsePositiveIntId } from '@/shared/lib'
-import { Skeleton } from '@/shared/ui'
+import { Alert, Card, PageContainer, Skeleton } from '@/shared/ui'
 
 function BackToOrdersLink() {
   return (
     <Link
       to="/pedidos"
-      className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
     >
-      ← Volver a mis pedidos
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      Volver a mis pedidos
     </Link>
   )
 }
@@ -25,30 +27,34 @@ export function PagarPage() {
 
   if (parsedId === null) {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagar pedido</h1>
-        <p role="alert" className="mt-4 text-sm text-red-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Pagar pedido
+        </h1>
+        <Alert variant="error" className="mt-4">
           El número de pedido no es válido.
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
   if (isLoading) {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagar pedido</h1>
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Pagar pedido
+        </h1>
         <div aria-busy="true" className="mt-6 space-y-3">
-          <p role="status" className="text-sm text-slate-600">
+          <p role="status" className="text-sm text-ink-muted">
             Cargando pedido...
           </p>
-          <Skeleton className="h-12 w-48" />
-          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+          <Skeleton className="h-40 w-full rounded-xl" />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
@@ -58,44 +64,50 @@ export function PagarPage() {
       : 'No pudimos cargar el pedido.'
 
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagar pedido</h1>
-        <p role="alert" className="mt-4 text-sm text-red-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Pagar pedido
+        </h1>
+        <Alert variant="error" className="mt-4">
           {message}
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
   if (data.estado_codigo !== 'PENDIENTE') {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagar pedido #{data.id}</h1>
-        <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Pagar pedido #{data.id}
+        </h1>
+        <Alert variant="info" className="mt-4">
           Este pedido ya no está pendiente de pago, por lo que no se puede pagar.
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
   if (data.forma_pago_codigo !== 'MERCADOPAGO') {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Pagar pedido #{data.id}</h1>
-        <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Pagar pedido #{data.id}
+        </h1>
+        <Alert variant="info" className="mt-4">
           El pago con tarjeta solo está disponible para pedidos con MercadoPago. Este pedido no se
           paga con MercadoPago.
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
@@ -104,14 +116,18 @@ export function PagarPage() {
   }
 
   return (
-    <section className="mx-auto max-w-3xl px-4 py-10">
+    <PageContainer size="md">
       <BackToOrdersLink />
-      <h1 className="mt-4 text-2xl font-semibold text-slate-900">Pagar pedido #{data.id}</h1>
+      <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        Pagar pedido #{data.id}
+      </h1>
 
-      <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-        <p className="text-sm text-slate-600">Total a pagar</p>
-        <p className="mt-1 text-2xl font-semibold text-slate-900">{formatPrice(data.total)}</p>
-      </div>
+      <Card padding="sm" className="mt-4 flex items-center justify-between gap-4 bg-surface-warm/50">
+        <p className="text-sm font-medium text-ink-muted">Total a pagar</p>
+        <p className="font-display text-2xl font-bold tabular-nums text-ink">
+          {formatPrice(data.total)}
+        </p>
+      </Card>
 
       <div className="mt-6">
         <CardPaymentPanel
@@ -120,6 +136,6 @@ export function PagarPage() {
           onSuccess={() => navigate(`/pagar/${data.id}/resultado`)}
         />
       </div>
-    </section>
+    </PageContainer>
   )
 }

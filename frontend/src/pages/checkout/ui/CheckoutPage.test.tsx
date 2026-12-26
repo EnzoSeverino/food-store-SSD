@@ -12,6 +12,7 @@ import {
   getMyAddresses,
   getPedido,
   getPedidos,
+  getPublicConfiguracion,
   validarPedido,
   type PedidoCreateResponse,
   type PedidoDetailResponse,
@@ -31,6 +32,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
     crearPedido: vi.fn(),
     getPedido: vi.fn(),
     getPedidos: vi.fn(),
+    getPublicConfiguracion: vi.fn(),
   }
 })
 
@@ -39,6 +41,7 @@ const mockedValidarPedido = vi.mocked(validarPedido)
 const mockedCrearPedido = vi.mocked(crearPedido)
 const mockedGetPedido = vi.mocked(getPedido)
 const mockedGetPedidos = vi.mocked(getPedidos)
+const mockedGetPublicConfiguracion = vi.mocked(getPublicConfiguracion)
 
 const addresses = [
   {
@@ -180,6 +183,12 @@ beforeEach(() => {
   mockedGetPedidos.mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 })
   mockedGetPedido.mockReset()
   mockedGetPedido.mockResolvedValue(orderDetail)
+  mockedGetPublicConfiguracion.mockResolvedValue({
+    costo_envio: 0,
+    horario_atencion: '',
+    mensaje_sistema: '',
+    zona_entrega: '',
+  })
 })
 
 describe('Checkout route guards and empty state', () => {
@@ -600,5 +609,56 @@ describe('Checkout validation problems and price drift', () => {
     expect(router.state.location.pathname).toBe('/carrito')
     expect(useCartStore.getState().items[0].producto.precio).toBe(12.5)
     expect(mockedCrearPedido).not.toHaveBeenCalled()
+  })
+})
+
+describe('Checkout public configuration horario_atencion', () => {
+  it('shows horario_atencion in the summary when non-empty', async () => {
+    const actor = userEvent.setup()
+    mockedGetPublicConfiguracion.mockResolvedValue({
+      costo_envio: 50,
+      horario_atencion: 'Lunes a domingo 11:00 a 23:30',
+      mensaje_sistema: '',
+      zona_entrega: '',
+    })
+    useCartStore.getState().addItem(burger, 1)
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    await goToSummary(actor)
+
+    expect(await screen.findByText('Horario de atención')).toBeInTheDocument()
+    expect(screen.getByText('Lunes a domingo 11:00 a 23:30')).toBeInTheDocument()
+  })
+
+  it('hides the horario_atencion block when empty or whitespace', async () => {
+    const actor = userEvent.setup()
+    mockedGetPublicConfiguracion.mockResolvedValue({
+      costo_envio: 50,
+      horario_atencion: '   ',
+      mensaje_sistema: '',
+      zona_entrega: '',
+    })
+    useCartStore.getState().addItem(burger, 1)
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    await goToSummary(actor)
+
+    expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument()
+  })
+
+  it('continues checkout cleanly if public configuration fails', async () => {
+    const actor = userEvent.setup()
+    mockedGetPublicConfiguracion.mockRejectedValue(new Error('offline'))
+    useCartStore.getState().addItem(burger, 1)
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    await goToSummary(actor)
+
+    expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
   })
 })

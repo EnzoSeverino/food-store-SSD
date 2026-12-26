@@ -1,3 +1,5 @@
+import { AlertTriangle } from 'lucide-react'
+
 import type { ProblemaValidacion } from '@/shared/api'
 
 export interface ValidationProblemsProps {
@@ -37,22 +39,25 @@ export function ValidationProblems({ problemas, onRemoveProduct }: ValidationPro
   }
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-      <h3 className="text-sm font-semibold text-amber-900">Problemas con tu pedido</h3>
+    <div className="rounded-xl border border-warning-200 bg-warning-50 p-4 text-warning-800">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="size-4 shrink-0 text-warning-700" aria-hidden="true" />
+        <h3 className="text-sm font-semibold">Problemas con tu pedido</h3>
+      </div>
       <ul className="mt-3 space-y-3" aria-label="Problemas de validación">
         {problemas.map((problema) => (
           <li
             key={problema.producto_id}
-            className="flex flex-wrap items-start justify-between gap-3 text-sm text-amber-900"
+            className="flex flex-wrap items-start justify-between gap-3 text-sm"
           >
             <div>
-              <p className="font-medium">{problema.nombre ?? 'Producto no encontrado'}</p>
-              <p className="mt-1">{problemMessage(problema)}</p>
+              <p className="font-medium text-ink">{problema.nombre ?? 'Producto no encontrado'}</p>
+              <p className="mt-0.5 text-warning-800">{problemMessage(problema)}</p>
             </div>
             <button
               type="button"
               onClick={() => onRemoveProduct(problema.producto_id)}
-              className="rounded px-2 py-1 text-sm font-medium text-amber-900 underline hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="rounded px-2 py-1 text-sm font-medium text-warning-800 underline hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               Quitar del carrito
             </button>

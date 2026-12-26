@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
@@ -11,15 +12,16 @@ import {
 } from '@/features/payments'
 import { errorMessageFor, isApiError, queryKeys, toApiError, type PagoStatus } from '@/shared/api'
 import { parsePositiveIntId } from '@/shared/lib'
-import { Skeleton } from '@/shared/ui'
+import { Alert, PageContainer, Skeleton } from '@/shared/ui'
 
 function BackToOrdersLink() {
   return (
     <Link
       to="/pedidos"
-      className="text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
     >
-      ← Volver a mis pedidos
+      <ArrowLeft className="size-4" aria-hidden="true" />
+      Volver a mis pedidos
     </Link>
   )
 }
@@ -75,29 +77,33 @@ export function PagoResultadoPage() {
 
   if (parsedId === null) {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Resultado del pago</h1>
-        <p role="alert" className="mt-4 text-sm text-red-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Resultado del pago
+        </h1>
+        <Alert variant="error" className="mt-4">
           El número de pedido no es válido.
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
   if (pagoQuery.isLoading) {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Resultado del pago</h1>
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Resultado del pago
+        </h1>
         <div aria-busy="true" className="mt-6 space-y-3">
-          <p role="status" className="text-sm text-slate-600">
+          <p role="status" className="text-sm text-ink-muted">
             Cargando estado del pago...
           </p>
-          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-44 w-full rounded-xl" />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
@@ -112,29 +118,33 @@ export function PagoResultadoPage() {
       : errorMessageFor(apiError).message
 
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Resultado del pago</h1>
-        <p role="alert" className="mt-4 text-sm text-red-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Resultado del pago
+        </h1>
+        <Alert variant="error" className="mt-4">
           {message}
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
   if (!pago) {
     return (
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Resultado del pago</h1>
-        <p role="alert" className="mt-4 text-sm text-red-700">
+      <PageContainer size="md">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Resultado del pago
+        </h1>
+        <Alert variant="error" className="mt-4">
           No encontramos el pago de este pedido.
-        </p>
+        </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
         </div>
-      </section>
+      </PageContainer>
     )
   }
 
@@ -146,20 +156,25 @@ export function PagoResultadoPage() {
     : null
 
   return (
-    <section className="mx-auto max-w-3xl px-4 py-10">
+    <PageContainer size="md">
       <BackToOrdersLink />
-      <h1 className="mt-4 text-2xl font-semibold text-slate-900">Resultado del pago</h1>
+      <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        Resultado del pago
+      </h1>
 
       {transientPagoError ? (
-        <p role="status" className="mt-4 text-sm text-amber-800">
+        <p
+          role="status"
+          className="mt-4 rounded-lg border border-warning-200 bg-warning-50 px-3.5 py-2.5 text-sm text-warning-800"
+        >
           {transientPagoError}
         </p>
       ) : null}
 
       {detailError ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
+        <Alert variant="error" className="mt-4">
           {detailError}
-        </p>
+        </Alert>
       ) : null}
 
       <div className="mt-6">
@@ -172,6 +187,6 @@ export function PagoResultadoPage() {
           onRefresh={pagoQuery.restartPolling}
         />
       </div>
-    </section>
+    </PageContainer>
   )
 }

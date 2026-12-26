@@ -1,6 +1,8 @@
 import { CardPayment } from '@mercadopago/sdk-react'
+import { CreditCard, Lock } from 'lucide-react'
 
 import type { PagoResponse } from '@/shared/api'
+import { Alert, Card } from '@/shared/ui'
 
 import {
   resetMercadoPagoSdkInitForTests,
@@ -20,41 +22,41 @@ export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPane
 
   if (!controller.publicKey) {
     return (
-      <p
-        role="alert"
-        className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-      >
-        El pago con tarjeta no está disponible: falta configurar la clave pública de
-        MercadoPago (VITE_MERCADOPAGO_PUBLIC_KEY).
-      </p>
+      <Alert variant="warning">
+        El pago con tarjeta no está disponible: falta configurar la clave pública de MercadoPago
+        (VITE_MERCADOPAGO_PUBLIC_KEY).
+      </Alert>
     )
   }
 
   return (
-    <div className="space-y-3">
+    <Card padding="lg" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex items-center gap-2 text-ink">
+          <CreditCard className="size-4 text-brand-600" aria-hidden="true" />
+          <h2 className="font-display text-base font-semibold">Datos de tu tarjeta</h2>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs text-ink-subtle">
+          <Lock className="size-3.5" aria-hidden="true" />
+          Pago cifrado con MercadoPago
+        </span>
+      </div>
+
       {!controller.brickReady ? (
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-ink-muted">
           Cargando formulario de pago...
         </p>
       ) : null}
 
       {controller.isPending ? (
-        <p role="status" className="text-sm text-slate-700">
+        <p role="status" className="text-sm font-medium text-ink">
           Procesando pago...
         </p>
       ) : null}
 
-      {controller.apiError ? (
-        <p role="alert" className="text-sm text-red-700">
-          {controller.apiError}
-        </p>
-      ) : null}
+      {controller.apiError ? <Alert variant="error">{controller.apiError}</Alert> : null}
 
-      {controller.brickError ? (
-        <p role="alert" className="text-sm text-red-700">
-          {controller.brickError}
-        </p>
-      ) : null}
+      {controller.brickError ? <Alert variant="error">{controller.brickError}</Alert> : null}
 
       {controller.sdkReady ? (
         <div
@@ -70,6 +72,6 @@ export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPane
           />
         </div>
       ) : null}
-    </div>
+    </Card>
   )
 }
