@@ -3,14 +3,15 @@ import {
   Boxes,
   ChefHat,
   FolderTree,
+  LayoutGrid,
   MapPin,
   Package,
   ReceiptText,
   Salad,
   Settings,
-  ShoppingBag,
+  ShoppingCart,
+  Store,
   Users,
-  UtensilsCrossed,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -23,14 +24,15 @@ export interface SidebarNavProps {
   groups: NavGroup[]
   open: boolean
   variant?: ShellVariant
+  workspaceLabel?: string
   homePath?: string
   onNavigate?: () => void
   onClose?: () => void
 }
 
 const NAV_ICONS: Record<string, LucideIcon> = {
-  catalogo: UtensilsCrossed,
-  carrito: ShoppingBag,
+  catalogo: LayoutGrid,
+  carrito: ShoppingCart,
   pedidos: ReceiptText,
   direcciones: MapPin,
   productos: Package,
@@ -47,6 +49,7 @@ export function SidebarNav({
   groups,
   open,
   variant = 'topbar',
+  workspaceLabel = 'Operaciones',
   homePath = '/',
   onNavigate,
   onClose,
@@ -67,7 +70,7 @@ export function SidebarNav({
           open ? 'block' : 'hidden',
         )}
       >
-        <ul className="flex flex-col gap-1 md:flex-row md:items-center md:gap-1">
+        <ul className="flex flex-col gap-1 md:flex-row md:items-center md:gap-7">
           {items.map((item) => {
             const Icon = NAV_ICONS[item.id]
 
@@ -79,14 +82,14 @@ export function SidebarNav({
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                      'flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:rounded-none md:border-b-2 md:bg-transparent md:px-0 md:py-5',
                       isActive
-                        ? 'bg-brand-50 font-semibold text-brand-700'
-                        : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                        ? 'bg-brand-50 font-semibold text-brand-700 md:border-brand-600 md:text-brand-600'
+                        : 'text-ink-muted hover:bg-surface-muted hover:text-ink md:border-transparent md:hover:bg-transparent',
                     )
                   }
                 >
-                  {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
+                  {Icon ? <Icon className="size-[18px] shrink-0" aria-hidden="true" /> : null}
                   <span>{item.label}</span>
                 </NavLink>
               </li>
@@ -109,23 +112,26 @@ export function SidebarNav({
 
       <aside
         className={cn(
-          'w-60 shrink-0 flex-col border-r border-border bg-surface',
+          'w-60 shrink-0 flex-col border-r border-border bg-surface p-4',
           open
             ? 'fixed inset-y-0 left-0 z-40 flex shadow-xl md:sticky md:top-0 md:h-screen md:shadow-none'
             : 'hidden md:sticky md:top-0 md:flex md:h-screen',
         )}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
+        <div className="mb-5 flex items-center justify-between px-2 pt-1">
           <Link
             to={homePath}
             onClick={onNavigate}
             className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
-            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <UtensilsCrossed className="size-4" aria-hidden="true" />
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
+              <Store className="size-4" aria-hidden="true" />
             </span>
-            <span className="font-display text-base font-bold tracking-tight text-ink">
-              Food Store
+            <span className="flex flex-col">
+              <span className="font-display text-base leading-tight font-semibold tracking-tight text-ink">
+                Food Store
+              </span>
+              <span className="text-xs leading-tight text-ink-subtle">{workspaceLabel}</span>
             </span>
           </Link>
 
@@ -142,7 +148,7 @@ export function SidebarNav({
         <nav
           id="app-shell-nav"
           aria-label="Navegación principal"
-          className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+          className="flex-1 space-y-5 overflow-y-auto"
         >
           {groups.map((group) => (
             <div key={group.id}>
@@ -154,7 +160,7 @@ export function SidebarNav({
               </p>
               <ul
                 aria-labelledby={`app-shell-nav-${group.id}`}
-                className="mt-1.5 flex flex-col gap-0.5"
+                className="mt-1.5 flex flex-col gap-1"
               >
                 {group.items.map((item) => {
                   const Icon = NAV_ICONS[item.id]
@@ -167,14 +173,14 @@ export function SidebarNav({
                         onClick={onNavigate}
                         className={({ isActive }) =>
                           cn(
-                            'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                            'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
                             isActive
-                              ? 'bg-brand-50 font-semibold text-brand-700'
+                              ? 'bg-brand-600 font-medium text-white'
                               : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                           )
                         }
                       >
-                        {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
+                        {Icon ? <Icon className="size-[18px] shrink-0" aria-hidden="true" /> : null}
                         <span className="truncate">{item.label}</span>
                       </NavLink>
                     </li>

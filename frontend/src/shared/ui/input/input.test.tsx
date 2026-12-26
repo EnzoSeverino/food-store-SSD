@@ -47,4 +47,17 @@ describe('Input', () => {
 
     expect(ref.current).toBeInstanceOf(HTMLInputElement)
   })
+
+  it('renders an endAdornment without breaking label association', () => {
+    render(
+      <Input
+        label="Contraseña"
+        type="password"
+        endAdornment={<button type="button">Mostrar</button>}
+      />,
+    )
+
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Mostrar' })).toBeInTheDocument()
+  })
 })

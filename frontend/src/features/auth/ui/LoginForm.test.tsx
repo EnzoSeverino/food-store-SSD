@@ -94,4 +94,23 @@ describe('LoginForm', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Demasiados intentos/)
   })
+
+  it('toggles password visibility with accessible button labels', async () => {
+    const user = userEvent.setup()
+    render(<LoginForm onSubmit={vi.fn()} />)
+
+    const passwordInput = screen.getByLabelText('Contraseña')
+    expect(passwordInput).toHaveAttribute('type', 'password')
+
+    const showButton = screen.getByRole('button', { name: 'Mostrar contraseña' })
+    expect(showButton).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(showButton)
+    expect(passwordInput).toHaveAttribute('type', 'text')
+    const hideButton = screen.getByRole('button', { name: 'Ocultar contraseña' })
+    expect(hideButton).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(hideButton)
+    expect(passwordInput).toHaveAttribute('type', 'password')
+  })
 })

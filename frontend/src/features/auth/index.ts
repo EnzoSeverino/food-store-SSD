@@ -1,3 +1,5 @@
+export { AuthSplitLayout } from './ui/AuthSplitLayout'
+export type { AuthSplitLayoutProps } from './ui/AuthSplitLayout'
 export { LoginForm } from './ui/LoginForm'
 export type { LoginFormProps, LoginValues } from './ui/LoginForm'
 export { RegisterForm } from './ui/RegisterForm'

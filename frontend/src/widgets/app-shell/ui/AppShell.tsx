@@ -1,11 +1,11 @@
-import { Menu, ShoppingBag, UtensilsCrossed, X } from 'lucide-react'
+import { Menu, ShoppingCart, Store, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { shellVariantForRoles, type NavGroup, type ShellVariant } from '@/shared/config/navigation'
 import { cn } from '@/shared/lib/cn'
 import type { AuthUser } from '@/shared/stores/auth-store'
-import { Badge, buttonVariants } from '@/shared/ui'
+import { buttonVariants } from '@/shared/ui'
 
 import { SidebarNav } from './SidebarNav'
 import { UserMenu } from './UserMenu'
@@ -29,7 +29,7 @@ export interface AppShellProps {
 
 function getWorkspaceLabel(user: AuthUser): string {
   if (user.roles.includes('ADMIN')) {
-    return 'Administración'
+    return 'Admin'
   }
   return 'Operaciones'
 }
@@ -57,12 +57,15 @@ export function AppShell({
   const cartButton = showCart ? (
     <button
       type="button"
+      aria-label={`Carrito ${cartItemCount}`}
       onClick={onOpenCart}
-      className="inline-flex items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      className="relative inline-flex items-center justify-center rounded-lg p-2 text-ink transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
     >
-      <ShoppingBag className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-      <span>Carrito</span>{' '}
-      <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-white">
+      <ShoppingCart className="size-5" aria-hidden="true" />
+      <span
+        aria-hidden="true"
+        className="absolute -top-0.5 -right-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 font-mono text-xs font-semibold tabular-nums text-white"
+      >
         {cartItemCount}
       </span>
     </button>
@@ -95,21 +98,19 @@ export function AppShell({
           variant="sidebar"
           groups={groups}
           open={sidebarOpen}
+          workspaceLabel={getWorkspaceLabel(user)}
           homePath={homePath}
           onNavigate={() => onCloseSidebar?.()}
           onClose={() => onCloseSidebar?.()}
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6">
+          <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-8">
             <div className="flex items-center gap-3">
               {mobileMenuButton}
-              <span className="font-display text-base font-bold tracking-tight text-ink md:hidden">
+              <span className="font-display text-base font-semibold tracking-tight text-ink md:hidden">
                 Food Store
               </span>
-              <Badge variant="brand" className="hidden md:inline-flex">
-                {getWorkspaceLabel(user)}
-              </Badge>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
@@ -122,7 +123,7 @@ export function AppShell({
             </div>
           </header>
 
-          <main className="flex-1">{children}</main>
+          <main className="flex flex-1 flex-col">{children}</main>
         </div>
 
         {showCart ? cartDrawer : null}
@@ -136,15 +137,15 @@ export function AppShell({
       className="flex min-h-screen flex-col bg-canvas text-ink"
     >
       <header className="sticky top-0 z-30 border-b border-border bg-surface">
-        <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2 sm:px-6">
+        <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8">
           <Link
             to={homePath}
-            className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="inline-flex items-center gap-2.5 rounded-lg py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:py-0"
           >
             <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <UtensilsCrossed className="size-4" aria-hidden="true" />
+              <Store className="size-4" aria-hidden="true" />
             </span>
-            <span className="font-display text-lg font-bold tracking-tight text-ink">
+            <span className="font-display text-lg font-semibold tracking-tight text-ink">
               Food Store
             </span>
           </Link>
@@ -169,16 +170,16 @@ export function AppShell({
               />
             </>
           ) : (
-            <nav aria-label="Navegación principal" className="flex items-center gap-2 sm:gap-3 text-sm">
+            <nav aria-label="Navegación principal" className="flex items-center gap-3 sm:gap-6 text-sm">
               <NavLink
                 to="/"
                 end
                 className={({ isActive }) =>
                   cn(
-                    'rounded-lg px-3 py-1.5 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                    'rounded-lg px-2 py-1.5 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:rounded-none md:border-b-2 md:bg-transparent md:px-0 md:py-5',
                     isActive
-                      ? 'bg-brand-50 text-brand-700'
-                      : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+                      ? 'bg-brand-50 text-brand-700 md:border-brand-600 md:text-brand-600'
+                      : 'text-ink-muted hover:text-ink md:border-transparent',
                   )
                 }
               >
@@ -186,7 +187,7 @@ export function AppShell({
               </NavLink>
               <Link
                 to="/login"
-                className="rounded-lg px-3 py-1.5 font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="rounded-lg px-2 py-1.5 font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 Iniciar sesión
               </Link>
@@ -198,7 +199,7 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex flex-1 flex-col">{children}</main>
 
       {showCart ? cartDrawer : null}
     </div>

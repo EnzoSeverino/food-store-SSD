@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
 import { ACCOUNT_DISABLED_MESSAGE, INVALID_CREDENTIALS_MESSAGE } from '@/features/auth'
+import { RegisterPage } from '@/pages/register'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
 import { LoginPage } from './LoginPage'
@@ -16,13 +17,15 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     login: vi.fn(),
+    register: vi.fn(),
     me: vi.fn(),
   }
 })
 
-import { login, me } from '@/shared/api'
+import { login, me, register } from '@/shared/api'
 
 const mockedLogin = vi.mocked(login)
+const mockedRegister = vi.mocked(register)
 const mockedMe = vi.mocked(me)
 
 const tokens = {
@@ -57,6 +60,7 @@ function renderPage(state?: Record<string, unknown>) {
           <Route path="/carrito" element={<div>Carrito</div>} />
           <Route path="/admin/metricas" element={<div>Metricas</div>} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -176,5 +180,38 @@ describe('LoginPage', () => {
     expect(useAuthStore.getState().user).toBeNull()
     expect(useAuthStore.getState().accessToken).toBeNull()
     expect(mockedMe).not.toHaveBeenCalled()
+  })
+
+  it('shows segmented auth tabs, editorial illustration and a catalog link', () => {
+    renderPage()
+
+    expect(
+      screen.getByAltText('Ilustración de chef y repartidor en bicicleta de Food Store'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sabor a tu puerta' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/register')
+    expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', '/')
+  })
+
+  it('preserves location.state.from when switching from login to register tab', async () => {
+    const actor = userEvent.setup()
+    mockedRegister.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    renderPage({ from: '/carrito' })
+
+    await actor.click(screen.getByRole('link', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument()
+    await actor.type(screen.getByLabelText('Nombre'), 'Ada')
+    await actor.type(screen.getByLabelText('Apellido'), 'Lovelace')
+    await actor.type(screen.getByLabelText('Email'), 'ada@example.com')
+    await actor.type(screen.getByLabelText('Contraseña'), 'Secret123')
+    await actor.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Carrito')).toBeInTheDocument()
   })
 })

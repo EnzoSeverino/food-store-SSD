@@ -42,16 +42,17 @@ const user = {
 
 const initialState = useAuthStore.getInitialState()
 
-function renderPage() {
+function renderPage(state?: Record<string, unknown>) {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/register']}>
+      <MemoryRouter initialEntries={[{ pathname: '/register', state }]}>
         <Routes>
           <Route path="/" element={<div>Inicio</div>} />
+          <Route path="/carrito" element={<div>Carrito</div>} />
           <Route path="/register" element={<RegisterPage />} />
         </Routes>
       </MemoryRouter>
@@ -107,6 +108,28 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(EMAIL_TAKEN_MESSAGE)
     expect(screen.getByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument()
+  })
+
+  it('shows segmented auth tabs and a catalog link', () => {
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', '/')
+  })
+
+  it('redirects to location.state.from after successful registration', async () => {
+    const actor = createUserEvent()
+    mockedRegister.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    renderPage({ from: '/carrito' })
+
+    await submitValidForm(actor)
+
+    expect(await screen.findByText('Carrito')).toBeInTheDocument()
   })
 })
 
