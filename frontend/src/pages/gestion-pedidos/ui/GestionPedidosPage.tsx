@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { ClipboardList, RotateCcw, X } from 'lucide-react'
+import { useEffect, useId, useRef } from 'react'
 
 import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import {
@@ -8,234 +9,317 @@ import {
 } from '@/features/order-visibility'
 import { PaymentStatusSection } from '@/features/payments'
 import { errorMessageFor, toApiError, type EstadoPedidoCodigo } from '@/shared/api'
-import { ESTADO_LABELS, formatPrice } from '@/shared/lib'
-import { Button, Input, Skeleton } from '@/shared/ui'
+import { cn, ESTADO_LABELS, formatPrice } from '@/shared/lib'
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PageContainer,
+  Pagination,
+  Select,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/shared/ui'
 
-import { useGestionPedidosController } from '../model/use-gestion-pedidos-controller'
+import {
+  GESTION_PEDIDOS_PAGE_SIZE,
+  useGestionPedidosController,
+} from '../model/use-gestion-pedidos-controller'
+
+const ESTADO_TABS: ReadonlyArray<{ value: EstadoPedidoCodigo | ''; label: string }> = [
+  { value: '', label: 'Todos' },
+  ...(Object.entries(ESTADO_LABELS) as Array<[EstadoPedidoCodigo, string]>).map(
+    ([value, label]) => ({ value, label }),
+  ),
+]
 
 export function GestionPedidosPage() {
   const estadoId = useId()
+  const detailRef = useRef<HTMLElement | null>(null)
   const controller = useGestionPedidosController()
   const { detailQuery } = controller
 
+  useEffect(() => {
+    if (controller.selectedPedidoId === null) return
+    detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [controller.selectedPedidoId])
+
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Panel de Pedidos</h1>
-        <p className="mt-2 text-sm text-slate-600">
+    <PageContainer size="xl">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Panel de Pedidos
+        </h1>
+        <p className="text-sm text-ink-muted">
           Filtrá pedidos por estado, rango de fechas o cliente y operá su estado desde el detalle.
         </p>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-end gap-3">
-        <div className="w-48">
-          <label htmlFor={estadoId} className="block text-sm font-medium text-slate-800">
-            Estado
-          </label>
-          <select
-            id={estadoId}
-            value={controller.estado}
-            onChange={(event) => controller.setEstado(event.target.value as EstadoPedidoCodigo | '')}
-            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-          >
-            <option value="">Todos</option>
-            {Object.entries(ESTADO_LABELS).map(([codigo, label]) => (
-              <option key={codigo} value={codigo}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="w-40">
-          <Input
-            label="Desde"
-            name="desde"
-            type="date"
-            value={controller.desde}
-            onChange={(event) => controller.setDesde(event.target.value)}
-          />
-        </div>
-
-        <div className="w-40">
-          <Input
-            label="Hasta"
-            name="hasta"
-            type="date"
-            value={controller.hasta}
-            onChange={(event) => controller.setHasta(event.target.value)}
-          />
-        </div>
-
-        <div className="w-72">
-          <Input
-            label="Buscar pedido o cliente"
-            name="busqueda"
-            value={controller.search}
-            onChange={(event) => controller.setSearch(event.target.value)}
-            placeholder="Ej: 15 o Ada"
-            hint="Número de pedido o nombre del cliente."
-          />
+      <div className="-mx-4 mt-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div
+          role="tablist"
+          aria-label="Filtrar pedidos por estado"
+          className="flex min-w-max items-center gap-6 border-b border-border"
+        >
+          {ESTADO_TABS.map((tab) => {
+            const isActive = controller.estado === tab.value
+            return (
+              <button
+                key={tab.value || 'TODOS'}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => controller.setEstado(tab.value)}
+                className={cn(
+                  'shrink-0 whitespace-nowrap border-b-2 pb-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                  isActive
+                    ? 'border-brand-600 text-brand-600'
+                    : 'border-transparent text-ink-muted hover:text-ink',
+                )}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
         </div>
       </div>
 
+      <Card padding="sm" className="mt-5">
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-3">
+            <Select
+              id={estadoId}
+              label="Estado"
+              value={controller.estado}
+              onChange={(event) =>
+                controller.setEstado(event.target.value as EstadoPedidoCodigo | '')
+              }
+            >
+              <option value="">Todos</option>
+              {Object.entries(ESTADO_LABELS).map(([codigo, label]) => (
+                <option key={codigo} value={codigo}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <Input
+              label="Desde"
+              name="desde"
+              type="date"
+              value={controller.desde}
+              onChange={(event) => controller.setDesde(event.target.value)}
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <Input
+              label="Hasta"
+              name="hasta"
+              type="date"
+              value={controller.hasta}
+              onChange={(event) => controller.setHasta(event.target.value)}
+            />
+          </div>
+
+          <div className="lg:col-span-5">
+            <Input
+              label="Buscar pedido o cliente"
+              name="busqueda"
+              type="search"
+              value={controller.search}
+              onChange={(event) => controller.setSearch(event.target.value)}
+              placeholder="Ej: 15 o Ada"
+              hint="Número de pedido o nombre del cliente."
+            />
+          </div>
+        </div>
+
+        {controller.hasActiveFilters ? (
+          <div className="mt-3 flex justify-end border-t border-border pt-3">
+            <Button type="button" variant="ghost" size="sm" onClick={controller.clearFilters}>
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Limpiar filtros
+            </Button>
+          </div>
+        ) : null}
+      </Card>
+
       <div className="mt-6 space-y-4">
         {controller.hasInvalidDateRange ? (
-          <p role="alert" className="text-sm text-red-700">
-            El rango de fechas no es válido.
-          </p>
+          <Alert variant="error">El rango de fechas no es válido.</Alert>
         ) : null}
 
         {controller.isLoading && !controller.hasInvalidDateRange ? (
           <div aria-busy="true" className="space-y-3">
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-ink-muted">
               Cargando pedidos...
             </p>
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
           </div>
         ) : null}
 
         {!controller.hasInvalidDateRange && !controller.isLoading && controller.isError ? (
-          <p role="alert" className="text-sm text-red-700">
-            {errorMessageFor(toApiError(controller.error)).message}
-          </p>
+          <Alert variant="error">{errorMessageFor(toApiError(controller.error)).message}</Alert>
         ) : null}
 
         {!controller.hasInvalidDateRange && !controller.isLoading && !controller.isError ? (
           <>
             {controller.items.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-700">
-                No hay pedidos para mostrar.
-              </p>
+              <EmptyState
+                icon={<ClipboardList className="size-10" />}
+                title="No hay pedidos para mostrar."
+                description="Ajustá los filtros de estado, fechas o búsqueda para ver otros pedidos."
+              />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                    <tr>
-                      <th scope="col" className="px-4 py-3">
-                        Pedido
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Fecha
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Cliente
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Estado
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Productos
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Total
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        Acciones
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {controller.items.map((pedido) => (
-                      <tr key={pedido.id}>
-                        <td className="px-4 py-3 font-medium text-slate-900">#{pedido.id}</td>
-                        <td className="px-4 py-3 text-slate-700">
+              <Table>
+                <TableHead>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHeaderCell>Pedido</TableHeaderCell>
+                    <TableHeaderCell>Fecha</TableHeaderCell>
+                    <TableHeaderCell>Cliente</TableHeaderCell>
+                    <TableHeaderCell>Estado</TableHeaderCell>
+                    <TableHeaderCell>Productos</TableHeaderCell>
+                    <TableHeaderCell>Total</TableHeaderCell>
+                    <TableHeaderCell className="text-right">Acciones</TableHeaderCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {controller.items.map((pedido) => {
+                    const isSelected = controller.selectedPedidoId === pedido.id
+                    return (
+                      <TableRow
+                        key={pedido.id}
+                        data-selected={isSelected ? 'true' : undefined}
+                        className={cn(isSelected && 'bg-brand-50/50 hover:bg-brand-50/70')}
+                      >
+                        <TableCell className="font-medium tabular-nums">#{pedido.id}</TableCell>
+                        <TableCell className="tabular-nums text-ink-muted">
                           <time dateTime={pedido.created_at}>
                             {formatOrderDate(pedido.created_at)}
                           </time>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">{pedido.cliente_nombre}</td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell className="text-ink-muted">{pedido.cliente_nombre}</TableCell>
+                        <TableCell>
                           <PedidoEstadoBadge estado={pedido.estado_codigo} />
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">{pedido.cantidad_items}</td>
-                        <td className="px-4 py-3 font-medium text-slate-900">
+                        </TableCell>
+                        <TableCell className="tabular-nums text-ink-muted">
+                          {pedido.cantidad_items}
+                        </TableCell>
+                        <TableCell className="font-semibold tabular-nums">
                           {formatPrice(pedido.total)}
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <Button
                             type="button"
-                            variant="secondary"
+                            variant={isSelected ? 'primary' : 'secondary'}
                             size="sm"
                             aria-label={`Ver detalle del pedido #${pedido.id}`}
                             onClick={() => controller.setSelectedPedidoId(pedido.id)}
                           >
                             Ver detalle
                           </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-slate-600">Total: {controller.total} pedidos</p>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={!controller.canPrev}
-                  onClick={controller.goPrev}
-                >
-                  Anterior
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={!controller.canNext}
-                  onClick={controller.goNext}
-                >
-                  Siguiente
-                </Button>
-              </div>
-            </div>
+            <Pagination
+              total={controller.total}
+              skip={controller.skip}
+              limit={GESTION_PEDIDOS_PAGE_SIZE}
+              onPageChange={controller.goToSkip}
+              itemLabel="pedidos"
+            />
           </>
         ) : null}
       </div>
 
       {controller.selectedPedidoId !== null ? (
-        <section aria-label="Detalle del pedido seleccionado" className="mt-8 space-y-6">
-          {detailQuery.isLoading ? (
-            <div aria-busy="true" className="space-y-3">
-              <p role="status" className="text-sm text-slate-600">
-                Cargando pedido...
-              </p>
-              <Skeleton className="h-12 w-48" />
-              <Skeleton className="h-24 w-full" />
+        <section ref={detailRef} aria-label="Detalle del pedido seleccionado" className="mt-8">
+          <Card padding="md" className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+                Detalle del pedido seleccionado
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={controller.closeDetail}
+              >
+                <X className="size-4" aria-hidden="true" />
+                Cerrar detalle
+              </Button>
             </div>
-          ) : null}
 
-          {!detailQuery.isLoading && detailQuery.isError ? (
-            <p role="alert" className="text-sm text-red-700">
-              {errorMessageFor(toApiError(detailQuery.error)).message}
-            </p>
-          ) : null}
-
-          {!detailQuery.isLoading && !detailQuery.isError && detailQuery.data ? (
-            <>
-              <PedidoDetailView detail={detailQuery.data} showClient />
-              <PaymentStatusSection
-                pedido={detailQuery.data}
-                pago={detailQuery.data.pago}
-                showAction={false}
-              />
-              <OrderStateActions
-                pedidoId={controller.selectedPedidoId}
-                estadoActual={detailQuery.data.estado_codigo}
-                formaPagoCodigo={detailQuery.data.forma_pago_codigo}
-                roles={controller.roles}
-              />
-              <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-800">Historial de estados</h3>
-                <OrderHistoryTimeline history={detailQuery.data.historial} />
+            {detailQuery.isLoading ? (
+              <div aria-busy="true" className="space-y-3">
+                <p role="status" className="text-sm text-ink-muted">
+                  Cargando pedido...
+                </p>
+                <Skeleton className="h-12 w-48 rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-xl" />
               </div>
-            </>
-          ) : null}
+            ) : null}
+
+            {!detailQuery.isLoading && detailQuery.isError ? (
+              <Alert variant="error">
+                {errorMessageFor(toApiError(detailQuery.error)).message}
+              </Alert>
+            ) : null}
+
+            {!detailQuery.isLoading && !detailQuery.isError && detailQuery.data ? (
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <PedidoDetailView detail={detailQuery.data} showClient />
+                </div>
+
+                <div className="space-y-6 lg:col-span-5">
+                  <div className="rounded-xl border border-border bg-surface-muted/40 p-4">
+                    <h3 className="mb-3 font-display text-sm font-semibold text-ink">
+                      Acciones de estado
+                    </h3>
+                    <OrderStateActions
+                      pedidoId={controller.selectedPedidoId}
+                      estadoActual={detailQuery.data.estado_codigo}
+                      formaPagoCodigo={detailQuery.data.forma_pago_codigo}
+                      roles={controller.roles}
+                    />
+                  </div>
+
+                  <PaymentStatusSection
+                    pedido={detailQuery.data}
+                    pago={detailQuery.data.pago}
+                    showAction={false}
+                  />
+
+                  <div>
+                    <h3 className="mb-3 font-display text-sm font-semibold text-ink">
+                      Historial de estados
+                    </h3>
+                    <OrderHistoryTimeline history={detailQuery.data.historial} />
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </Card>
         </section>
       ) : null}
-    </section>
+    </PageContainer>
   )
 }

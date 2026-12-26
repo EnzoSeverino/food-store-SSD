@@ -1,8 +1,9 @@
+import { ArrowRight, XCircle } from 'lucide-react'
 import { useId } from 'react'
 
 import type { EstadoPedidoCodigo, PedidoEstadoResponse } from '@/shared/api'
 import type { Role } from '@/shared/stores/auth-store'
-import { Button, Modal } from '@/shared/ui'
+import { Alert, Button, ConfirmDialog, Modal, Textarea } from '@/shared/ui'
 
 import { useOrderStateActionsController } from '../model/use-order-state-actions-controller'
 
@@ -28,69 +29,49 @@ export function OrderStateActions(props: OrderStateActionsProps) {
     <div className="flex flex-wrap gap-3">
       {controller.advanceAction ? (
         <Button type="button" onClick={controller.openAdvance}>
-          {controller.advanceAction.label}
+          <span>{controller.advanceAction.label}</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
         </Button>
       ) : null}
       {controller.cancelAllowed ? (
         <Button type="button" variant="danger" onClick={controller.openCancel}>
-          Cancelar pedido
+          <XCircle className="size-4" aria-hidden="true" />
+          <span>Cancelar pedido</span>
         </Button>
       ) : null}
 
-      <Modal
+      <ConfirmDialog
         isOpen={controller.modal === 'advance' && controller.advanceAction !== null}
         onClose={controller.closeModal}
+        onConfirm={() => void controller.handleAdvanceConfirm()}
         title={controller.advanceTitle}
-      >
-        <p className="text-sm text-slate-700">¿Confirmás el cambio de estado del pedido?</p>
-        {controller.errorMessage ? (
-          <p role="alert" className="mt-3 text-sm text-red-700">
-            {controller.errorMessage}
-          </p>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={controller.closeModal}
-            disabled={controller.isPending}
-          >
-            Volver
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void controller.handleAdvanceConfirm()}
-            loading={controller.isPending}
-            disabled={controller.isPending}
-          >
-            Confirmar
-          </Button>
-        </div>
-      </Modal>
+        description="¿Confirmás el cambio de estado del pedido?"
+        confirmLabel="Confirmar"
+        cancelLabel="Volver"
+        variant="primary"
+        isPending={controller.isPending}
+        error={controller.errorMessage}
+      />
 
-      <Modal isOpen={controller.modal === 'cancel'} onClose={controller.closeModal} title="Cancelar pedido">
-        <div className="space-y-3">
-          <label
-            htmlFor={motiveId}
-            className="block text-sm font-medium text-slate-800"
-          >
-            Motivo de cancelación
-          </label>
-          <textarea
+      <Modal
+        isOpen={controller.modal === 'cancel'}
+        onClose={controller.closeModal}
+        title="Cancelar pedido"
+      >
+        <div className="space-y-4">
+          <Textarea
             id={motiveId}
+            label="Motivo de cancelación"
             value={controller.motivo}
             onChange={(event) => controller.setMotivo(event.target.value)}
             rows={3}
             disabled={controller.isPending}
             placeholder="Indicá el motivo de la cancelación"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           />
           {controller.errorMessage ? (
-            <p role="alert" className="text-sm text-red-700">
-              {controller.errorMessage}
-            </p>
+            <Alert variant="error">{controller.errorMessage}</Alert>
           ) : null}
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
             <Button
               type="button"
               variant="secondary"

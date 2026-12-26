@@ -12,9 +12,9 @@ export function useGestionPedidosController() {
   const user = useAuthStore((state) => state.user)
   const roles = user?.roles ?? []
 
-  const [estado, setEstado] = useState<EstadoPedidoCodigo | ''>('')
-  const [desde, setDesde] = useState('')
-  const [hasta, setHasta] = useState('')
+  const [estado, setEstadoState] = useState<EstadoPedidoCodigo | ''>('')
+  const [desde, setDesdeState] = useState('')
+  const [hasta, setHastaState] = useState('')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS)
   const [skip, setSkip] = useState(0)
@@ -23,6 +23,33 @@ export function useGestionPedidosController() {
   useEffect(() => {
     setSkip(0)
   }, [estado, desde, hasta, debouncedSearch])
+
+  function setEstado(next: EstadoPedidoCodigo | '') {
+    setEstadoState(next)
+    setSkip(0)
+  }
+
+  function setDesde(next: string) {
+    setDesdeState(next)
+    setSkip(0)
+  }
+
+  function setHasta(next: string) {
+    setHastaState(next)
+    setSkip(0)
+  }
+
+  function clearFilters() {
+    setEstadoState('')
+    setDesdeState('')
+    setHastaState('')
+    setSearch('')
+    setSkip(0)
+  }
+
+  function closeDetail() {
+    setSelectedPedidoId(null)
+  }
 
   const params: PedidoListParams = { skip, limit: GESTION_PEDIDOS_PAGE_SIZE }
   if (estado) {
@@ -39,6 +66,7 @@ export function useGestionPedidosController() {
   }
 
   const hasInvalidDateRange = Boolean(desde && hasta && desde > hasta)
+  const hasActiveFilters = Boolean(estado || desde || hasta || search.trim())
   const listQuery = usePedidos(params, { enabled: !hasInvalidDateRange })
   const detailQuery = usePedidoDetail(selectedPedidoId)
 
@@ -57,18 +85,23 @@ export function useGestionPedidosController() {
     setHasta,
     search,
     setSearch,
+    hasActiveFilters,
+    clearFilters,
     hasInvalidDateRange,
     items,
     total,
+    skip,
     canPrev,
     canNext,
     goPrev: () => setSkip((current) => Math.max(0, current - GESTION_PEDIDOS_PAGE_SIZE)),
     goNext: () => setSkip((current) => current + GESTION_PEDIDOS_PAGE_SIZE),
+    goToSkip: setSkip,
     isLoading: listQuery.isLoading,
     isError: listQuery.isError,
     error: listQuery.error,
     selectedPedidoId,
     setSelectedPedidoId,
+    closeDetail,
     detailQuery,
   }
 }

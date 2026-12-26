@@ -632,4 +632,70 @@ describe('GestionPedidosPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('El rango de fechas no es válido.')
     expect(mockedGetPedidos).not.toHaveBeenCalled()
   })
+
+  it('syncs state underline tabs with the Estado select and resets skip to 0', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada Lovelace')
+
+    await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+    )
+
+    const tab = screen.getByRole('tab', { name: 'En preparación' })
+    await actor.click(tab)
+
+    expect(tab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Estado')).toHaveValue('EN_PREP')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
+        skip: 0,
+        limit: 10,
+        estado: 'EN_PREP',
+      }),
+    )
+  })
+
+  it('highlights the selected order row and closes the detail panel', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+
+    await selectOrder15(actor)
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+
+    const selectedRow = within(screen.getByRole('table')).getByText('Ada Lovelace').closest('tr')
+    expect(selectedRow).toHaveAttribute('data-selected', 'true')
+
+    await actor.click(screen.getByRole('button', { name: 'Cerrar detalle' }))
+    expect(
+      screen.queryByRole('region', { name: 'Detalle del pedido seleccionado' }),
+    ).not.toBeInTheDocument()
+    expect(selectedRow).not.toHaveAttribute('data-selected')
+  })
+
+  it('clears all active filters when clicking Limpiar filtros', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada Lovelace')
+
+    await actor.click(screen.getByRole('tab', { name: 'Confirmado' }))
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } })
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
+        skip: 0,
+        limit: 10,
+        estado: 'CONFIRMADO',
+        desde: '2026-12-01',
+      }),
+    )
+
+    await actor.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    expect(screen.getByLabelText('Estado')).toHaveValue('')
+    expect(screen.getByLabelText('Desde')).toHaveValue('')
+    expect(screen.getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+    )
+  })
 })
