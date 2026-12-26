@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 ORDER_NOT_FOUND = "Order not found."
 PAYMENT_NOT_FOUND = "Payment not found."
 MANAGEMENT_ROLES = {"PEDIDOS", "ADMIN"}
+ALREADY_CONFIRMED_ORDER_STATES = frozenset({"CONFIRMADO", "EN_PREP", "EN_CAMINO", "ENTREGADO"})
 _REFUND_REASONS = frozenset({"refunded", "charged_back"})
 GATEWAY_TIMEOUT_DETAIL = "gateway_timeout_pending_reconciliation"
 GATEWAY_ERROR_DETAIL = "gateway_error"
@@ -135,6 +136,8 @@ async def confirmar_pedido_por_pago(
             pedido = await uow.pedidos.get_by_id_for_update(pedido_id)
             if pedido is None:
                 motivo = ORDER_NOT_FOUND
+            elif pedido.estado_codigo in ALREADY_CONFIRMED_ORDER_STATES:
+                return True
             elif pedido.estado_codigo != "PENDIENTE":
                 motivo = f"Order is in state {pedido.estado_codigo}."
             else:

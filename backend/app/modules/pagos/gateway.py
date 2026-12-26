@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Protocol
@@ -10,6 +11,8 @@ from mercadopago.config import RequestOptions
 
 from app.core.config import get_settings
 from app.shared.errors import AppError
+
+logger = logging.getLogger(__name__)
 
 try:
     from requests.exceptions import ConnectionError as RequestsConnectionError
@@ -109,9 +112,6 @@ def _parse_amount(value: Any) -> Decimal | None:
 
 
 def _extract_status_detail(body: dict[str, Any]) -> str | None:
-    detail = body.get("status_detail")
-    if detail:
-        return str(detail)
     transactions = body.get("transactions")
     if isinstance(transactions, dict):
         payments = transactions.get("payments")
@@ -119,6 +119,9 @@ def _extract_status_detail(body: dict[str, Any]) -> str | None:
             for payment in payments:
                 if isinstance(payment, dict) and payment.get("status_detail"):
                     return str(payment["status_detail"])
+    detail = body.get("status_detail")
+    if detail:
+        return str(detail)
     return None
 
 
@@ -151,16 +154,16 @@ class MercadoPagoSdkGateway:
         payment_type_id: str = "credit_card",
     ) -> dict[str, Any]:
         amount = _format_amount(monto)
+        del issuer_id  # Orders API v1 rejects issuer_id inside payment_method.
         payment_method: dict[str, Any] = {
             "id": payment_method_id,
             "type": payment_type_id,
             "token": card_token,
             "installments": installments,
         }
-        if issuer_id:
-            payment_method["issuer_id"] = issuer_id
-        payload: dict[str, Any] = {
+        return {
             "type": "online",
+            "processing_mode": "automatic",
             "total_amount": amount,
             "external_reference": str(pedido_id),
             "payer": {"email": payer_email},
@@ -173,9 +176,6 @@ class MercadoPagoSdkGateway:
                 ]
             },
         }
-        if self._notification_url:
-            payload["notification_url"] = self._notification_url
-        return payload
 
     def _parse_order(self, raw: Any, *, not_found_as_none: bool = False) -> MercadoPagoOrderResult | None:
         if not isinstance(raw, dict):
@@ -186,9 +186,14 @@ class MercadoPagoSdkGateway:
             return None
         if status_code is not None:
             code_int = int(status_code)
-            if code_int in _UNCERTAIN_HTTP_STATUSES:
+            if code_int == 402 and isinstance(body, dict) and isinstance(body.get("data"), dict):
+                body = body["data"]
+            elif code_int in _UNCERTAIN_HTTP_STATUSES:
+                logger.warning("MercadoPago Orders API timeout status=%s", code_int)
                 raise MercadoPagoTimeoutError(f"MercadoPago timed out with status {code_int}.")
-            if not (200 <= code_int < 300):
+            elif not (200 <= code_int < 300):
+                errors = body.get("errors") if isinstance(body, dict) else body
+                logger.warning("MercadoPago Orders API error status=%s errors=%s", code_int, errors)
                 raise MercadoPagoGatewayError(f"MercadoPago responded with status {code_int}.")
         if not isinstance(body, dict):
             raise MercadoPagoGatewayError("MercadoPago response body is not an object.")

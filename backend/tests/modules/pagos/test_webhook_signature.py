@@ -16,7 +16,7 @@ SECRET = "test-webhook-secret"
 def _signature(*, data_id: str | None, request_id: str | None, ts: int, secret: str = SECRET) -> str:
     parts = []
     if data_id:
-        parts.append(f"id:{data_id}")
+        parts.append(f"id:{data_id.lower()}")
     if request_id:
         parts.append(f"request-id:{request_id}")
     parts.append(f"ts:{ts}")
@@ -121,6 +121,66 @@ def test_expired_timestamp_is_rejected():
             x_signature=sig,
             x_request_id="req-1",
             data_id="ORD-1",
+            secret=SECRET,
+            tolerance_seconds=300,
+            now=_now_ms,
+        )
+
+
+def test_alphanumeric_uppercase_data_id_validates_against_lowercase_manifest():
+    order_id = "ORDTST01MAT8QYP9D5VBQNSZXQNDDCQ4"
+    ts = int(time.time())
+    lowercase_sig = _signature(data_id=order_id.lower(), request_id="req-mp-1", ts=ts)
+
+    validate_webhook_signature(
+        x_signature=lowercase_sig,
+        x_request_id="req-mp-1",
+        data_id=order_id,
+        secret=SECRET,
+        tolerance_seconds=300,
+        now=_now_ms,
+    )
+
+    uppercase_manifest = f"id:{order_id};request-id:req-mp-1;ts:{ts};"
+    uppercase_digest = hmac.new(
+        SECRET.encode("utf-8"), uppercase_manifest.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    uppercase_sig = f"ts={ts},v1={uppercase_digest}"
+
+    with pytest.raises(UnauthorizedError):
+        validate_webhook_signature(
+            x_signature=uppercase_sig,
+            x_request_id="req-mp-1",
+            data_id=order_id,
+            secret=SECRET,
+            tolerance_seconds=300,
+            now=_now_ms,
+        )
+
+
+def test_millisecond_timestamp_is_accepted_within_tolerance():
+    ts_ms = int(time.time() * 1000)
+    sig = _signature(data_id="ORDTST-1", request_id="req-ms", ts=ts_ms)
+
+    validate_webhook_signature(
+        x_signature=sig,
+        x_request_id="req-ms",
+        data_id="ORDTST-1",
+        secret=SECRET,
+        tolerance_seconds=300,
+        now=_now_ms,
+    )
+
+
+def test_expired_millisecond_timestamp_is_rejected():
+    ts_ms = int((time.time() - 3600) * 1000)
+    sig = _signature(data_id="ORDTST-1", request_id="req-ms-old", ts=ts_ms)
+
+    with pytest.raises(UnauthorizedError):
+        validate_webhook_signature(
+            x_signature=sig,
+            x_request_id="req-ms-old",
+            data_id="ORDTST-1",
             secret=SECRET,
             tolerance_seconds=300,
             now=_now_ms,

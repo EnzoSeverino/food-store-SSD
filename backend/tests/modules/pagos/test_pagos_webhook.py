@@ -37,7 +37,7 @@ def _email(prefix: str) -> str:
 def _signature(data_id: str | None, request_id: str | None, ts: int, secret: str = TEST_WEBHOOK_SECRET) -> str:
     parts = []
     if data_id:
-        parts.append(f"id:{data_id}")
+        parts.append(f"id:{data_id.lower()}")
     if request_id:
         parts.append(f"request-id:{request_id}")
     parts.append(f"ts:{ts}")
@@ -691,3 +691,69 @@ async def test_webhook_event_persisted_durably_and_failed_events_can_be_reproces
     pedido_db, _, pagos = await _db_state(pedido.id)
     assert pagos[0].mp_status == "approved"
     assert pedido_db.estado_codigo == "CONFIRMADO"
+
+
+@pytest.mark.asyncio
+async def test_webhook_for_already_confirmed_order_is_idempotent_without_refund_flag(
+    client, pagos_app
+):
+    _, _, pedido, _ = await _setup(estado="CONFIRMADO")
+    async with UnitOfWork() as uow:
+        pago = await uow.pagos.get_latest_by_pedido(pedido.id)
+        await uow.pagos.update(
+            pago,
+            {"mp_status": "approved", "mp_status_detail": "accredited"},
+        )
+
+    fake = FakeMercadoPagoGateway(
+        obtener_result=_result(
+            "ORD-PENDING",
+            status="approved",
+            detail="accredited",
+            external_reference=str(pedido.id),
+        )
+    )
+    _override_gateway(pagos_app, fake)
+
+    resp = await client.post(
+        f"{PAGOS_BASE}/webhook",
+        params={"data.id": "ORD-PENDING"},
+        json=_webhook_payload("ORD-PENDING"),
+        headers=_webhook_headers("ORD-PENDING", request_id="req-confirmed-idem"),
+    )
+
+    assert resp.status_code == 200
+    pedido_db, _, pagos = await _db_state(pedido.id)
+    assert pedido_db is not None and pedido_db.estado_codigo == "CONFIRMADO"
+    assert pagos[0].mp_status == "approved"
+    assert pagos[0].requiere_reembolso is False
+    assert pagos[0].incidencia_motivo is None
+
+
+@pytest.mark.asyncio
+async def test_webhook_approved_on_cancelled_order_marks_refund_incidence(client, pagos_app):
+    _, _, pedido, _ = await _setup(estado="CANCELADO")
+    fake = FakeMercadoPagoGateway(
+        obtener_result=_result(
+            "ORD-PENDING",
+            status="approved",
+            detail="accredited",
+            external_reference=str(pedido.id),
+        )
+    )
+    _override_gateway(pagos_app, fake)
+
+    resp = await client.post(
+        f"{PAGOS_BASE}/webhook",
+        params={"data.id": "ORD-PENDING"},
+        json=_webhook_payload("ORD-PENDING"),
+        headers=_webhook_headers("ORD-PENDING", request_id="req-cancelled-refund"),
+    )
+
+    assert resp.status_code == 200
+    pedido_db, _, pagos = await _db_state(pedido.id)
+    assert pedido_db is not None and pedido_db.estado_codigo == "CANCELADO"
+    assert pagos[0].mp_status == "approved"
+    assert pagos[0].requiere_reembolso is True
+    assert pagos[0].incidencia_motivo is not None
+    assert "CANCELADO" in pagos[0].incidencia_motivo

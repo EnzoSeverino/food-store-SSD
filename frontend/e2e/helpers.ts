@@ -127,7 +127,7 @@ export function signMercadoPagoWebhook(
   timestamp: number,
   secret = E2E_WEBHOOK_SECRET,
 ): string {
-  const manifest = `id:${dataId};request-id:${requestId};ts:${timestamp};`
+  const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${timestamp};`
   const digest = createHmac('sha256', secret).update(manifest).digest('hex')
   return `ts=${timestamp},v1=${digest}`
 }
