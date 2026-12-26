@@ -3,6 +3,8 @@
   "files": {
     "includes": [
       "src/**/*.{ts,tsx,js,jsx}",
+      "e2e/**/*.ts",
+      "playwright.config.ts",
       "vite.config.ts",
       "vitest.config.ts",
       "package.json",

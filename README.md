@@ -457,10 +457,19 @@ python -m app.db.seed       # loads reference data (idempotent)
 
 ```bash
 cd frontend
-npm test            # vitest suite (single run)
+npm test            # vitest suite (single run, incl. MSW integration tests)
 npm run typecheck   # tsc --noEmit
+npm run typecheck:e2e # tsc -p tsconfig.e2e.json --noEmit
+npm run lint        # biome lint .
+npm run format:check # biome format .
 npm run build       # type-check + production build into dist/
+npm run test:e2e    # Playwright E2E suite against real FastAPI + TEST_DATABASE_URL
 ```
+
+> **E2E prerequisites:** run `npx playwright install chromium` once inside `frontend/` and ensure
+> `TEST_DATABASE_URL` in `backend/.env` points to an isolated PostgreSQL test database (different
+> from `DATABASE_URL`). `npm run test:e2e` automatically boots `python -m tests.e2e_server` and
+> Vite on isolated ports (`18000` / `15173`).
 
 ---
 

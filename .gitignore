@@ -40,3 +40,5 @@ Thumbs.db
 logs/
 
 .stitch-refs/
+playwright-report/
+test-results/
