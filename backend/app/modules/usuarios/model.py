@@ -57,7 +57,14 @@ class Usuario(TimestampMixin, table=True):
     nombre: str = Field(sa_type=String(100), nullable=False)
     apellido: str = Field(sa_type=String(100), nullable=False)
     email: str = Field(sa_type=String(254), nullable=False, unique=True, index=True)
-    password_hash: str = Field(sa_type=String(255), nullable=False)
+    password_hash: Optional[str] = Field(default=None, sa_type=String(255), nullable=True)
+    google_sub: Optional[str] = Field(
+        default=None,
+        sa_type=String(255),
+        nullable=True,
+        unique=True,
+        index=True,
+    )
     activo: bool = Field(
         default=True,
         sa_type=Boolean,

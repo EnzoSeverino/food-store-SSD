@@ -87,3 +87,10 @@ class BadGatewayError(AppError):
     title = "Bad Gateway"
     type_slug = "bad-gateway"
     detail = "The upstream payment service failed."
+
+
+class ServiceUnavailableError(AppError):
+    status = 503
+    title = "Service Unavailable"
+    type_slug = "service-unavailable"
+    detail = "The service is temporarily unavailable."

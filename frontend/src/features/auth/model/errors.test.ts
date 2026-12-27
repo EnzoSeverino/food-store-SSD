@@ -5,7 +5,10 @@ import { ApiError } from '@/shared/api'
 import {
   ACCOUNT_DISABLED_MESSAGE,
   EMAIL_TAKEN_MESSAGE,
+  GOOGLE_ACCOUNT_CONFLICT_MESSAGE,
+  GOOGLE_AUTH_NOT_CONFIGURED_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
+  INVALID_GOOGLE_TOKEN_MESSAGE,
   RATE_LIMIT_MESSAGE,
   mapAuthError,
   normalizeFieldName,
@@ -86,6 +89,17 @@ describe('mapAuthError', () => {
   it('falls back to the problem detail', () => {
     expect(mapAuthError(apiError(500, { detail: 'Explotó' }))).toEqual({
       form: 'Explotó',
+      fields: {},
+    })
+  })
+
+  it.each([
+    ['urn:foodstore:error:invalid-google-token', 401, INVALID_GOOGLE_TOKEN_MESSAGE],
+    ['urn:foodstore:error:google-auth-not-configured', 503, GOOGLE_AUTH_NOT_CONFIGURED_MESSAGE],
+    ['urn:foodstore:error:google-account-conflict', 409, GOOGLE_ACCOUNT_CONFLICT_MESSAGE],
+  ])('maps Google error %s to Spanish copy', (type, status, expected) => {
+    expect(mapAuthError(apiError(status, { type }))).toEqual({
+      form: expected,
       fields: {},
     })
   })

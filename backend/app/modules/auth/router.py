@@ -11,6 +11,7 @@ from app.modules.auth.cookies import (
     validate_cookie_origin,
 )
 from app.modules.auth.schemas import (
+    GoogleAuthRequest,
     LoginRequest,
     RegisterRequest,
     TokenResponse,
@@ -18,6 +19,7 @@ from app.modules.auth.schemas import (
 )
 from app.modules.auth.service import (
     authenticate_user,
+    authenticate_with_google,
     build_token_response,
     build_user_response,
     get_user_roles,
@@ -47,6 +49,24 @@ async def register(request: Request, response: Response, body: RegisterRequest) 
 async def login(request: Request, response: Response, body: LoginRequest) -> TokenResponse:
     async with UnitOfWork() as uow:
         authenticated = await authenticate_user(uow, email=body.email, password=body.password)
+        tokens, raw_refresh = await issue_session_tokens(
+            uow,
+            user=authenticated.user,
+            roles=authenticated.roles,
+        )
+    set_refresh_cookie(response, raw_refresh)
+    return tokens
+
+
+@router.post("/google", response_model=TokenResponse)
+@limiter.limit("10/15minutes")
+async def google_login(
+    request: Request,
+    response: Response,
+    body: GoogleAuthRequest,
+) -> TokenResponse:
+    async with UnitOfWork() as uow:
+        authenticated = await authenticate_with_google(uow, credential=body.credential)
         tokens, raw_refresh = await issue_session_tokens(
             uow,
             user=authenticated.user,

@@ -39,6 +39,10 @@ class LoginRequest(BaseSchema):
         return value.lower()
 
 
+class GoogleAuthRequest(BaseSchema):
+    credential: str = Field(min_length=1, max_length=4096)
+
+
 class TokenResponse(BaseSchema):
     access_token: str
     token_type: str = "bearer"

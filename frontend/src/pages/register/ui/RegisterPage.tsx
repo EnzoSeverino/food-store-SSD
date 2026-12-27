@@ -1,12 +1,19 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { AuthSplitLayout, RegisterForm, useRegister } from '@/features/auth'
+import {
+  AuthSplitLayout,
+  GoogleSignInButton,
+  RegisterForm,
+  useGoogleLogin,
+  useRegister,
+} from '@/features/auth'
 import { postAuthPath } from '@/shared/lib'
 
 export function RegisterPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const register = useRegister()
+  const googleLogin = useGoogleLogin()
   const from = (location.state as { from?: unknown } | null)?.from
 
   return (
@@ -22,6 +29,19 @@ export function RegisterPage() {
         }}
         error={register.error}
         isSubmitting={register.isPending}
+      />
+      <GoogleSignInButton
+        onCredential={async (credential) => {
+          try {
+            const user = await googleLogin.mutateAsync(credential)
+            navigate(postAuthPath(from, user.roles), { replace: true })
+          } catch {
+            // The mutation error is rendered by the button section.
+          }
+        }}
+        error={googleLogin.error}
+        isPending={googleLogin.isPending}
+        text="continue_with"
       />
     </AuthSplitLayout>
   )

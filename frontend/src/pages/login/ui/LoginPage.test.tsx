@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
 import { ACCOUNT_DISABLED_MESSAGE, INVALID_CREDENTIALS_MESSAGE } from '@/features/auth'
@@ -17,14 +17,16 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     login: vi.fn(),
+    loginWithGoogle: vi.fn(),
     register: vi.fn(),
     me: vi.fn(),
   }
 })
 
-import { login, me, register } from '@/shared/api'
+import { login, loginWithGoogle, me, register } from '@/shared/api'
 
 const mockedLogin = vi.mocked(login)
+const mockedLoginWithGoogle = vi.mocked(loginWithGoogle)
 const mockedRegister = vi.mocked(register)
 const mockedMe = vi.mocked(me)
 
@@ -77,6 +79,11 @@ beforeEach(() => {
   localStorage.clear()
   useAuthStore.setState(initialState, true)
   vi.clearAllMocks()
+})
+
+afterEach(() => {
+  delete window.google
+  vi.unstubAllEnvs()
 })
 
 describe('LoginPage', () => {
@@ -213,5 +220,41 @@ describe('LoginPage', () => {
     await actor.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     expect(await screen.findByText('Carrito')).toBeInTheDocument()
+  })
+
+  it('logs in with Google credential and shows error when Google account is disabled', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000/api/v1')
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id.apps.googleusercontent.com')
+    let capturedCallback: ((response: { credential?: string }) => void) | undefined
+    window.google = {
+      accounts: {
+        id: {
+          initialize: (config) => {
+            capturedCallback = config.callback
+          },
+          renderButton: vi.fn(),
+        },
+      },
+    }
+
+    mockedLoginWithGoogle.mockRejectedValueOnce(
+      new ApiError({
+        status: 403,
+        type: 'urn:foodstore:error:forbidden',
+        title: 'Forbidden',
+        detail: 'Cuenta desactivada',
+      }),
+    )
+    renderPage()
+
+    await screen.findByTestId('google-signin-container')
+    capturedCallback?.({ credential: 'disabled-google-token' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(ACCOUNT_DISABLED_MESSAGE)
+    expect(mockedLoginWithGoogle).toHaveBeenCalledWith({ credential: 'disabled-google-token' })
+
+    mockedLoginWithGoogle.mockResolvedValueOnce(tokens)
+    mockedMe.mockResolvedValueOnce(user)
+    capturedCallback?.({ credential: 'valid-google-token' })
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
   })
 })

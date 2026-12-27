@@ -1,6 +1,7 @@
 export interface AppEnv {
   apiBaseUrl: string
   mpPublicKey?: string
+  googleClientId?: string
 }
 
 export type EnvResult =
@@ -39,12 +40,14 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   }
 
   const mpPublicKey = source.VITE_MERCADOPAGO_PUBLIC_KEY?.trim()
+  const googleClientId = source.VITE_GOOGLE_CLIENT_ID?.trim()
 
   return {
     ok: true,
     env: {
       apiBaseUrl: rawBaseUrl.replace(/\/+$/, ''),
       ...(mpPublicKey ? { mpPublicKey } : {}),
+      ...(googleClientId ? { googleClientId } : {}),
     },
   }
 }
@@ -53,6 +56,7 @@ export function loadEnv(): EnvResult {
   return parseEnv({
     VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
     VITE_MERCADOPAGO_PUBLIC_KEY: import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY,
+    VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
   })
 }
 
@@ -62,5 +66,14 @@ export function getMpPublicKey(): string | null {
     return null
   }
   const key = result.env.mpPublicKey?.trim()
+  return key ? key : null
+}
+
+export function getGoogleClientId(): string | null {
+  const result = loadEnv()
+  if (!result.ok) {
+    return null
+  }
+  const key = result.env.googleClientId?.trim()
   return key ? key : null
 }

@@ -3,30 +3,22 @@ import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
+import { AuthRouteLayout } from '@/app/layouts/auth-layout'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { RouteErrorFallback } from '@/app/providers/error-boundary'
+import { CarritoPage } from '@/pages/carrito'
+import { DireccionesPage } from '@/pages/direcciones'
 import { HomePage } from '@/pages/home'
+import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
+import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
+import { PerfilPage } from '@/pages/perfil'
+import { ProductoDetallePage } from '@/pages/producto-detalle'
+import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
 
-const ProductoDetallePage = lazy(() =>
-  import('@/pages/producto-detalle').then((m) => ({ default: m.ProductoDetallePage })),
-)
-const LoginPage = lazy(() => import('@/pages/login').then((m) => ({ default: m.LoginPage })))
-const RegisterPage = lazy(() =>
-  import('@/pages/register').then((m) => ({ default: m.RegisterPage })),
-)
-const PerfilPage = lazy(() => import('@/pages/perfil').then((m) => ({ default: m.PerfilPage })))
-const DireccionesPage = lazy(() =>
-  import('@/pages/direcciones').then((m) => ({ default: m.DireccionesPage })),
-)
-const CarritoPage = lazy(() => import('@/pages/carrito').then((m) => ({ default: m.CarritoPage })))
 const CheckoutPage = lazy(() =>
   import('@/pages/checkout').then((m) => ({ default: m.CheckoutPage })),
-)
-const PedidosPage = lazy(() => import('@/pages/pedidos').then((m) => ({ default: m.PedidosPage })))
-const PedidoDetallePage = lazy(() =>
-  import('@/pages/pedidos').then((m) => ({ default: m.PedidoDetallePage })),
 )
 const PagarPage = lazy(() => import('@/pages/pagar').then((m) => ({ default: m.PagarPage })))
 const PagoResultadoPage = lazy(() =>
@@ -130,13 +122,19 @@ function roleRouteGroups(): RouteObject[] {
 
 export const routes: RouteObject[] = [
   {
+    element: <AuthRouteLayout />,
+    errorElement: <RouteErrorFallback />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+    ],
+  },
+  {
     element: <AppShellLayout />,
     errorElement: <RouteErrorFallback />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/productos/:id', element: <ProductoDetallePage /> },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
       {
         element: <RequireAuth />,
         children: [

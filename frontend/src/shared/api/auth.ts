@@ -29,6 +29,10 @@ export interface RegisterPayload {
   password: string
 }
 
+export interface GoogleLoginPayload {
+  credential: string
+}
+
 /**
  * Session endpoints opt out of the 401 refresh flow and global error toast:
  * bad credentials belong to the form, a rejected refresh must not renew itself,
@@ -41,6 +45,12 @@ export const SESSION_REQUEST_CONFIG = {
 
 export async function login(payload: LoginPayload): Promise<TokenResponse> {
   const { data } = await api.post<TokenResponse>('/auth/login', payload, SESSION_REQUEST_CONFIG)
+
+  return data
+}
+
+export async function loginWithGoogle(payload: GoogleLoginPayload): Promise<TokenResponse> {
+  const { data } = await api.post<TokenResponse>('/auth/google', payload, SESSION_REQUEST_CONFIG)
 
   return data
 }

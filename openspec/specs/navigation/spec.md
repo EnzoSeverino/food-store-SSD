@@ -8,7 +8,7 @@ Define cómo el shell de la aplicación presenta la navegación disponible segú
 
 ### Requirement: Shell persistente en todas las rutas
 
-Cada ruta de la aplicación SHALL renderizarse dentro de un shell común que expone el nombre de la aplicación, una cabecera (`banner`) persistente, la navegación correspondiente a la sesión y el contenido de la página. La navegación SHALL permanecer montada durante la navegación interna.
+Cada ruta de la aplicación SHALL renderizarse dentro de un shell común que expone el nombre de la aplicación, una cabecera (`banner`) persistente, la navegación correspondiente a la sesión y el contenido de la página, **con excepción de las rutas de autenticación (`/login` y `/register`)**, que se renderizan en un layout limpio dedicado sin barra superior ni barra lateral del shell (manteniendo únicamente el enlace `"Volver al catálogo"`). La navegación SHALL permanecer montada durante la navegación interna dentro del shell.
 
 El shell SHALL adoptar una de dos variantes de layout según los roles de la sesión:
 - **Variante `topbar`:** para visitantes anónimos y usuarios cuyo único rol sea `CLIENT`, con barra superior fija de `64px` y contenedor centrado `max-w-7xl`.
@@ -16,8 +16,13 @@ El shell SHALL adoptar una de dos variantes de layout según los roles de la ses
 
 #### Scenario: Ruta pública
 
-- **WHEN** se visita `/`, `/login` o `/register`
+- **WHEN** se visita `/`
 - **THEN** la página se renderiza dentro del shell en variante `topbar` y la navegación visible es la anónima
+
+#### Scenario: Rutas de autenticación sin shell
+
+- **WHEN** se visita `/login` o `/register` sin sesión iniciada
+- **THEN** la página se renderiza en el layout limpio de autenticación sin `banner` ni sidebar del shell y ofrece un enlace `"Volver al catálogo"` hacia `/`
 
 #### Scenario: Ruta privada CLIENT
 

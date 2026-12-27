@@ -177,20 +177,50 @@ beforeEach(() => {
 })
 
 describe('router tree', () => {
-  it('declares a single shell instead of two layouts', () => {
-    expect(routes).toHaveLength(1)
+  it('declares an auth layout for /login and /register and a single shell for the rest of the app', () => {
+    expect(routes).toHaveLength(2)
     expect(routes[0].path).toBeUndefined()
-    expect(routes[0].children?.map((route) => route.path)).toContain('*')
+    expect(routes[0].children?.map((route) => route.path)).toEqual(['/login', '/register'])
+    expect(routes[1].path).toBeUndefined()
+    expect(routes[1].children?.map((route) => route.path)).toContain('*')
   })
 
-  it.each(['/', '/login', '/register'])(
-    'renders %s inside the shell without a session',
+  it('renders / inside the shell without a session', async () => {
+    const router = renderAt('/')
+
+    expect(await screen.findByRole('banner')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+    expect(screen.getByRole('link', { name: /Cat/ })).toBeInTheDocument()
+  })
+
+  it.each(['/login', '/register'])(
+    'renders %s in a clean auth layout without the app shell banner',
     async (path) => {
       const router = renderAt(path)
 
-      expect(await screen.findByRole('banner')).toBeInTheDocument()
+      expect(
+        await screen.findByRole('heading', {
+          name: path === '/login' ? 'Iniciar sesión' : 'Crear cuenta',
+        }),
+      ).toBeInTheDocument()
       expect(router.state.location.pathname).toBe(path)
-      expect(screen.getByRole('link', { name: /Cat/ })).toBeInTheDocument()
+      expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', '/')
+    },
+  )
+
+  it.each([
+    ['CLIENT', '/login', '/'],
+    ['CLIENT', '/register', '/'],
+    ['ADMIN', '/login', '/admin/metricas'],
+    ['ADMIN', '/register', '/admin/metricas'],
+  ] as const)(
+    'redirects an already authenticated %s user from %s to %s',
+    async (role, path, expectedHome) => {
+      signInWith([role])
+      const router = renderAt(path)
+
+      expect(router.state.location.pathname).toBe(expectedHome)
     },
   )
 
@@ -223,6 +253,17 @@ describe('router tree', () => {
     expect(await screen.findByRole('heading', { name: /gina no encontrada/ })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
   })
+
+  it.each(['/carrito', '/pedidos', '/direcciones', '/perfil'])(
+    'renders frequent client route %s eagerly without showing RouteFallback',
+    (path) => {
+      signInWith(['CLIENT'])
+      renderAt(path)
+
+      expect(screen.queryByText('Cargando página...')).not.toBeInTheDocument()
+      expect(screen.getByRole('banner')).toBeInTheDocument()
+    },
+  )
 })
 
 describe('role routing', () => {

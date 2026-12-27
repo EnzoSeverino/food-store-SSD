@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getMpPublicKey, parseEnv } from '@/shared/config/env'
+import { getGoogleClientId, getMpPublicKey, parseEnv } from '@/shared/config/env'
 
 const baseUrl = 'http://localhost:8000/api/v1'
 
@@ -69,6 +69,23 @@ describe('parseEnv', () => {
       expect(result.env.mpPublicKey).toBe('TEST-123')
     }
   })
+
+  it('handles VITE_GOOGLE_CLIENT_ID optionally', () => {
+    const empty = parseEnv({ VITE_API_BASE_URL: baseUrl, VITE_GOOGLE_CLIENT_ID: '   ' })
+    expect(empty.ok).toBe(true)
+    if (empty.ok) {
+      expect(empty.env.googleClientId).toBeUndefined()
+    }
+
+    const present = parseEnv({
+      VITE_API_BASE_URL: baseUrl,
+      VITE_GOOGLE_CLIENT_ID: ' 123.apps.googleusercontent.com ',
+    })
+    expect(present.ok).toBe(true)
+    if (present.ok) {
+      expect(present.env.googleClientId).toBe('123.apps.googleusercontent.com')
+    }
+  })
 })
 
 afterEach(() => {
@@ -99,5 +116,16 @@ describe('getMpPublicKey', () => {
     vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'TEST-abc')
 
     expect(getMpPublicKey()).toBeNull()
+  })
+})
+
+describe('getGoogleClientId', () => {
+  it('returns trimmed client id when configured and null otherwise', () => {
+    vi.stubEnv('VITE_API_BASE_URL', baseUrl)
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', ' client-id.apps.googleusercontent.com ')
+    expect(getGoogleClientId()).toBe('client-id.apps.googleusercontent.com')
+
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '   ')
+    expect(getGoogleClientId()).toBeNull()
   })
 })

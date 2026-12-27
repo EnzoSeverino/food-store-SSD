@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useLogout } from '@/features/auth'
@@ -38,10 +38,14 @@ export function AppShellLayout() {
     cartNavItem !== undefined &&
     isItemVisible(cartNavItem, user.roles)
 
-  const handleLogout = () => {
+  const handleCloseSidebar = useCallback(() => {
+    setSidebarOpen(false)
+  }, [setSidebarOpen])
+
+  const handleLogout = useCallback(() => {
     setLogoutPending(true)
     navigate('/')
-  }
+  }, [navigate])
 
   useEffect(() => {
     // The session is cleared only once the public location has committed.
@@ -65,7 +69,7 @@ export function AppShellLayout() {
       homePath={homePath}
       sidebarOpen={sidebarOpen}
       onToggleSidebar={toggleSidebar}
-      onCloseSidebar={() => setSidebarOpen(false)}
+      onCloseSidebar={handleCloseSidebar}
       showCart={showCart}
       cartItemCount={cartItemCount}
       onOpenCart={openCartDrawer}

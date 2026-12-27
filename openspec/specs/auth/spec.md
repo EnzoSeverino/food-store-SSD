@@ -218,3 +218,42 @@ The login form SHALL display a specific deactivated-account message when the log
 #### Scenario: Mensaje distinto de credenciales inválidas
 - **WHEN** the login request responds `401`
 - **THEN** the form still shows the invalid-credentials message and not the deactivated-account message
+
+### Requirement: Login con Google (Google Identity Services)
+
+El sistema SHALL exponer `POST /api/v1/auth/google` aceptando `{ credential: string }` (`BaseSchema(extra="forbid")`). Cuando `GOOGLE_CLIENT_ID` no esté configurado, el endpoint MUST responder `503 Service Unavailable`. Cuando esté configurado, SHALL validar el ID Token usando `google-auth` (`aud == GOOGLE_CLIENT_ID` y `email_verified === true`); un token inválido, expirado o sin email verificado MUST responder `401` (`type_slug = invalid-google-token`).
+
+Al resolver la identidad por `google_sub` o `email` normalizado (incluyendo eliminados para no resucitar cuentas borradas):
+- Si la cuenta encontrada está eliminada lógicamente (`deleted_at IS NOT NULL`), MUST responder `401`.
+- Si la cuenta encontrada está desactivada (`activo = false`), MUST responder `403` con `detail` `"Cuenta desactivada"`.
+- Si existe una cuenta local activa con el mismo email verificado y sin `google_sub`, SHALL vincularla automáticamente guardando `google_sub` (conservando su contraseña local).
+- Si existe una cuenta con ese email vinculada a otro `google_sub`, MUST responder `409` (`type_slug = google-account-conflict`).
+- Si no existe ninguna cuenta, SHALL crear un usuario con `password_hash = NULL`, `google_sub` y rol `CLIENT`.
+
+En caso exitoso, MUST responder `200` emitiendo `access_token` en JSON y la cookie `HttpOnly` de `refresh_token` idéntica a `POST /api/v1/auth/login`. Para cuentas solo-Google (`password_hash IS NULL`), el login local con contraseña MUST responder `401` indistinguible (timing-safe), y el cambio de contraseña o email que exige contraseña actual MUST responder `400` (`type_slug = oauth-no-password`).
+
+En el frontend, `LoginPage` y `RegisterPage` SHALL mostrar el botón `"Continuar con Google"` (Google Identity Services) únicamente cuando `VITE_GOOGLE_CLIENT_ID` esté configurado, degradando limpiamente (oculto) en caso contrario.
+
+#### Scenario: Google login no configurado
+- **GIVEN** `GOOGLE_CLIENT_ID` vacío en backend
+- **WHEN** se invoca `POST /api/v1/auth/google`
+- **THEN** responde `503` con `type = urn:foodstore:error:google-auth-not-configured`
+
+#### Scenario: Token de Google inválido o sin email verificado
+- **WHEN** se envía un ID Token inválido o con `email_verified = false`
+- **THEN** responde `401` con `type = urn:foodstore:error:invalid-google-token` y no emite sesión
+
+#### Scenario: Nuevo usuario creado con Google
+- **GIVEN** un ID Token válido cuyo `sub` y `email` no existen en la base
+- **WHEN** se invoca `POST /api/v1/auth/google`
+- **THEN** se crea el usuario con rol `CLIENT`, `password_hash = NULL` y `google_sub`, y responde `200` con `access_token` y cookie `HttpOnly` de `refresh_token`
+
+#### Scenario: Vinculación automática con cuenta local existente
+- **GIVEN** una cuenta local activa con `email = ada@example.com` y `google_sub = NULL`
+- **WHEN** se envía un ID Token válido de Google con `email = ada@example.com` y `email_verified = true`
+- **THEN** se guarda `google_sub` en esa cuenta sin perder su contraseña local y responde `200` con `access_token` y cookie `HttpOnly`
+
+#### Scenario: Cuenta solo-Google sin contraseña local
+- **GIVEN** una cuenta creada con Google (`password_hash = NULL`)
+- **WHEN** intenta autenticarse en `/auth/login` o cambiar contraseña/email en `/users/me`
+- **THEN** `/auth/login` responde `401` indistinguible y `/users/me` responde `400` con `type = urn:foodstore:error:oauth-no-password`

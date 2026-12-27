@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
 import { EMAIL_TAKEN_MESSAGE } from '@/features/auth'
@@ -16,13 +16,15 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     register: vi.fn(),
+    loginWithGoogle: vi.fn(),
     me: vi.fn(),
   }
 })
 
-import { me, register } from '@/shared/api'
+import { loginWithGoogle, me, register } from '@/shared/api'
 
 const mockedRegister = vi.mocked(register)
+const mockedLoginWithGoogle = vi.mocked(loginWithGoogle)
 const mockedMe = vi.mocked(me)
 
 const tokens = {
@@ -72,6 +74,11 @@ beforeEach(() => {
   localStorage.clear()
   useAuthStore.setState(initialState, true)
   vi.clearAllMocks()
+})
+
+afterEach(() => {
+  delete window.google
+  vi.unstubAllEnvs()
 })
 
 describe('RegisterPage', () => {
@@ -130,6 +137,31 @@ describe('RegisterPage', () => {
     await submitValidForm(actor)
 
     expect(await screen.findByText('Carrito')).toBeInTheDocument()
+  })
+
+  it('registers or logs in with Google credential from RegisterPage', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000/api/v1')
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id.apps.googleusercontent.com')
+    let capturedCallback: ((response: { credential?: string }) => void) | undefined
+    window.google = {
+      accounts: {
+        id: {
+          initialize: (config) => {
+            capturedCallback = config.callback
+          },
+          renderButton: vi.fn(),
+        },
+      },
+    }
+    mockedLoginWithGoogle.mockResolvedValueOnce(tokens)
+    mockedMe.mockResolvedValueOnce(user)
+    renderPage()
+
+    await screen.findByTestId('google-signin-container')
+    capturedCallback?.({ credential: 'register-google-token' })
+
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+    expect(mockedLoginWithGoogle).toHaveBeenCalledWith({ credential: 'register-google-token' })
   })
 })
 

@@ -13,9 +13,10 @@ export type {
   RetryableConfig,
   UnauthorizedHandler,
 } from './client'
-export { login, register, refresh, logout, me } from './auth'
+export { login, loginWithGoogle, register, refresh, logout, me } from './auth'
 export type {
   AuthUserResponse,
+  GoogleLoginPayload,
   LoginPayload,
   RegisterPayload,
   TokenResponse,

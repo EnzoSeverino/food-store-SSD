@@ -15,6 +15,8 @@ EMAIL_ALREADY_REGISTERED = "Email already registered"
 CURRENT_PASSWORD_FIELD = "body.current_password"
 CURRENT_PASSWORD_MESSAGE = "Current password is incorrect"
 CURRENT_PASSWORD_REQUIRED_MESSAGE = "Current password is required to change email"
+OAUTH_NO_PASSWORD_DETAIL = "Accounts signed in with Google do not have a local password."
+OAUTH_NO_PASSWORD_MESSAGE = "Esta cuenta inicia sesión con Google y no tiene contraseña local."
 
 
 async def get_profile(current_user: AuthenticatedUser) -> UserResponse:
@@ -34,6 +36,12 @@ async def update_profile(
 
     email_changed = data.email != user.email
     if email_changed:
+        if user.password_hash is None:
+            raise InputValidationError(
+                OAUTH_NO_PASSWORD_DETAIL,
+                type_slug="oauth-no-password",
+                errors=[{"field": CURRENT_PASSWORD_FIELD, "message": OAUTH_NO_PASSWORD_MESSAGE}],
+            )
         if not data.current_password:
             raise InputValidationError(
                 CURRENT_PASSWORD_REQUIRED_MESSAGE,
@@ -80,6 +88,13 @@ async def change_password(
     user = await uow.usuarios.get_by_id(user_id)
     if user is None:
         raise UnauthorizedError("User not found")
+
+    if user.password_hash is None:
+        raise InputValidationError(
+            OAUTH_NO_PASSWORD_DETAIL,
+            type_slug="oauth-no-password",
+            errors=[{"field": CURRENT_PASSWORD_FIELD, "message": OAUTH_NO_PASSWORD_MESSAGE}],
+        )
 
     if not await verify_password_async(data.current_password, user.password_hash):
         raise InputValidationError(
