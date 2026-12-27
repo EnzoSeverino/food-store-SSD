@@ -52,6 +52,12 @@
   --color-info-700: #1d4ed8;
   --color-info-800: #1e40af;
 
+  --color-accent-50: #f5f3ff;
+  --color-accent-200: #ddd6fe;
+  --color-accent-600: #7c3aed;
+  --color-accent-700: #6d28d9;
+  --color-accent-800: #5b21b6;
+
   /* Tipografías */
   --font-display:
     'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;

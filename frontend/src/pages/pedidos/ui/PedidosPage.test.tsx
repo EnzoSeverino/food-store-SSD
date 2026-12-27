@@ -93,7 +93,7 @@ describe('PedidosPage', () => {
 
     await screen.findByRole('link', { name: 'Pedido #15' })
     expect(mockedGetPedidos).toHaveBeenCalledWith(
-      { skip: 0, limit: 10 },
+      { skip: 0, limit: 10, solo_propios: true },
       { signal: expect.any(AbortSignal) },
     )
 
@@ -105,7 +105,7 @@ describe('PedidosPage', () => {
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
-        { skip: 10, limit: 10 },
+        { skip: 10, limit: 10, solo_propios: true },
         { signal: expect.any(AbortSignal) },
       ),
     )
@@ -116,6 +116,7 @@ describe('PedidosPage', () => {
         {
           skip: 0,
           limit: 10,
+          solo_propios: true,
           estado: 'CONFIRMADO',
         },
         { signal: expect.any(AbortSignal) },
@@ -125,7 +126,7 @@ describe('PedidosPage', () => {
     await actor.selectOptions(select, '')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
-        { skip: 0, limit: 10 },
+        { skip: 0, limit: 10, solo_propios: true },
         { signal: expect.any(AbortSignal) },
       ),
     )
@@ -153,6 +154,7 @@ describe('PedidosPage', () => {
         {
           skip: 0,
           limit: 10,
+          solo_propios: true,
           estado: 'CONFIRMADO',
         },
         { signal: expect.any(AbortSignal) },
@@ -164,7 +166,7 @@ describe('PedidosPage', () => {
     expect(select).toHaveValue('')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
-        { skip: 0, limit: 10 },
+        { skip: 0, limit: 10, solo_propios: true },
         { signal: expect.any(AbortSignal) },
       ),
     )
@@ -183,7 +185,7 @@ describe('PedidosPage', () => {
     await actor.click(siguiente)
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
-        { skip: 10, limit: 10 },
+        { skip: 10, limit: 10, solo_propios: true },
         { signal: expect.any(AbortSignal) },
       ),
     )
@@ -193,7 +195,7 @@ describe('PedidosPage', () => {
     await actor.click(screen.getByRole('button', { name: 'Anterior' }))
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
-        { skip: 0, limit: 10 },
+        { skip: 0, limit: 10, solo_propios: true },
         { signal: expect.any(AbortSignal) },
       ),
     )

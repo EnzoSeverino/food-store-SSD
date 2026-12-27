@@ -167,7 +167,10 @@ class ProductoRepository(BaseRepository[Producto]):
                 ProductoIngrediente.es_removible.label("es_removible"),
             )
             .join(ProductoIngrediente, ProductoIngrediente.ingrediente_id == Ingrediente.id)
-            .where(ProductoIngrediente.producto_id == producto_id)
+            .where(
+                ProductoIngrediente.producto_id == producto_id,
+                Ingrediente.deleted_at.is_(None),
+            )
             .order_by(Ingrediente.nombre.asc(), Ingrediente.id.asc())
         )
         result = await self.session.execute(stmt)
@@ -262,9 +265,14 @@ class ProductoRepository(BaseRepository[Producto]):
         ids = sorted({int(producto_id) for producto_id in producto_ids})
         if not ids:
             return {}
-        stmt = select(ProductoIngrediente.producto_id, ProductoIngrediente.ingrediente_id).where(
-            ProductoIngrediente.producto_id.in_(ids),
-            ProductoIngrediente.es_removible.is_(True),
+        stmt = (
+            select(ProductoIngrediente.producto_id, ProductoIngrediente.ingrediente_id)
+            .join(Ingrediente, Ingrediente.id == ProductoIngrediente.ingrediente_id)
+            .where(
+                ProductoIngrediente.producto_id.in_(ids),
+                ProductoIngrediente.es_removible.is_(True),
+                Ingrediente.deleted_at.is_(None),
+            )
         )
         result = await self.session.execute(stmt)
         mapping: dict[int, set[int]] = {}

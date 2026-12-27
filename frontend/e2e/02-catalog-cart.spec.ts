@@ -43,5 +43,18 @@ test.describe('Flow 2 — Public catalog, filters/allergens, and cart', () => {
     await expect(page.getByText('Burger Clasica')).toBeVisible()
     await expect(page.getByText('Exclusiones: Cebolla')).toBeVisible()
     await expect(page.getByText(/Subtotal:\s*\$\s*9\.000/)).toBeVisible()
+
+    // Logging out and signing in as another user must not leak the previous cart.
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page.getByRole('link', { name: 'Mi Perfil' })).toBeHidden()
+    const storedCartAfterLogout = await page.evaluate(() =>
+      window.localStorage.getItem('food-store-cart'),
+    )
+    expect(storedCartAfterLogout).toBeNull()
+
+    await loginViaUi(page, seed.users.admin.email, seed.users.admin.password)
+    await page.goto('/carrito')
+    await expect(page.getByText('Burger Clasica')).toBeHidden()
+    await expect(page.getByText('Tu carrito está vacío')).toBeVisible()
   })
 })

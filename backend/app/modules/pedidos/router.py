@@ -40,6 +40,7 @@ async def get_pedidos(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
     busqueda: str | None = Query(default=None, max_length=100),
+    solo_propios: bool = Query(default=False),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> PedidoListResponse:
     async with UnitOfWork(readonly=True) as uow:
@@ -52,6 +53,7 @@ async def get_pedidos(
             desde=desde,
             hasta=hasta,
             busqueda=busqueda,
+            solo_propios=solo_propios,
         )
 
 

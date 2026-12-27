@@ -14,11 +14,13 @@ def _normalize_nombre(nombre: str) -> str:
     if not cleaned:
         raise InputValidationError(
             "Category name is required.",
+            type_slug="category-name-required",
             errors=[{"field": "nombre", "message": "Category name is required."}],
         )
     if len(cleaned) > 100:
         raise InputValidationError(
             "Category name must be at most 100 characters.",
+            type_slug="category-name-too-long",
             errors=[{"field": "nombre", "message": "Category name must be at most 100 characters."}],
         )
     return cleaned
@@ -60,7 +62,7 @@ async def _get_active_category_or_404(
         else await repo.get_by_id_active(categoria_id)
     )
     if category is None:
-        raise NotFoundError("Category not found.")
+        raise NotFoundError("Category not found.", type_slug="category-not-found")
     return category
 
 
@@ -75,16 +77,18 @@ async def _validate_parent(
     if current_category_id is not None and parent_id == current_category_id:
         raise InputValidationError(
             "A category cannot be its own parent.",
+            type_slug="category-self-parent",
             errors=[{"field": "padre_id", "message": "A category cannot be its own parent."}],
         )
     parent = await repo.get_by_id_active(parent_id)
     if parent is None:
-        raise NotFoundError("Parent category not found.")
+        raise NotFoundError("Parent category not found.", type_slug="parent-category-not-found")
     if current_category_id is not None:
         creates_cycle = await repo.is_descendant(ancestor_id=current_category_id, candidate_id=parent_id)
         if creates_cycle:
             raise InputValidationError(
                 "A category cannot be moved under one of its own descendants.",
+                type_slug="category-cycle",
                 errors=[{"field": "padre_id", "message": "A category cannot be moved under one of its own descendants."}],
             )
 
@@ -104,6 +108,7 @@ async def _ensure_unique_name(
     if conflict is not None:
         raise InputValidationError(
             "A category with this name already exists at the same level.",
+            type_slug="duplicate-category",
             errors=[{"field": "nombre", "message": "A category with this name already exists at the same level."}],
         )
 
@@ -171,8 +176,14 @@ async def delete_category(uow: UnitOfWork, *, categoria_id: int) -> None:
     category = await _get_active_category_or_404(repo, categoria_id, for_update=True)
 
     if await repo.has_active_children(categoria_id):
-        raise ConflictError("Category has active child categories; reassign or remove them first.")
+        raise ConflictError(
+            "Category has active child categories; reassign or remove them first.",
+            type_slug="category-has-children",
+        )
     if await repo.has_active_associated_products(categoria_id):
-        raise ConflictError("Category has active associated products; reassign them first.")
+        raise ConflictError(
+            "Category has active associated products; reassign them first.",
+            type_slug="category-has-products",
+        )
 
     await repo.soft_delete(category)

@@ -139,8 +139,31 @@ describe('IngredientesPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Leche')
     await user.click(screen.getByRole('button', { name: 'Crear ingrediente' }))
 
+    expect(await screen.findByText('Ya existe un ingrediente con ese nombre.')).toBeInTheDocument()
+  })
+
+  it('shows Spanish conflict message when deleting an ingredient in use', async () => {
+    mockedGetIngredients.mockResolvedValue(page)
+    mockedDeleteIngredient.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        type: 'urn:foodstore:error:ingredient-in-use',
+        title: 'Conflict',
+        detail: 'Ingredient has active associated products; remove it from those products first.',
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Leche')
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Leche' }))
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+
     expect(
-      await screen.findByText('An ingredient with this name already exists.'),
+      await screen.findByText(
+        'No se puede eliminar el ingrediente porque está asociado a productos activos. Quitalo de esos productos primero.',
+      ),
     ).toBeInTheDocument()
   })
 

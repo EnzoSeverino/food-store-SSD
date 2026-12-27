@@ -759,29 +759,19 @@ async def test_replace_ingredients_rules_and_historical_soft_deleted(client):
     )
     assert duplicates.status_code == 400
 
-    # Soft-delete Leche while it remains associated with the product.
-    assert (await client.delete(f"{INGREDIENTS_BASE}/{leche['id']}", headers=headers)).status_code == 204
+    # Deleting Leche while associated with an active product is blocked with 409.
+    blocked_delete = await client.delete(f"{INGREDIENTS_BASE}/{leche['id']}", headers=headers)
+    assert blocked_delete.status_code == 409
+    assert blocked_delete.json()["type"] == "urn:foodstore:error:ingredient-in-use"
 
-    # Keep historical association plus active ingredients is allowed.
-    kept = await client.put(
-        f"{PRODUCTS_BASE}/{product['id']}/ingredientes",
-        headers=headers,
-        json={
-            "ingredientes": [
-                {"ingrediente_id": leche["id"], "es_removible": True},
-                {"ingrediente_id": huevo["id"], "es_removible": True},
-            ]
-        },
-    )
-    assert kept.status_code == 200
-    assert {item["id"] for item in kept.json()["ingredientes"]} == {leche["id"], huevo["id"]}
+    # Unassociated ingredient Sal can be soft-deleted and cannot be associated afterwards.
+    assert (await client.delete(f"{INGREDIENTS_BASE}/{sal['id']}", headers=headers)).status_code == 204
 
-    # A soft-deleted ingredient not previously associated is rejected for a new product.
     other = await create_producto(client, headers, nombre="Otro")
     rejected = await client.put(
         f"{PRODUCTS_BASE}/{other['id']}/ingredientes",
         headers=headers,
-        json={"ingredientes": [{"ingrediente_id": leche["id"], "es_removible": True}]},
+        json={"ingredientes": [{"ingrediente_id": sal["id"], "es_removible": True}]},
     )
     assert rejected.status_code == 400
     rejected_hint = await client.put(
@@ -793,6 +783,18 @@ async def test_replace_ingredients_rules_and_historical_soft_deleted(client):
 
     other_detail = await client.get(f"{PRODUCTS_BASE}/{other['id']}", headers=headers)
     assert other_detail.json()["ingredientes"] == []
+
+    # Defense in depth: if an ingredient is soft-deleted directly in DB, product detail hides it.
+    from app.core.uow import UnitOfWork
+
+    async with UnitOfWork() as uow:
+        leche_entity = await uow.ingredientes.get_by_id_active(leche["id"])
+        assert leche_entity is not None
+        await uow.ingredientes.soft_delete(leche_entity)
+
+    detail_after_direct_delete = await client.get(f"{PRODUCTS_BASE}/{product['id']}", headers=headers)
+    assert detail_after_direct_delete.status_code == 200
+    assert {item["id"] for item in detail_after_direct_delete.json()["ingredientes"]} == {huevo["id"]}
 
     missing_product = await client.put(
         f"{PRODUCTS_BASE}/999999/ingredientes", headers=headers, json={"ingredientes": []}

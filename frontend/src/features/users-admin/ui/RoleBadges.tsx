@@ -1,7 +1,7 @@
 import type { Role } from '@/shared/stores/auth-store'
 import { Badge, type BadgeVariant } from '@/shared/ui'
 
-import { ROLE_LABELS } from '../model/format'
+import { ROLE_LABELS, sortRoles } from '../model/format'
 
 const ROLE_BADGE_VARIANTS: Record<Role, BadgeVariant> = {
   ADMIN: 'brand',
@@ -15,9 +15,11 @@ export interface RoleBadgesProps {
 }
 
 export function RoleBadges({ roles }: RoleBadgesProps) {
+  const orderedRoles = sortRoles(roles)
+
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label="Roles del usuario">
-      {roles.map((role) => (
+      {orderedRoles.map((role) => (
         <li key={role}>
           <Badge variant={ROLE_BADGE_VARIANTS[role] ?? 'neutral'}>
             {ROLE_LABELS[role] ?? role}

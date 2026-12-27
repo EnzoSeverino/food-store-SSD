@@ -8,7 +8,7 @@ Provides read-side visibility of orders for clients and order-management staff: 
 
 ### Requirement: Order list endpoint and pagination
 
-The system SHALL expose `GET /api/v1/pedidos` accepting `skip` (>= 0, default 0), `limit` (1..100, default 20), and optional `estado`, `desde`, `hasta`, and `busqueda`. It MUST return `{ items, total, skip, limit }` ordered by `created_at` descending with `id` as tie-breaker; each item MUST include `id`, `estado_codigo`, `created_at`, `total`, `cantidad_items` (sum of line quantities), and `cliente_nombre`.
+The system SHALL expose `GET /api/v1/pedidos` accepting `skip` (>= 0, default 0), `limit` (1..100, default 20), and optional `estado`, `desde`, `hasta`, `busqueda`, and `solo_propios` (boolean, default `false`). It MUST return `{ items, total, skip, limit }` ordered by `created_at` descending with `id` as tie-breaker; each item MUST include `id`, `estado_codigo`, `created_at`, `total`, `cantidad_items` (sum of line quantities), and `cliente_nombre`.
 
 #### Scenario: Paginated list response
 
@@ -27,7 +27,7 @@ The system SHALL expose `GET /api/v1/pedidos` accepting `skip` (>= 0, default 0)
 
 ### Requirement: Order list visibility by role
 
-Listing SHALL require a valid Bearer token. A user with `CLIENT` and without `PEDIDOS`/`ADMIN` MUST receive only their own orders; a user with `PEDIDOS` or `ADMIN` MUST receive all orders; `STOCK` MUST receive `403`; missing or invalid authentication MUST receive `401`.
+Listing SHALL require a valid Bearer token. A user with `CLIENT` and without `PEDIDOS`/`ADMIN` MUST receive only their own orders; a user with `PEDIDOS` or `ADMIN` MUST receive all orders when `solo_propios` is `false` or omitted, and only their own orders (`usuario_id == actor.id`) when `solo_propios=true`; `STOCK` MUST receive `403` regardless of `solo_propios`; missing or invalid authentication MUST receive `401`.
 
 #### Scenario: Client sees only own orders
 
@@ -35,10 +35,16 @@ Listing SHALL require a valid Bearer token. A user with `CLIENT` and without `PE
 - **WHEN** one client requests the order list
 - **THEN** only that client's orders appear in `items` and `total`
 
-#### Scenario: Manager and admin see all orders
+#### Scenario: Manager and admin see all orders by default
 
-- **WHEN** an authenticated `PEDIDOS` or `ADMIN` user requests the order list
+- **WHEN** an authenticated `PEDIDOS` or `ADMIN` user requests the order list without `solo_propios=true`
 - **THEN** orders from every client appear in the response
+
+#### Scenario: Manager and admin filter to own orders with solo_propios
+
+- **GIVEN** orders owned by an `ADMIN` or `PEDIDOS` user alongside orders owned by other users
+- **WHEN** that user requests `GET /api/v1/pedidos?solo_propios=true`
+- **THEN** only orders owned by the caller appear in `items` and `total`
 
 #### Scenario: Stock role denied list
 
@@ -179,7 +185,7 @@ Order detail MUST include `cliente` with `id`, `nombre`, `apellido`, and `email`
 
 ### Requirement: Client order list UI
 
-The `/pedidos` page for `CLIENT` and `ADMIN` SHALL show the caller's orders with order number, date, current state, total, and item count, newest first. It MUST support filtering by state, pagination with total, loading/error/empty states, and navigation to `/pedidos/:pedidoId`.
+The `/pedidos` page for `CLIENT` and `ADMIN` SHALL request `GET /api/v1/pedidos` with `solo_propios=true` and show only the caller's own orders with order number, date, current state, total, and item count, newest first. It MUST support filtering by state, pagination with total, loading/error/empty states, and navigation to `/pedidos/:pedidoId`. `/gestion/pedidos` MUST continue omitting `solo_propios` to display the global management list.
 
 #### Scenario: Client lists and filters own orders
 

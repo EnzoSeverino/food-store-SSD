@@ -139,7 +139,7 @@ describe('CategoriasPage', () => {
 
     expect(
       await screen.findByText(
-        'Category has active child categories; reassign or remove them first.',
+        'No se puede eliminar la categoría porque tiene subcategorías activas. Reasignalas o eliminalas primero.',
       ),
     ).toBeInTheDocument()
   })

@@ -117,6 +117,7 @@ export interface PedidoListParams {
   desde?: string
   hasta?: string
   busqueda?: string
+  solo_propios?: boolean
 }
 
 export interface PedidoListItem {

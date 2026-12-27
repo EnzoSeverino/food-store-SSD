@@ -40,4 +40,18 @@ describe('mapProductError', () => {
 
     expect(mapProductError(error)).toEqual({ form: 'Stock would become negative.', field: null })
   })
+
+  it('maps negative-stock type_slug to Spanish copy', () => {
+    const error = new ApiError({
+      status: 409,
+      type: 'urn:foodstore:error:negative-stock',
+      title: 'Conflict',
+      detail: 'Stock adjustment would result in negative stock.',
+    })
+
+    expect(mapProductError(error)).toEqual({
+      form: 'El ajuste dejaría el stock en negativo.',
+      field: null,
+    })
+  })
 })

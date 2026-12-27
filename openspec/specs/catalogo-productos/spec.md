@@ -98,7 +98,7 @@ In addition, the system SHALL expose dedicated management read endpoints `GET /a
 - **THEN** unavailable and soft-deleted products remain excluded and no stock quantity is exposed
 
 ### Requirement: Public product detail
-The system SHALL expose a public `GET /api/v1/productos/{id}` endpoint returning `nombre`, `descripcion`, `precio_base`, `imagen_url`, `disponible`, a boolean `hay_stock` derived from `stock_cantidad > 0`, its categories and its ingredients with `es_alergeno` and `es_removible`. The response MUST NOT include the exact stock quantity.
+The system SHALL expose a public `GET /api/v1/productos/{id}` endpoint returning `nombre`, `descripcion`, `precio_base`, `imagen_url`, `disponible`, a boolean `hay_stock` derived from `stock_cantidad > 0`, its categories and its active (non-deleted) ingredients with `es_alergeno` and `es_removible`. The response MUST NOT include the exact stock quantity. Editing an associated ingredient's name or `es_alergeno` MUST be reflected immediately in product detail responses, and soft-deleted ingredients MUST be excluded from product ingredient reads and removable exclusions as defense in depth.
 
 #### Scenario: Detail of a public product
 - **WHEN** a client requests the detail of an available non-deleted product with ingredients and categories
@@ -165,19 +165,19 @@ The system SHALL allow `STOCK` or `ADMIN` to replace a product's categories thro
 - **THEN** the system responds with a validation/not-found error and leaves existing associations unchanged
 
 ### Requirement: Ingredient association replacement
-The system SHALL allow `STOCK` or `ADMIN` to replace a product's ingredients through `PUT /api/v1/productos/{id}/ingredientes` using a list of `{ingrediente_id, es_removible}` entries. New references MUST be active; a soft-deleted ingredient MAY only remain if it was already associated with that product. Duplicate identifiers MUST be rejected.
+The system SHALL allow `STOCK` or `ADMIN` to replace a product's ingredients through `PUT /api/v1/productos/{id}/ingredientes` using a list of `{ingrediente_id, es_removible}` entries. Referenced ingredients MUST be active (non-deleted); duplicate identifiers MUST be rejected. Product ingredient queries and removable exclusion checks MUST exclude ingredients with `deleted_at IS NOT NULL` as defense in depth.
 
 #### Scenario: Replace ingredients
 - **WHEN** an authorized user submits a valid list of active ingredients for an active product
 - **THEN** the previous associations are replaced atomically and the product detail exposes the new ingredients with their allergen and removable flags
 
-#### Scenario: Soft-deleted ingredient rejected for new association
-- **WHEN** an authorized user includes a soft-deleted ingredient that is not currently associated with the product
+#### Scenario: Soft-deleted ingredient rejected for association
+- **WHEN** an authorized user includes a soft-deleted ingredient
 - **THEN** the system rejects the request without changing the product's existing associations
 
-#### Scenario: Keep historical association
-- **WHEN** an authorized user replaces associations and keeps an ingredient that is soft-deleted but already associated with that product, alongside valid active ingredients
-- **THEN** the historical association is preserved while new soft-deleted references remain rejected
+#### Scenario: Ingredient updates reflect on associated products
+- **WHEN** an authorized user updates the name or `es_alergeno` flag of an ingredient associated with a product
+- **THEN** subsequent product detail reads expose the updated name and `es_alergeno` flag
 
 ### Requirement: Catalog management authorization
 All product mutations and association endpoints SHALL require authentication and MUST be restricted to users with role `STOCK` or `ADMIN`. Public listing and public detail SHALL remain accessible without authentication.

@@ -222,11 +222,15 @@ def _normalize_estado(value: str | None) -> str:
 MANAGEMENT_ROLES = {"PEDIDOS", "ADMIN"}
 
 
-def _resolve_visibility_scope(actor: AuthenticatedUser) -> int | None:
+def _resolve_visibility_scope(
+    actor: AuthenticatedUser,
+    *,
+    solo_propios: bool = False,
+) -> int | None:
     """Return the owner id to scope to, or None when the actor can see every order."""
     roles = set(actor.roles or [])
     if roles.intersection(MANAGEMENT_ROLES):
-        return None
+        return actor.id if solo_propios else None
     if "CLIENT" in roles:
         return actor.id
     raise ForbiddenError("You do not have permission to view orders.")
@@ -242,6 +246,7 @@ async def listar_pedidos(
     desde: date | None = None,
     hasta: date | None = None,
     busqueda: str | None = None,
+    solo_propios: bool = False,
 ) -> dict:
     """List orders visible to the caller, newest first, with filters and pagination."""
     if desde is not None and hasta is not None and desde > hasta:
@@ -250,7 +255,7 @@ async def listar_pedidos(
             errors=[{"field": "hasta", "message": "Start date must be on or before end date."}],
         )
 
-    usuario_id = _resolve_visibility_scope(actor)
+    usuario_id = _resolve_visibility_scope(actor, solo_propios=solo_propios)
     estado_normalizado = _normalize_estado(estado) or None
     result = await uow.pedidos.list_visible(
         usuario_id=usuario_id,

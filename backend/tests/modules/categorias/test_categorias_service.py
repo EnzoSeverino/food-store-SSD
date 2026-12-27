@@ -84,7 +84,9 @@ async def test_update_rejects_self_parent_and_cycle(db_session_factory):
         tree = await list_category_tree(uow)
 
     assert self_err.value.errors[0]["field"] == "padre_id"
+    assert self_err.value.type_slug == "category-self-parent"
     assert cycle_err.value.errors[0]["field"] == "padre_id"
+    assert cycle_err.value.type_slug == "category-cycle"
     # hierarchy unchanged
     assert tree[0]["id"] == root["id"]
     assert tree[0]["subcategories"][0]["id"] == child["id"]

@@ -539,5 +539,8 @@ async def adjust_product_stock(
         existing = await repo.get_by_id_active(producto_id)
         if existing is None:
             raise NotFoundError("Product not found.")
-        raise ConflictError("Stock adjustment would result in negative stock.")
+        raise ConflictError(
+            "Stock adjustment would result in negative stock.",
+            type_slug="negative-stock",
+        )
     return await _management_detail(repo, updated)

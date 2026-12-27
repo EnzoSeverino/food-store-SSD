@@ -109,8 +109,66 @@ async def test_stock_role_denied_list_and_unauthenticated_denied(client):
     assert denied.status_code == 403
     assert "items" not in denied.json()
 
+    denied_own = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "true"},
+        headers=auth_headers(stock_id, stock_email, roles=("STOCK",)),
+    )
+    assert denied_own.status_code == 403
+
     unauthenticated = await client.get(PEDIDOS_BASE)
     assert unauthenticated.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_solo_propios_scopes_admin_and_pedidos_to_own_orders(client):
+    await seed_catalogs()
+    alice_id, alice_email = await _seed_user(prefix="alice")
+    admin_id, admin_email = await _seed_user(roles=("ADMIN",), prefix="admin")
+    manager_id, manager_email = await _seed_user(roles=("PEDIDOS",), prefix="mgr")
+    product = await create_product("Milanesa", precio="100.00", stock=20)
+    alice_order = await create_order(alice_id, items=((product.id, 1),))
+    admin_order = await create_order(admin_id, items=((product.id, 1),))
+
+    # ADMIN sees all orders when solo_propios is omitted or false.
+    admin_all = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "false"},
+        headers=auth_headers(admin_id, admin_email, roles=("ADMIN",)),
+    )
+    assert admin_all.status_code == 200
+    assert {item["id"] for item in admin_all.json()["items"]} == {alice_order.id, admin_order.id}
+
+    # ADMIN sees only own orders when solo_propios=true.
+    admin_own = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "true"},
+        headers=auth_headers(admin_id, admin_email, roles=("ADMIN",)),
+    )
+    assert admin_own.status_code == 200
+    assert admin_own.json()["total"] == 1
+    assert [item["id"] for item in admin_own.json()["items"]] == [admin_order.id]
+
+    # PEDIDOS with no own orders gets an empty list when solo_propios=true.
+    mgr_own = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "true"},
+        headers=auth_headers(manager_id, manager_email, roles=("PEDIDOS",)),
+    )
+    assert mgr_own.status_code == 200
+    assert mgr_own.json()["total"] == 0
+    assert mgr_own.json()["items"] == []
+
+    # CLIENT always remains scoped to own orders regardless of solo_propios.
+    for flag in ("true", "false"):
+        client_resp = await client.get(
+            PEDIDOS_BASE,
+            params={"solo_propios": flag},
+            headers=auth_headers(alice_id, alice_email, roles=("CLIENT",)),
+        )
+        assert client_resp.status_code == 200
+        assert client_resp.json()["total"] == 1
+        assert [item["id"] for item in client_resp.json()["items"]] == [alice_order.id]
 
 
 @pytest.mark.asyncio

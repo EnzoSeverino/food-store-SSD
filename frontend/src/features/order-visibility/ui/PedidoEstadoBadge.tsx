@@ -10,7 +10,7 @@ const ESTADO_BADGE_VARIANT: Record<EstadoPedidoCodigo, BadgeVariant> = {
   PENDIENTE: 'warning',
   CONFIRMADO: 'info',
   EN_PREP: 'brand',
-  EN_CAMINO: 'info',
+  EN_CAMINO: 'accent',
   ENTREGADO: 'success',
   CANCELADO: 'error',
 }

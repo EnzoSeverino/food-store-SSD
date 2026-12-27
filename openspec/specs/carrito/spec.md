@@ -97,3 +97,15 @@ The authenticated app shell SHALL expose a cart control showing the current item
 #### Scenario: Navigate to the cart page
 - **WHEN** a client navigating as client opens "Mi Carrito"
 - **THEN** the cart page renders the cart summary for the same cart state
+
+### Requirement: Cart isolation across sessions
+
+The persisted shopping cart (`food-store-cart`) MUST be cleared whenever `clearSessionState()` runs — on logout, session expiry, and login/registration — so that no user inherits cart lines from a previous user or session in the same browser tab.
+
+#### Scenario: Logging out clears the cart
+- **WHEN** User A adds items to the cart and logs out (or their session expires)
+- **THEN** `useCartStore` becomes empty and `localStorage.getItem('food-store-cart')` is removed
+
+#### Scenario: Switching accounts does not leak cart items
+- **WHEN** User A adds items to the cart, logs out, and User B logs in in the same browser tab
+- **THEN** User B sees an empty cart

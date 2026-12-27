@@ -39,7 +39,7 @@ export function PedidosPage() {
   const [estado, setEstado] = useState<EstadoPedidoCodigo | ''>('')
   const [skip, setSkip] = useState(0)
 
-  const params: PedidoListParams = { skip, limit: PAGE_SIZE }
+  const params: PedidoListParams = { skip, limit: PAGE_SIZE, solo_propios: true }
   if (estado) {
     params.estado = estado
   }

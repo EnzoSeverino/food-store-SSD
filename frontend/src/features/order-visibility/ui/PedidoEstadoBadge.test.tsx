@@ -12,14 +12,17 @@ describe('PedidoEstadoBadge', () => {
     expect(screen.getByText(label)).toBeInTheDocument()
   })
 
-  it('maps each order state to its semantic badge variant', () => {
+  it('maps each order state to a unique semantic badge variant', () => {
     expect(pedidoEstadoBadgeVariant('PENDIENTE')).toBe('warning')
     expect(pedidoEstadoBadgeVariant('CONFIRMADO')).toBe('info')
     expect(pedidoEstadoBadgeVariant('EN_PREP')).toBe('brand')
-    expect(pedidoEstadoBadgeVariant('EN_CAMINO')).toBe('info')
+    expect(pedidoEstadoBadgeVariant('EN_CAMINO')).toBe('accent')
     expect(pedidoEstadoBadgeVariant('ENTREGADO')).toBe('success')
     expect(pedidoEstadoBadgeVariant('CANCELADO')).toBe('error')
     expect(pedidoEstadoBadgeVariant('DESCONOCIDO')).toBe('neutral')
+
+    const variants = Object.keys(ESTADO_LABELS).map((code) => pedidoEstadoBadgeVariant(code))
+    expect(new Set(variants).size).toBe(6)
   })
 
   it('falls back to the raw code for an unknown state', () => {

@@ -116,6 +116,7 @@ async def test_post_categoria_duplicate_same_level_returns_400_problem(client):
     assert dup.headers["content-type"].startswith("application/problem+json")
     body = dup.json()
     assert body["status"] == 400
+    assert body["type"] == "urn:foodstore:error:duplicate-category"
     assert "nombre" in problem_fields(body)
 
 
@@ -137,6 +138,7 @@ async def test_put_categoria_cycle_returns_400_problem(client):
     assert response.headers["content-type"].startswith("application/problem+json")
     body = response.json()
     assert body["status"] == 400
+    assert body["type"] == "urn:foodstore:error:category-cycle"
     assert "padre_id" in problem_fields(body)
 
 
@@ -153,6 +155,7 @@ async def test_delete_categoria_blocked_by_active_child_returns_409(client):
     assert response.status_code == 409
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["status"] == 409
+    assert response.json()["type"] == "urn:foodstore:error:category-has-children"
 
 
 @pytest.mark.asyncio
@@ -168,6 +171,7 @@ async def test_delete_categoria_blocked_by_active_associated_product_returns_409
     assert response.status_code == 409
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["status"] == 409
+    assert response.json()["type"] == "urn:foodstore:error:category-has-products"
 
     tree = (await client.get(CATEGORIES_BASE)).json()
     assert [node["id"] for node in tree] == [cat["id"]]

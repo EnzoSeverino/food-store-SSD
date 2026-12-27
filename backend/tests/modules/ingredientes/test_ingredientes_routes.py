@@ -63,6 +63,7 @@ async def test_create_ingredient_rejects_duplicate_name_case_insensitive(client)
     assert dup.status_code == 409
     assert dup.headers["content-type"].startswith("application/problem+json")
     assert dup.json()["status"] == 409
+    assert dup.json()["type"] == "urn:foodstore:error:duplicate-ingredient"
 
 
 @pytest.mark.asyncio
@@ -153,4 +154,58 @@ async def test_ingrediente_id_over_int64_returns_400(client):
     headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
     resp = await client.delete(f"{INGREDIENTS_BASE}/9223372036854775808", headers=headers)
     assert resp.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_delete_ingredient_blocked_when_used_by_active_product_and_updates_reflect(client):
+    stock_id = await seed_user(email="stock@example.com", roles=("STOCK",))
+    headers = auth_headers(stock_id, "stock@example.com", ("STOCK",))
+
+    ing = (
+        await client.post(INGREDIENTS_BASE, headers=headers, json={"nombre": "Leche", "es_alergeno": False})
+    ).json()
+    product = (
+        await client.post(
+            "/api/v1/productos",
+            headers=headers,
+            json={
+                "nombre": "Licuado",
+                "descripcion": "Cremoso",
+                "imagen_url": "https://example.com/licuado.png",
+                "precio_base": "120.00",
+                "stock_cantidad": 10,
+                "disponible": True,
+                "ingredientes": [{"ingrediente_id": ing["id"], "es_removible": True}],
+            },
+        )
+    ).json()
+
+    blocked = await client.delete(f"{INGREDIENTS_BASE}/{ing['id']}", headers=headers)
+    assert blocked.status_code == 409
+    assert blocked.headers["content-type"].startswith("application/problem+json")
+    assert blocked.json()["type"] == "urn:foodstore:error:ingredient-in-use"
+
+    updated = await client.put(
+        f"{INGREDIENTS_BASE}/{ing['id']}",
+        headers=headers,
+        json={"nombre": "Leche entera", "es_alergeno": True},
+    )
+    assert updated.status_code == 200
+
+    public_detail = await client.get(f"/api/v1/productos/{product['id']}")
+    assert public_detail.status_code == 200
+    assert public_detail.json()["ingredientes"] == [
+        {"id": ing["id"], "nombre": "Leche entera", "es_alergeno": True, "es_removible": True}
+    ]
+
+    mgmt_detail = await client.get(f"/api/v1/gestion/productos/{product['id']}", headers=headers)
+    assert mgmt_detail.status_code == 200
+    assert mgmt_detail.json()["ingredientes"] == [
+        {"id": ing["id"], "nombre": "Leche entera", "es_alergeno": True, "es_removible": True}
+    ]
+
+    # Once the product is soft-deleted, the ingredient can be deleted.
+    assert (await client.delete(f"/api/v1/productos/{product['id']}", headers=headers)).status_code == 204
+    deleted = await client.delete(f"{INGREDIENTS_BASE}/{ing['id']}", headers=headers)
+    assert deleted.status_code == 204
 
