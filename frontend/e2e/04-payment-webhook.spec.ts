@@ -12,8 +12,8 @@ import {
   signMercadoPagoWebhook,
 } from './helpers'
 
-test.describe('Flow 4 — Payments (EFECTIVO confirmation & MercadoPago HMAC webhook polling)', () => {
-  test('confirms EFECTIVO order as PEDIDOS operator and transitions MercadoPago order via real signed webhook + UI polling', async ({
+test.describe('Flow 4 — Payments (EFECTIVO auto-confirm & TARJETA HMAC webhook polling)', () => {
+  test('auto-confirms EFECTIVO order with stock decrement and transitions TARJETA order via real signed webhook + UI polling', async ({
     page,
     request,
   }) => {
@@ -22,41 +22,32 @@ test.describe('Flow 4 — Payments (EFECTIVO confirmation & MercadoPago HMAC web
     const adminToken = await apiLogin(request, seed.users.admin.email, seed.users.admin.password)
     const address = await createAddressViaApi(request, clientToken)
 
-    // Part A: EFECTIVO order confirmed by PEDIDOS operator decrements real stock (10 -> 8).
+    // Part A: EFECTIVO order auto-confirms on creation and decrements real stock (10 -> 8).
     const efectivoOrder = await createOrderViaApi(request, clientToken, {
       direccionId: address.id,
       formaPagoCodigo: 'EFECTIVO',
       productoId: seed.productos.burger_clasica.id,
       cantidad: 2,
     })
-
-    await loginViaUi(page, seed.users.pedidos.email, seed.users.pedidos.password)
-    await page.goto('/gestion/pedidos')
-    await page.getByRole('button', { name: `Ver detalle del pedido #${efectivoOrder.id}` }).click()
-    await page.getByRole('button', { name: 'Confirmar pedido' }).click()
-    await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
+    expect(efectivoOrder.estado_codigo).toBe('CONFIRMADO')
 
     await expect
       .poll(() => getManagementProductStock(request, adminToken, seed.productos.burger_clasica.id))
       .toBe(8)
 
-    // Switch browser session to the client for Part B.
-    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
-    await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByRole('link', { name: 'Mi Perfil' })).toBeHidden()
-
-    // Part B: MERCADOPAGO order -> pending attempt -> polling -> HMAC webhook -> approved (8 -> 7).
-    const mpOrder = await createOrderViaApi(request, clientToken, {
+    // Part B: TARJETA order -> pending attempt -> polling -> HMAC webhook -> approved (8 -> 7).
+    const cardOrder = await createOrderViaApi(request, clientToken, {
       direccionId: address.id,
-      formaPagoCodigo: 'MERCADOPAGO',
+      formaPagoCodigo: 'TARJETA',
       productoId: seed.productos.burger_clasica.id,
       cantidad: 1,
     })
+    expect(cardOrder.estado_codigo).toBe('PENDIENTE')
 
     const crearPagoResp = await request.post(`${API_BASE}/pagos/crear`, {
       headers: { Authorization: `Bearer ${clientToken}` },
       data: {
-        pedido_id: mpOrder.id,
+        pedido_id: cardOrder.id,
         card_token: 'tok-e2e-card',
         payment_method_id: 'visa',
         payment_type_id: 'credit_card',
@@ -71,7 +62,7 @@ test.describe('Flow 4 — Payments (EFECTIVO confirmation & MercadoPago HMAC web
     expect(pagoCreated.mp_status).toBe('pending')
 
     await loginViaUi(page, seed.users.client.email, seed.users.client.password)
-    await page.goto(`/pagar/${mpOrder.id}/resultado`)
+    await page.goto(`/pagar/${cardOrder.id}/resultado`)
     await expect(
       page.getByRole('heading', { name: 'Pago pendiente de confirmación' }),
     ).toBeVisible()

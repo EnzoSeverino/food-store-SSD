@@ -3,6 +3,7 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 
 import {
   crearPago,
+  crearPreferenciaPago,
   getPago,
   isApiError,
   queryKeys,
@@ -10,6 +11,7 @@ import {
   type CrearPagoPayload,
   type PagoResponse,
   type PagoStatus,
+  type PreferenciaPagoResponse,
 } from '@/shared/api'
 
 import { isActivePaymentStatus, isTerminalPaymentStatus } from './payment-status'
@@ -160,6 +162,20 @@ export function useCrearPago() {
         queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.metricas.all }),
+      ])
+    },
+  })
+}
+
+export function useCrearPreferenciaPago() {
+  const queryClient = useQueryClient()
+
+  return useMutation<PreferenciaPagoResponse, Error, number>({
+    mutationFn: (pedidoId) => crearPreferenciaPago(pedidoId),
+    onSuccess: async (_data, pedidoId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: pagoQueryKey(pedidoId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.detail(pedidoId) }),
       ])
     },
   })

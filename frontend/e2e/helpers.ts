@@ -84,7 +84,7 @@ export async function createOrderViaApi(
   token: string,
   params: {
     direccionId: number
-    formaPagoCodigo: 'EFECTIVO' | 'TRANSFERENCIA' | 'MERCADOPAGO'
+    formaPagoCodigo: 'EFECTIVO' | 'TRANSFERENCIA' | 'MERCADOPAGO' | 'TARJETA'
     productoId: number
     cantidad: number
     exclusiones?: number[]

@@ -33,9 +33,12 @@ export function PaymentStatusSection({
   showAction = true,
 }: PaymentStatusSectionProps) {
   const isPayable =
-    pedido.estado_codigo === 'PENDIENTE' && pedido.forma_pago_codigo === 'MERCADOPAGO'
-  const canPayNow = isPayable && (!pago || canRetryPayment(pago.mp_status))
-  const actionLabel = pago ? 'Reintentar pago' : 'Pagar ahora'
+    pedido.estado_codigo === 'PENDIENTE' &&
+    (pedido.forma_pago_codigo === 'MERCADOPAGO' || pedido.forma_pago_codigo === 'TARJETA')
+  const isCheckoutProPending =
+    pedido.forma_pago_codigo === 'MERCADOPAGO' && pago?.mp_status_detail === 'checkout_pro_pending'
+  const canPayNow = isPayable && (!pago || isCheckoutProPending || canRetryPayment(pago.mp_status))
+  const actionLabel = pago && !isCheckoutProPending ? 'Reintentar pago' : 'Pagar ahora'
 
   return (
     <Card as="section" padding="sm" aria-label="Estado del pago">

@@ -36,7 +36,8 @@ function exclusionLabel(item: OrderItem): string | null {
 export function OrderConfirmation({ pedido }: OrderConfirmationProps) {
   const navigate = useNavigate()
   const canGoToPayment =
-    pedido.forma_pago_codigo === 'MERCADOPAGO' && pedido.estado_codigo === 'PENDIENTE'
+    (pedido.forma_pago_codigo === 'MERCADOPAGO' || pedido.forma_pago_codigo === 'TARJETA') &&
+    pedido.estado_codigo === 'PENDIENTE'
 
   const handleGoToPayment = () => {
     navigate(`/pagar/${pedido.id}`)

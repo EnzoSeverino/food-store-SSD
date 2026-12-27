@@ -242,8 +242,8 @@ describe('Checkout wizard flow', () => {
     await actor.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByRole('heading', { name: 'Forma de pago' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'MercadoPago' })).toBeChecked()
-    await actor.click(screen.getByRole('radio', { name: 'Efectivo' }))
+    expect(screen.getByRole('radio', { name: /MercadoPago/ })).toBeChecked()
+    await actor.click(screen.getByRole('radio', { name: /Efectivo/ }))
     await actor.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByRole('heading', { name: 'Resumen del pedido' })).toBeInTheDocument()

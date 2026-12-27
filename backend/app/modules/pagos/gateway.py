@@ -70,6 +70,13 @@ class MercadoPagoOrderResult:
     raw_status: str | None = None
 
 
+@dataclass(frozen=True)
+class MercadoPagoPreferenceResult:
+    id: str
+    init_point: str
+    sandbox_init_point: str | None = None
+
+
 class MercadoPagoGateway(Protocol):
     async def crear_orden(
         self,
@@ -86,6 +93,18 @@ class MercadoPagoGateway(Protocol):
     ) -> MercadoPagoOrderResult: ...
 
     async def obtener_orden(self, order_id: str) -> MercadoPagoOrderResult | None: ...
+
+    async def crear_preferencia(
+        self,
+        *,
+        pedido_id: int,
+        items: list[dict[str, Any]],
+        costo_envio: Decimal,
+        payer_email: str,
+        back_url: str,
+    ) -> MercadoPagoPreferenceResult: ...
+
+    async def obtener_pago(self, payment_id: str) -> MercadoPagoOrderResult | None: ...
 
 
 def normalize_mp_status(raw_status: str | None) -> str:
@@ -274,6 +293,159 @@ class MercadoPagoSdkGateway:
             raise MercadoPagoTimeoutError("Timed out while retrieving the MercadoPago order.") from exc
         except Exception as exc:
             raise MercadoPagoGatewayError("Could not retrieve the MercadoPago order.") from exc
+
+    def _build_preference_payload(
+        self,
+        *,
+        pedido_id: int,
+        items: list[dict[str, Any]],
+        costo_envio: Decimal,
+        payer_email: str,
+        back_url: str,
+    ) -> dict[str, Any]:
+        mp_items: list[dict[str, Any]] = [
+            {
+                "title": str(item["nombre_snapshot"])[:256],
+                "quantity": int(item["cantidad"]),
+                "unit_price": float(Decimal(item["precio_snapshot"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)),
+                "currency_id": "ARS",
+            }
+            for item in items
+        ]
+        shipping = Decimal(costo_envio).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if shipping > 0:
+            mp_items.append(
+                {
+                    "title": "Costo de envío",
+                    "quantity": 1,
+                    "unit_price": float(shipping),
+                    "currency_id": "ARS",
+                }
+            )
+        payload: dict[str, Any] = {
+            "items": mp_items,
+            "external_reference": str(pedido_id),
+            "back_urls": {
+                "success": back_url,
+                "failure": back_url,
+                "pending": back_url,
+            },
+        }
+        if back_url.startswith("https://"):
+            payload["auto_return"] = "approved"
+        if payer_email:
+            payload["payer"] = {"email": payer_email}
+        if self._notification_url:
+            payload["notification_url"] = self._notification_url
+        return payload
+
+    def _parse_preference(self, raw: Any) -> MercadoPagoPreferenceResult:
+        if not isinstance(raw, dict):
+            raise MercadoPagoGatewayError("Unexpected MercadoPago preference response shape.")
+        status_code = raw.get("status")
+        body = raw.get("response")
+        if status_code is not None:
+            code_int = int(status_code)
+            if code_int in _UNCERTAIN_HTTP_STATUSES:
+                logger.warning("MercadoPago Preferences API timeout status=%s", code_int)
+                raise MercadoPagoTimeoutError(f"MercadoPago timed out with status {code_int}.")
+            if not (200 <= code_int < 300):
+                logger.warning("MercadoPago Preferences API error status=%s body=%s", code_int, body)
+                raise MercadoPagoGatewayError(f"MercadoPago responded with status {code_int}.")
+        if not isinstance(body, dict):
+            raise MercadoPagoGatewayError("MercadoPago preference body is not an object.")
+        pref_id = body.get("id")
+        init_point = body.get("init_point")
+        if not pref_id or not init_point:
+            raise MercadoPagoGatewayError("MercadoPago preference response is missing id or init_point.")
+        sandbox_init = body.get("sandbox_init_point")
+        return MercadoPagoPreferenceResult(
+            id=str(pref_id),
+            init_point=str(init_point),
+            sandbox_init_point=str(sandbox_init) if sandbox_init else None,
+        )
+
+    def _crear_preferencia_sync(self, payload: dict[str, Any]) -> MercadoPagoPreferenceResult:
+        raw = self._sdk.preference().create(payload)
+        return self._parse_preference(raw)
+
+    async def crear_preferencia(
+        self,
+        *,
+        pedido_id: int,
+        items: list[dict[str, Any]],
+        costo_envio: Decimal,
+        payer_email: str,
+        back_url: str,
+    ) -> MercadoPagoPreferenceResult:
+        payload = self._build_preference_payload(
+            pedido_id=pedido_id,
+            items=items,
+            costo_envio=costo_envio,
+            payer_email=payer_email,
+            back_url=back_url,
+        )
+        try:
+            return await asyncio.to_thread(self._crear_preferencia_sync, payload)
+        except MercadoPagoGatewayError:
+            raise
+        except _TIMEOUT_EXCEPTIONS as exc:
+            raise MercadoPagoTimeoutError("Timed out while creating the MercadoPago preference.") from exc
+        except Exception as exc:
+            raise MercadoPagoGatewayError("Could not create the MercadoPago preference.") from exc
+
+    def _parse_payment(self, raw: Any, *, not_found_as_none: bool = False) -> MercadoPagoOrderResult | None:
+        if not isinstance(raw, dict):
+            raise MercadoPagoGatewayError("Unexpected MercadoPago payment response shape.")
+        status_code = raw.get("status")
+        body = raw.get("response")
+        if not_found_as_none and status_code == 404:
+            return None
+        if status_code is not None:
+            code_int = int(status_code)
+            if code_int in _UNCERTAIN_HTTP_STATUSES:
+                logger.warning("MercadoPago Payments API timeout status=%s", code_int)
+                raise MercadoPagoTimeoutError(f"MercadoPago timed out with status {code_int}.")
+            if not (200 <= code_int < 300):
+                logger.warning("MercadoPago Payments API error status=%s body=%s", code_int, body)
+                raise MercadoPagoGatewayError(f"MercadoPago responded with status {code_int}.")
+        if not isinstance(body, dict):
+            raise MercadoPagoGatewayError("MercadoPago payment body is not an object.")
+        payment_id = body.get("id")
+        if payment_id is None:
+            raise MercadoPagoGatewayError("MercadoPago payment response is missing id.")
+        raw_status_value = body.get("status")
+        canonical_status = normalize_mp_status(raw_status_value)
+        raw_status_clean = str(raw_status_value).strip().lower()
+        detail_raw = body.get("status_detail")
+        detail = _preserve_refund_detail(
+            raw_status_clean,
+            str(detail_raw) if detail_raw else None,
+        )
+        return MercadoPagoOrderResult(
+            id=str(payment_id),
+            status=canonical_status,
+            status_detail=detail,
+            external_reference=(
+                str(body["external_reference"]) if body.get("external_reference") is not None else None
+            ),
+            monto=_parse_amount(body.get("transaction_amount")),
+            raw_status=raw_status_clean,
+        )
+
+    def _obtener_pago_sync(self, payment_id: str) -> MercadoPagoOrderResult | None:
+        raw = self._sdk.payment().get(payment_id)
+        return self._parse_payment(raw, not_found_as_none=True)
+
+    async def obtener_pago(self, payment_id: str) -> MercadoPagoOrderResult | None:
+        try:
+            return await asyncio.to_thread(self._obtener_pago_sync, payment_id)
+        except MercadoPagoGatewayError:
+            raise
+        except _TIMEOUT_EXCEPTIONS as exc:
+            raise MercadoPagoTimeoutError("Timed out while retrieving the MercadoPago payment.") from exc
+        except Exception as exc:
+            raise MercadoPagoGatewayError("Could not retrieve the MercadoPago payment.") from exc
 
 
 def get_mercadopago_gateway() -> MercadoPagoGateway:

@@ -9,6 +9,7 @@ export function formatAddressSnapshot(snapshot: DireccionSnapshot): string {
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   MERCADOPAGO: 'MercadoPago',
+  TARJETA: 'Tarjeta de crédito / débito',
   EFECTIVO: 'Efectivo',
   TRANSFERENCIA: 'Transferencia',
 }

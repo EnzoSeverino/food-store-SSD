@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     MP_PUBLIC_KEY: str = ""
     MP_WEBHOOK_SECRET: str = ""
     MP_NOTIFICATION_URL: str = ""
+    FRONTEND_URL: str = "http://localhost:5173"
     GOOGLE_CLIENT_ID: str = ""
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     BUSINESS_TIMEZONE: str = "America/Argentina/Buenos_Aires"

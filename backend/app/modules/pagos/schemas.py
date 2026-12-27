@@ -26,6 +26,10 @@ class CrearPagoRequest(BaseSchema):
     issuer_id: str | None = Field(default=None, max_length=50)
 
 
+class CrearPreferenciaRequest(BaseSchema):
+    pedido_id: StrictIntField = Field(gt=0)
+
+
 class PagoRead(BaseSchema):
     id: int
     pedido_id: int
@@ -42,6 +46,13 @@ class PagoRead(BaseSchema):
     @field_serializer("monto")
     def serialize_monto(self, value: Decimal) -> float:
         return serialize_monto(value)
+
+
+class PreferenciaPagoResponse(BaseSchema):
+    pago: PagoRead
+    preference_id: str
+    init_point: str
+    sandbox_init_point: str | None = None
 
 
 PagoResponse = PagoRead

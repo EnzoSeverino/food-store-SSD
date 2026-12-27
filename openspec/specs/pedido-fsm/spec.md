@@ -98,12 +98,12 @@ Cancellation from `PENDIENTE` SHALL be allowed for the owning `CLIENT`, `PEDIDOS
 
 ### Requirement: Manual confirmation rules by payment method
 
-The transition `PENDIENTE -> CONFIRMADO` for `MERCADOPAGO` orders MUST NOT be executable through `PATCH /api/v1/pedidos/{id}/estado` or by any human actor (RN-FS02); any manual request for a `MERCADOPAGO` order MUST respond `409` with the order left in `PENDIENTE` and no new history record.
+The transition `PENDIENTE -> CONFIRMADO` for online payment orders (`MERCADOPAGO`, `TARJETA`) MUST NOT be executable through `PATCH /api/v1/pedidos/{id}/estado` or by any human actor (RN-FS02); any manual request for a `MERCADOPAGO` or `TARJETA` order MUST respond `409` with the order left in `PENDIENTE` and no new history record.
 
-For non-MercadoPago orders (`EFECTIVO`, `TRANSFERENCIA`), `PEDIDOS` and `ADMIN` roles SHALL be allowed to confirm a `PENDIENTE` order via `PATCH /api/v1/pedidos/{id}/estado`, decrementing stock atomically within the same Unit of Work and recording the acting `usuario_id` in history. A `CLIENT` attempting to confirm any order MUST respond `403`.
+`EFECTIVO` orders are auto-confirmed atomically upon creation. For historical non-online orders remaining in `PENDIENTE` (such as legacy `EFECTIVO` or `TRANSFERENCIA` rows), `PEDIDOS` and `ADMIN` roles SHALL be allowed to confirm them via `PATCH /api/v1/pedidos/{id}/estado`, decrementing stock atomically within the same Unit of Work and recording the acting `usuario_id` in history. A `CLIENT` attempting to confirm any order MUST respond `403`.
 
-#### Scenario: Manager attempts manual confirmation on MercadoPago order
-- **GIVEN** a `MERCADOPAGO` order in `PENDIENTE`
+#### Scenario: Manager attempts manual confirmation on online payment order
+- **GIVEN** a `MERCADOPAGO` or `TARJETA` order in `PENDIENTE`
 - **WHEN** an authenticated `PEDIDOS` or `ADMIN` user requests `nuevo_estado = CONFIRMADO`
 - **THEN** the system responds `409`, the order remains `PENDIENTE` and no history row is added
 
@@ -195,7 +195,7 @@ The `/gestion/pedidos` page for `PEDIDOS` and `ADMIN` SHALL let users load an or
 #### Scenario: Advance action available per state
 - **GIVEN** a loaded `CONFIRMADO` order and a `PEDIDOS` user on `/gestion/pedidos`
 - **WHEN** the page renders the FSM controls
-- **THEN** an advance action to `EN_PREP` is offered; for `PENDIENTE`, `"Confirmar pedido"` (`PENDIENTE -> CONFIRMADO`) is offered only when `forma_pago_codigo !== 'MERCADOPAGO'` (`EFECTIVO`/`TRANSFERENCIA`), and no manual confirm action is offered for `MERCADOPAGO`
+- **THEN** an advance action to `EN_PREP` is offered; for `PENDIENTE`, `"Confirmar pedido"` (`PENDIENTE -> CONFIRMADO`) is offered only for non-online payment methods (not `MERCADOPAGO` or `TARJETA`)
 
 #### Scenario: Advance requires confirmation
 - **GIVEN** a loaded `CONFIRMADO` order

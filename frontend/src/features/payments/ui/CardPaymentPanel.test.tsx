@@ -18,6 +18,12 @@ const sdkMocks = vi.hoisted(() => ({
     payment_type_id?: string
     installments: number
     issuer_id?: string
+    payer?: {
+      identification?: {
+        type?: string
+        number?: string
+      }
+    }
   },
 }))
 
@@ -27,7 +33,7 @@ vi.mock('@mercadopago/sdk-react', () => ({
     initialization: { amount: number }
     onSubmit: (data: typeof sdkMocks.formData) => Promise<void>
     onReady?: () => void
-    onError?: (error: { type: string }) => void
+    onError?: (error: { type: string; cause?: string }) => void
   }) => {
     sdkMocks.initializationRefs.push(props.initialization)
     return (
@@ -38,6 +44,14 @@ vi.mock('@mercadopago/sdk-react', () => ({
         </button>
         <button type="button" onClick={() => props.onError?.({ type: 'fatal' })}>
           brick-error
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            props.onError?.({ type: 'non_critical', cause: 'fields_validation_failed' })
+          }
+        >
+          brick-validation-error
         </button>
         <button type="button" onClick={() => void props.onSubmit(sdkMocks.formData)}>
           brick-submit
@@ -283,5 +297,42 @@ describe('CardPaymentPanel', () => {
     expect(sdkMocks.initializationRefs[0]).toBe(
       sdkMocks.initializationRefs[sdkMocks.initializationRefs.length - 1],
     )
+  })
+
+  it('shows sandbox test-card hint when public key starts with TEST-', () => {
+    renderPanel()
+    expect(screen.getByText(/Modo Sandbox:/)).toBeInTheDocument()
+  })
+
+  it('blocks submit client-side when token or document format is invalid', async () => {
+    const actor = userEvent.setup()
+    sdkMocks.formData = {
+      token: '   ',
+      payment_method_id: 'visa',
+      installments: 1,
+    }
+    renderPanel()
+
+    await actor.click(screen.getByRole('button', { name: 'brick-submit' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos tokenizar tu tarjeta')
+    expect(mockedCrearPago).not.toHaveBeenCalled()
+
+    sdkMocks.formData = {
+      token: 'tok-valid',
+      payment_method_id: 'visa',
+      installments: 1,
+      payer: { identification: { type: 'DNI', number: '12AB' } },
+    }
+    await actor.click(screen.getByRole('button', { name: 'brick-submit' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('El número de documento')
+    expect(mockedCrearPago).not.toHaveBeenCalled()
+  })
+
+  it('shows a Spanish validation message on non_critical brick errors', async () => {
+    const actor = userEvent.setup()
+    renderPanel()
+
+    await actor.click(screen.getByRole('button', { name: 'brick-validation-error' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Revisá los datos ingresados de la tarjeta')
   })
 })

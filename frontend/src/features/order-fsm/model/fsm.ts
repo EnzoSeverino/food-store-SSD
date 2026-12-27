@@ -47,7 +47,7 @@ export function advanceActionFor(
   }
 
   if (estado === 'PENDIENTE') {
-    if (formaPagoCodigo && formaPagoCodigo !== 'MERCADOPAGO') {
+    if (formaPagoCodigo && formaPagoCodigo !== 'MERCADOPAGO' && formaPagoCodigo !== 'TARJETA') {
       return { nuevoEstado: 'CONFIRMADO', label: 'Confirmar pedido' }
     }
     return null

@@ -13,9 +13,15 @@ from app.modules.pagos.gateway import (
     MercadoPagoNotConfiguredError,
     get_mercadopago_gateway,
 )
-from app.modules.pagos.schemas import CrearPagoRequest, PagoRead
+from app.modules.pagos.schemas import (
+    CrearPagoRequest,
+    CrearPreferenciaRequest,
+    PagoRead,
+    PreferenciaPagoResponse,
+)
 from app.modules.pagos.service import (
     crear_pago,
+    crear_preferencia_pago,
     obtener_pago,
     procesar_evento_webhook,
     registrar_evento_webhook,
@@ -39,6 +45,23 @@ async def post_crear_pago(
     gateway: MercadoPagoGateway = Depends(get_mercadopago_gateway),
 ) -> PagoRead:
     return await crear_pago(UnitOfWork, gateway, actor=current_user, data=body)
+
+
+@router.post(
+    "/preferencia",
+    response_model=PreferenciaPagoResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.limit("10/minute")
+async def post_crear_preferencia(
+    request: Request,
+    body: CrearPreferenciaRequest,
+    current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "ADMIN"])),
+    gateway: MercadoPagoGateway = Depends(get_mercadopago_gateway),
+) -> PreferenciaPagoResponse:
+    return await crear_preferencia_pago(
+        UnitOfWork, gateway, actor=current_user, pedido_id=body.pedido_id
+    )
 
 
 async def _read_json_body(request: Request) -> dict | None:

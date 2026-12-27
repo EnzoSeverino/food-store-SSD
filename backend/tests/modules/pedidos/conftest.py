@@ -34,6 +34,7 @@ ESTADOS_PEDIDO = (
 
 FORMAS_PAGO = (
     ("MERCADOPAGO", "MercadoPago"),
+    ("TARJETA", "Tarjeta de crédito / débito"),
     ("EFECTIVO", "Efectivo"),
     ("TRANSFERENCIA", "Transferencia"),
 )

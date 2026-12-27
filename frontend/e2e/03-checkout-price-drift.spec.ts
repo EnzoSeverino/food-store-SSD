@@ -66,8 +66,8 @@ test.describe('Flow 3 — Checkout, pre-checkout price drift, and order confirma
     await page.getByRole('button', { name: 'Confirmar pedido' }).click()
 
     await expect(page.getByRole('heading', { name: 'Pedido confirmado' })).toBeVisible()
-    await expect(page.getByText('PENDIENTE - Esperando pago')).toBeVisible()
-    // EFECTIVO orders must never display the MercadoPago "Ir a pagar" action.
+    // EFECTIVO orders are auto-confirmed immediately and never display "Ir a pagar".
+    await expect(page.getByText('Confirmado', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ir a pagar' })).toBeHidden()
 
     await page.goto('/pedidos')

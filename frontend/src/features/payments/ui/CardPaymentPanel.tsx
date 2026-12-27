@@ -58,6 +58,15 @@ export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPane
 
       {controller.brickError ? <Alert variant="error">{controller.brickError}</Alert> : null}
 
+      {controller.isSandbox ? (
+        <p className="rounded-lg border border-info-200 bg-info-50 px-3 py-2 text-xs text-info-800">
+          Modo Sandbox: en tarjetas de prueba de MercadoPago, el resultado se define por el nombre
+          del titular (por ejemplo, <span className="font-mono font-semibold">APRO</span> aprobado,{' '}
+          <span className="font-mono font-semibold">CONT</span> pendiente o{' '}
+          <span className="font-mono font-semibold">OTHE</span> rechazado).
+        </p>
+      ) : null}
+
       {controller.sdkReady ? (
         <div
           aria-busy={controller.isPending || undefined}

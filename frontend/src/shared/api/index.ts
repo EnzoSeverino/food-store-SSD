@@ -157,8 +157,14 @@ export {
   UNEXPECTED_ERROR_TYPE,
 } from './problems'
 export type { FieldError, ProblemDetails } from './problems'
-export { crearPago, getPago } from './pagos'
-export type { CrearPagoPayload, PagoResponse, PagoStatus, PaymentTypeId } from './pagos'
+export { crearPago, crearPreferenciaPago, getPago } from './pagos'
+export type {
+  CrearPagoPayload,
+  PagoResponse,
+  PagoStatus,
+  PaymentTypeId,
+  PreferenciaPagoResponse,
+} from './pagos'
 export { queryKeys } from './query-keys'
 export { ERROR_MESSAGES, errorMessageFor } from './error-messages'
 export type { ErrorMessage } from './error-messages'

@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { usePedidoDetail } from '@/features/order-visibility'
-import { CardPaymentPanel, isActivePaymentStatus } from '@/features/payments'
+import { CardPaymentPanel, CheckoutProPanel, isActivePaymentStatus } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
 import { formatPrice, parsePositiveIntId } from '@/shared/lib'
 import { Alert, Card, PageContainer, Skeleton } from '@/shared/ui'
@@ -94,15 +94,17 @@ export function PagarPage() {
     )
   }
 
-  if (data.forma_pago_codigo !== 'MERCADOPAGO') {
+  const isOnlineMethod =
+    data.forma_pago_codigo === 'MERCADOPAGO' || data.forma_pago_codigo === 'TARJETA'
+
+  if (!isOnlineMethod) {
     return (
       <PageContainer size="md">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Pagar pedido #{data.id}
         </h1>
         <Alert variant="info" className="mt-4">
-          El pago con tarjeta solo está disponible para pedidos con MercadoPago. Este pedido no se
-          paga con MercadoPago.
+          Este pedido no requiere pago online.
         </Alert>
         <div className="mt-6">
           <BackToOrdersLink />
@@ -111,7 +113,11 @@ export function PagarPage() {
     )
   }
 
-  if (data.pago && isActivePaymentStatus(data.pago.mp_status)) {
+  const isCheckoutProPending =
+    data.forma_pago_codigo === 'MERCADOPAGO' &&
+    data.pago?.mp_status_detail === 'checkout_pro_pending'
+
+  if (data.pago && isActivePaymentStatus(data.pago.mp_status) && !isCheckoutProPending) {
     return <Navigate to={`/pagar/${data.id}/resultado`} replace />
   }
 
@@ -133,11 +139,15 @@ export function PagarPage() {
       </Card>
 
       <div className="mt-6">
-        <CardPaymentPanel
-          pedidoId={data.id}
-          monto={data.total}
-          onSuccess={() => navigate(`/pagar/${data.id}/resultado`)}
-        />
+        {data.forma_pago_codigo === 'MERCADOPAGO' ? (
+          <CheckoutProPanel pedidoId={data.id} monto={data.total} />
+        ) : (
+          <CardPaymentPanel
+            pedidoId={data.id}
+            monto={data.total}
+            onSuccess={() => navigate(`/pagar/${data.id}/resultado`)}
+          />
+        )}
       </div>
     </PageContainer>
   )

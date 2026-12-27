@@ -229,16 +229,59 @@ async def test_post_pedido_persists_snapshots_history_and_personalizacion_array(
 
     assert pedido.total == Decimal("2650.00")
     assert pedido.costo_envio == Decimal("50.00")
+    assert pedido.estado_codigo == "CONFIRMADO"
     assert pedido.direccion_snapshot["direccion_id"] == address.id
     assert len(lineas) == 2
     assert lineas[0].personalizacion == sorted([cebolla.id, tomate.id])
     assert lineas[1].personalizacion is None
-    assert len(historial) == 1
-    assert historial[0].pedido_id == pedido.id
-    assert historial[0].estado_desde is None
-    assert historial[0].estado_nuevo == "PENDIENTE"
-    assert historial[0].usuario_id == user_id
+    assert len(historial) == 2
+    historial_ordered = sorted(historial, key=lambda h: h.id)
+    assert historial_ordered[0].pedido_id == pedido.id
+    assert historial_ordered[0].estado_desde is None
+    assert historial_ordered[0].estado_nuevo == "PENDIENTE"
+    assert historial_ordered[0].usuario_id == user_id
+    assert historial_ordered[1].pedido_id == pedido.id
+    assert historial_ordered[1].estado_desde == "PENDIENTE"
+    assert historial_ordered[1].estado_nuevo == "CONFIRMADO"
+    assert historial_ordered[1].usuario_id is None
     assert udt_name == "_int8"
+
+    async with UnitOfWork() as uow:
+        milanesa_after = await uow.productos.get_by_id(milanesa.id)
+        pan_after = await uow.productos.get_by_id(pan.id)
+    assert milanesa_after.stock_cantidad == 3
+    assert pan_after.stock_cantidad == 4
+
+
+@pytest.mark.asyncio
+async def test_post_pedido_tarjeta_starts_pending_without_stock_decrement(client):
+    await seed_catalogs()
+    email = _email("tarjeta")
+    user_id = await seed_pedido_user(email=email)
+    address = await create_address(user_id)
+    burger = await create_product("Burger Tarjeta", precio="500.00", stock=5)
+
+    response = await client.post(
+        PEDIDOS_BASE,
+        headers=auth_headers(user_id, email),
+        json={
+            "direccion_id": address.id,
+            "forma_pago_codigo": "TARJETA",
+            "items": [{"producto_id": burger.id, "cantidad": 2}],
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["estado_codigo"] == "PENDIENTE"
+    assert body["forma_pago_codigo"] == "TARJETA"
+
+    async with UnitOfWork() as uow:
+        burger_after = await uow.productos.get_by_id(burger.id)
+        historial = await uow.historial_estados_pedido.list_by_pedido(body["id"])
+    assert burger_after.stock_cantidad == 5
+    assert len(historial) == 1
+    assert historial[0].estado_nuevo == "PENDIENTE"
 
 
 @pytest.mark.asyncio

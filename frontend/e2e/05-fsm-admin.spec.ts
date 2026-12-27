@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 test.describe('Flow 5 — Order FSM panel and Admin console', () => {
-  test('advances a TRANSFERENCIA order through the full FSM and exercises admin users, metrics, and config', async ({
+  test('advances an auto-confirmed EFECTIVO order through the full FSM and exercises admin users, metrics, and config', async ({
     page,
     request,
   }) => {
@@ -18,23 +18,19 @@ test.describe('Flow 5 — Order FSM panel and Admin console', () => {
     const address = await createAddressViaApi(request, clientToken)
     const order = await createOrderViaApi(request, clientToken, {
       direccionId: address.id,
-      formaPagoCodigo: 'TRANSFERENCIA',
+      formaPagoCodigo: 'EFECTIVO',
       productoId: seed.productos.burger_clasica.id,
       cantidad: 1,
     })
+    expect(order.estado_codigo).toBe('CONFIRMADO')
 
     await loginViaUi(page, seed.users.admin.email, seed.users.admin.password)
 
-    // Advance TRANSFERENCIA order from PENDIENTE through ENTREGADO.
+    // Advance EFECTIVO order from CONFIRMADO through ENTREGADO.
     await page.goto('/gestion/pedidos')
     await page.getByRole('button', { name: `Ver detalle del pedido #${order.id}` }).click()
 
-    for (const actionLabel of [
-      'Confirmar pedido',
-      'Iniciar preparación',
-      'Marcar en camino',
-      'Marcar entregado',
-    ]) {
+    for (const actionLabel of ['Iniciar preparación', 'Marcar en camino', 'Marcar entregado']) {
       await page.getByRole('button', { name: actionLabel }).click()
       await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
       await expect(page.getByRole('button', { name: actionLabel })).toBeHidden()

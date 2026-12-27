@@ -70,7 +70,7 @@ function buildDetail(overrides: Partial<PedidoDetailResponse> = {}): PedidoDetai
   return {
     id: 15,
     estado_codigo: 'PENDIENTE',
-    forma_pago_codigo: 'MERCADOPAGO',
+    forma_pago_codigo: 'TARJETA',
     notas: null,
     direccion_snapshot: {
       direccion_id: 4,
@@ -191,16 +191,39 @@ describe('PagarPage', () => {
   })
 
   it.each(['EFECTIVO', 'TRANSFERENCIA'])(
-    'shows a non-MercadoPago message and no brick for %s orders',
+    'shows a non-online message and no payment panel for %s orders',
     async (formaPago) => {
       mockedGetPedido.mockResolvedValue(buildDetail({ forma_pago_codigo: formaPago }))
 
       renderPage()
 
-      expect(await screen.findByText(/no se paga con MercadoPago/)).toBeInTheDocument()
+      expect(await screen.findByText(/Este pedido no requiere pago online\./)).toBeInTheDocument()
       expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ir a MercadoPago' })).not.toBeInTheDocument()
     },
   )
+
+  it('renders CheckoutProPanel for MERCADOPAGO orders and keeps it open for checkout_pro_pending', async () => {
+    mockedGetPedido.mockResolvedValue(
+      buildDetail({
+        forma_pago_codigo: 'MERCADOPAGO',
+        pago: {
+          ...approvedPago,
+          mp_payment_id: null,
+          mp_status: 'pending',
+          mp_status_detail: 'checkout_pro_pending',
+        },
+      }),
+    )
+
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: 'MercadoPago Checkout Pro' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir a MercadoPago' })).toBeInTheDocument()
+    expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
+  })
 
   it('shows a loading state while fetching the order', () => {
     let resolveOrder: (value: PedidoDetailResponse) => void = () => undefined

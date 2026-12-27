@@ -35,7 +35,7 @@ The system SHALL expose `POST /api/v1/pagos/crear` (rate-limited to `10/minute` 
 
 ### Requirement: Payment creation eligibility and authorization
 
-`POST /api/v1/pagos/crear` SHALL require a valid Bearer token with role `CLIENT` or `ADMIN`, and the order MUST belong to the caller. Only `PENDIENTE` orders whose payment method is `MERCADOPAGO` are payable; other states MUST respond `409`, other payment methods `400`, unknown orders `404`, and other owners `403`.
+`POST /api/v1/pagos/crear` SHALL require a valid Bearer token with role `CLIENT` or `ADMIN`, and the order MUST belong to the caller. Only `PENDIENTE` orders whose payment method is `TARJETA` or `MERCADOPAGO` are payable via card; other states MUST respond `409`, other payment methods `400`, unknown orders `404`, and other owners `403`.
 
 #### Scenario: Unauthenticated or non-client role denied
 - **WHEN** a request without a token or with only `STOCK` or `PEDIDOS` calls payment creation
@@ -90,9 +90,18 @@ For an eligible order, the system SHALL revalidate sufficient stock and absence 
 - **WHEN** the webhook receives it
 - **THEN** the system responds `200` with `{ "status": "ok" }` before processing the payment status asynchronously
 
+### Requirement: Checkout Pro preference endpoint
+
+The system SHALL expose `POST /api/v1/pagos/preferencia` (rate-limited to `10/minute`) accepting `{ pedido_id }` (`BaseSchema(extra="forbid")`) for `CLIENT` and `ADMIN` owners of a `PENDIENTE` `MERCADOPAGO` order. It MUST validate order existence (`404`), ownership (`403`), pending state (`409`), `MERCADOPAGO` method (`400`), absence of approved payment (`409`), and sufficient stock (`409`). When an active attempt exists with `mp_status_detail = "checkout_pro_pending"` and `mp_payment_id IS NULL`, it MUST reuse that attempt so the client can reopen Checkout Pro; other active attempts MUST respond `409`. It creates a MercadoPago Checkout Pro preference returning `201` with `{ pago, preference_id, init_point, sandbox_init_point }`.
+
+#### Scenario: Create Checkout Pro preference
+- **GIVEN** an owned `PENDIENTE` `MERCADOPAGO` order with sufficient stock
+- **WHEN** the client posts `{ pedido_id }` to `/api/v1/pagos/preferencia`
+- **THEN** the system responds `201` with the pending `pago` (`checkout_pro_pending`), `preference_id`, `init_point`, and optional `sandbox_init_point`
+
 ### Requirement: Webhook real-status verification and status updates
 
-Webhook processing MUST query MercadoPago for the notified resource and use the real returned status, never the notification payload status. Unrecognized statuses from MercadoPago MUST raise a gateway error (never silently fall back to `pending`). Before updating a payment attempt, processing MUST verify that `external_reference == str(pago.pedido_id)` and, for `approved`, that `monto == pago.monto`. State updates MUST be monotonic: terminal states (`rejected`, `cancelled`) MUST NOT transition, and `approved` MUST NOT be downgraded except to `cancelled` when MercadoPago reports `refunded` or `charged_back` (preserving the reason in `mp_status_detail`). `approved` MUST trigger system confirmation; `rejected`, `pending`, `in_process`, and `cancelled` MUST update the attempt and leave the order unchanged. Unknown or invalid resources MUST be recorded as `ignored` without changing orders.
+Webhook processing MUST query MercadoPago for the notified resource and use the real returned status, never the notification payload status. It MUST support both `type="order"` (via Orders API `obtener_orden` for embedded `TARJETA` payments) and `type="payment"` (via Payments API `obtener_pago` for Checkout Pro payments). Unrecognized statuses from MercadoPago MUST raise a gateway error (never silently fall back to `pending`). Before updating a payment attempt, processing MUST verify that `external_reference == str(pago.pedido_id)` and, for `approved`, that `monto == pago.monto`. State updates MUST be monotonic: terminal states (`rejected`, `cancelled`) MUST NOT transition, and `approved` MUST NOT be downgraded except to `cancelled` when MercadoPago reports `refunded` or `charged_back` (preserving the reason in `mp_status_detail`). `approved` MUST trigger system confirmation; `rejected`, `pending`, `in_process`, and `cancelled` MUST update the attempt and leave the order unchanged. Unknown or invalid resources MUST be recorded as `ignored` without changing orders.
 
 #### Scenario: Payload status is not trusted
 - **GIVEN** a valid notification whose payload says `approved`
@@ -156,9 +165,12 @@ A client MAY retry a rejected or cancelled payment by calling `POST /api/v1/pago
 - **WHEN** the client requests another payment creation
 - **THEN** the system responds `409` and no additional MercadoPago order is created
 
-### Requirement: Payment page and card tokenization UI
+### Requirement: Payment page and dual online payment UI
 
-The `/pagar/:pedidoId` route for `CLIENT` and `ADMIN` SHALL show the order amount and, for a `PENDIENTE` `MERCADOPAGO` order without an active payment attempt, render the MercadoPago CardPayment brick using the public key (initializing the SDK idempotently). Submitting MUST send only `pedido_id` and the brick's tokenized fields (including `payment_type_id` when provided by the brick) to payment creation, navigate to the result page, and never collect or transmit raw card data to our API. If the order already has an active attempt (`pending` or `in_process`), `/pagar/:pedidoId` MUST redirect to `/pagar/:pedidoId/resultado` without mounting the brick. Non-MercadoPago orders, non-pending orders, and a missing public key MUST show explicit states.
+The `/pagar/:pedidoId` route for `CLIENT` and `ADMIN` SHALL show the order amount and render:
+- For a `PENDIENTE` `TARJETA` order without an active payment attempt: the MercadoPago CardPayment brick (`CardPaymentPanel`) with pre-submit validation and Spanish inline error feedback (plus a subtle Sandbox test-card hint when using a `TEST-` public key).
+- For a `PENDIENTE` `MERCADOPAGO` order: the `CheckoutProPanel` allowing the user to create a preference via `POST /api/v1/pagos/preferencia` and redirect to MercadoPago Checkout Pro (`sandbox_init_point` in Sandbox, `init_point` otherwise). Existing active attempts with `mp_status_detail === 'checkout_pro_pending'` MUST keep the panel accessible so the user can reopen Checkout Pro; other active attempts MUST redirect to `/pagar/:pedidoId/resultado`.
+- Non-online (`EFECTIVO`, historical `TRANSFERENCIA`) and non-`PENDIENTE` orders MUST show explicit states without mounting any payment panel.
 
 #### Scenario: Card payment submission
 - **GIVEN** a `PENDIENTE` `MERCADOPAGO` order and a configured public key

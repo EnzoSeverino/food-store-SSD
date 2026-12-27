@@ -38,7 +38,7 @@ async def test_pedido_factories_create_and_read_fixtures(client):
     assert stored is not None and stored.nombre == "Milanesa"
     assert stored_address is not None and stored_address.calle == "Av. Siempre Viva"
     assert len(estados) == 6
-    assert len(formas) == 3
+    assert len(formas) == 4
 
 
 @pytest.mark.asyncio

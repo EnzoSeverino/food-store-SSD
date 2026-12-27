@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, Landmark } from 'lucide-react'
+import { Banknote, CreditCard, Wallet } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Button } from '@/shared/ui'
@@ -16,8 +16,8 @@ function PaymentIcon({ codigo }: { codigo: FormaPagoCodigo }) {
   if (codigo === 'EFECTIVO') {
     return <Banknote className="size-4" aria-hidden="true" />
   }
-  if (codigo === 'TRANSFERENCIA') {
-    return <Landmark className="size-4" aria-hidden="true" />
+  if (codigo === 'MERCADOPAGO') {
+    return <Wallet className="size-4" aria-hidden="true" />
   }
   return <CreditCard className="size-4" aria-hidden="true" />
 }
@@ -55,7 +55,10 @@ export function PaymentStep({ value, onChange, onBack, onContinue }: PaymentStep
                   >
                     <PaymentIcon codigo={method.codigo} />
                   </div>
-                  <span className="font-medium text-ink">{method.label}</span>
+                  <div className="flex flex-col">
+                    <span className="font-medium text-ink">{method.label}</span>
+                    <span className="text-xs text-ink-muted">{method.description}</span>
+                  </div>
                 </label>
               </li>
             )

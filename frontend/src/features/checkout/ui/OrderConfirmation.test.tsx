@@ -149,6 +149,16 @@ describe('OrderConfirmation', () => {
     expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
   })
 
+  it('shows Ir a pagar for TARJETA PENDIENTE orders', () => {
+    renderConfirmation({
+      ...pedidoDetail,
+      forma_pago_codigo: 'TARJETA',
+      estado_codigo: 'PENDIENTE',
+    })
+
+    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
+  })
+
   it('keeps the pending payment copy for a rehydrated PENDIENTE order', () => {
     renderConfirmation({ ...pedidoDetail, estado_codigo: 'PENDIENTE' })
 

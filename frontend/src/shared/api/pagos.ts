@@ -26,8 +26,22 @@ export interface PagoResponse {
   updated_at: string
 }
 
+export interface PreferenciaPagoResponse {
+  pago: PagoResponse
+  preference_id: string
+  init_point: string
+  sandbox_init_point: string | null
+}
+
 export async function crearPago(payload: CrearPagoPayload): Promise<PagoResponse> {
   const { data } = await api.post<PagoResponse>('/pagos/crear', payload)
+  return data
+}
+
+export async function crearPreferenciaPago(pedidoId: number): Promise<PreferenciaPagoResponse> {
+  const { data } = await api.post<PreferenciaPagoResponse>('/pagos/preferencia', {
+    pedido_id: pedidoId,
+  })
   return data
 }
 

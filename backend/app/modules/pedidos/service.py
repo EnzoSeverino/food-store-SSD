@@ -11,6 +11,7 @@ from app.modules.configuracion.service import obtener_costo_envio
 from app.modules.ingredientes.model import Ingrediente
 from app.modules.pagos.schemas import serialize_pago
 from app.modules.pedidos.fsm import (
+    ONLINE_PAYMENT_METHODS,
     TRANSICION_SISTEMA,
     es_terminal,
     es_transicion_valida,
@@ -201,6 +202,19 @@ async def crear_pedido(uow: UnitOfWork, *, usuario_id: int, data: CrearPedidoReq
         )
     )
 
+    if forma_pago_codigo == "EFECTIVO":
+        await _adjust_order_stock(uow, pedido.id, sign=-1)
+        pedido = await uow.pedidos.update(pedido, {"estado_codigo": "CONFIRMADO"})
+        await uow.historial_estados_pedido.create(
+            HistorialEstadoPedido(
+                pedido_id=pedido.id,
+                estado_desde=ESTADO_INICIAL,
+                estado_nuevo="CONFIRMADO",
+                usuario_id=None,
+                motivo="Confirmación automática (pago en efectivo)",
+            )
+        )
+
     return {
         "id": pedido.id,
         "estado_codigo": pedido.estado_codigo,
@@ -340,8 +354,10 @@ async def avanzar_estado(
             raise ConflictError(f"Cannot transition order from {estado_actual} to {objetivo}.")
 
         if (estado_actual, objetivo) == TRANSICION_SISTEMA:
-            if pedido.forma_pago_codigo == "MERCADOPAGO":
-                raise ConflictError("Orders paid with MercadoPago can only be confirmed by the payment system.")
+            if pedido.forma_pago_codigo in ONLINE_PAYMENT_METHODS:
+                raise ConflictError(
+                    "Orders with online payment can only be confirmed by the payment system."
+                )
             allowed_roles = roles_permitidos(
                 estado_actual, objetivo, forma_pago_codigo=pedido.forma_pago_codigo
             )

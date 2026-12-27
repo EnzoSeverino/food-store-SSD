@@ -21,15 +21,19 @@ The system SHALL expose `POST /api/v1/pedidos` accepting `direccion_id`, `forma_
 
 ### Requirement: Order starts pending with initial history
 
-Every created order SHALL have `estado_codigo = PENDIENTE`. Creation MUST insert the first `HistorialEstadoPedido` record with `estado_desde = NULL`, `estado_nuevo = PENDIENTE`, the authenticated user as actor, and no cancellation motive.
+Every created order with an online payment method (`MERCADOPAGO`, `TARJETA`) SHALL have `estado_codigo = PENDIENTE` and insert one `HistorialEstadoPedido` record with `estado_desde = NULL`, `estado_nuevo = PENDIENTE`, the authenticated user as actor, and no cancellation motive. Orders created with `EFECTIVO` MUST be auto-confirmed inside the same Unit of Work transaction: decrementing product stock atomically, setting `estado_codigo = CONFIRMADO`, and inserting two history records (`NULL -> PENDIENTE` by the user, followed by `PENDIENTE -> CONFIRMADO` by `SISTEMA`).
 
-#### Scenario: Initial state and audit record
-- **WHEN** an order is created successfully
+#### Scenario: Initial state and audit record for online payment
+- **WHEN** an order with `MERCADOPAGO` or `TARJETA` is created successfully
 - **THEN** the order reads `PENDIENTE` and exactly one history row exists for it with `estado_desde` null, `estado_nuevo = PENDIENTE`, and the creator as `usuario_id`
+
+#### Scenario: Cash order auto-confirmed on creation
+- **WHEN** an order with `EFECTIVO` is created successfully
+- **THEN** the `201` response reports `estado_codigo = CONFIRMADO`, product stock is decremented atomically inside the same transaction, and two history rows exist (`NULL -> PENDIENTE` by the user and `PENDIENTE -> CONFIRMADO` with `usuario_id = NULL`)
 
 #### Scenario: Response reports initial status
 - **WHEN** the client receives the `201` creation response
-- **THEN** `estado_codigo` is `PENDIENTE`
+- **THEN** `estado_codigo` is `CONFIRMADO` for `EFECTIVO` and `PENDIENTE` for `MERCADOPAGO` or `TARJETA`
 
 ### Requirement: Order total and shipping cost
 
@@ -72,14 +76,14 @@ The order's `direccion_id` MUST reference an existing delivery address owned by 
 
 ### Requirement: Enabled payment method validation
 
-`forma_pago_codigo` MUST match an existing row in `formas_pago` with `habilitado = true`. An unknown or disabled payment method MUST respond `400` with a `forma_pago_codigo` field error and MUST NOT create an order.
+`forma_pago_codigo` MUST match an existing row in `formas_pago` with `habilitado = true`. Active catalog methods are `MERCADOPAGO`, `TARJETA`, and `EFECTIVO`; `TRANSFERENCIA` is kept with `habilitado = false` to preserve historical orders and MUST be rejected on new orders. An unknown or disabled payment method MUST respond `400` with a `forma_pago_codigo` field error and MUST NOT create an order.
 
 #### Scenario: Enabled payment method accepted
-- **WHEN** a client creates an order with `MERCADOPAGO`, `EFECTIVO`, or `TRANSFERENCIA` while that method is enabled
+- **WHEN** a client creates an order with `MERCADOPAGO`, `TARJETA`, or `EFECTIVO` while that method is enabled
 - **THEN** the order stores the selected `forma_pago_codigo`
 
 #### Scenario: Disabled or unknown payment method rejected
-- **WHEN** a client sends a payment method code that does not exist or is disabled
+- **WHEN** a client sends `TRANSFERENCIA` (disabled) or a payment method code that does not exist
 - **THEN** the system responds `400` referencing `forma_pago_codigo` and persists no order
 
 ### Requirement: Atomic order creation
@@ -140,7 +144,7 @@ The `/checkout` route SHALL require authentication and `CLIENT` or `ADMIN` role 
 
 #### Scenario: Payment method selection
 - **WHEN** a client reaches the payment step
-- **THEN** the page offers `MERCADOPAGO`, `EFECTIVO`, and `TRANSFERENCIA` and requires a selected method before continuing to the summary
+- **THEN** the page offers `MERCADOPAGO` (Checkout Pro redirect), `TARJETA` (embedded card form), and `EFECTIVO` (auto-confirmed) and requires a selected method before continuing to the summary
 
 ### Requirement: Cart cleared only after successful order
 
@@ -156,18 +160,18 @@ The checkout MUST call order creation only when the user confirms the summary. `
 
 ### Requirement: Order confirmation screen
 
-After a successful creation, the checkout SHALL show a confirmation screen with the order number, item summary, total, delivery address snapshot, and status `PENDIENTE - Esperando pago`. It MUST always include an action to view the order detail, and MUST include the `"Ir a pagar"` action only when `forma_pago_codigo === 'MERCADOPAGO'` and `estado_codigo === 'PENDIENTE'`.
+After a successful creation, the checkout SHALL show a confirmation screen with the order number, item summary, total, delivery address snapshot, and current status (`PENDIENTE - Esperando pago` for pending online orders, or `Confirmado` for auto-confirmed `EFECTIVO` orders). It MUST always include an action to view the order detail, and MUST include the `"Ir a pagar"` action only when `forma_pago_codigo` is `MERCADOPAGO` or `TARJETA` and `estado_codigo === 'PENDIENTE'`.
 
 #### Scenario: Confirmation content
 - **WHEN** an order is created successfully
-- **THEN** the confirmation shows the order number, each item with quantity and snapshot price, the total, the address snapshot and the status `PENDIENTE - Esperando pago`
+- **THEN** the confirmation shows the order number, each item with quantity and snapshot price, the total, the address snapshot, and its current status
 
-#### Scenario: Post-confirmation actions for MercadoPago pending order
-- **WHEN** the user is on the confirmation screen for a `PENDIENTE` `MERCADOPAGO` order
+#### Scenario: Post-confirmation actions for pending online order
+- **WHEN** the user is on the confirmation screen for a `PENDIENTE` `MERCADOPAGO` or `TARJETA` order
 - **THEN** a "Ir a pagar" action navigates to the payment route for that order and a "Ver detalle del pedido" action navigates to the order detail route
 
 #### Scenario: No payment action for cash, transfer, or non-pending orders
-- **WHEN** the user is on the confirmation screen for an `EFECTIVO` or `TRANSFERENCIA` order, or a rehydrated order that is no longer `PENDIENTE`
+- **WHEN** the user is on the confirmation screen for an `EFECTIVO` (auto-confirmed) or historical `TRANSFERENCIA` order, or a rehydrated order that is no longer `PENDIENTE`
 - **THEN** `"Ir a pagar"` is not shown and `"Ver detalle del pedido"` remains available
 
 ### Requirement: Checkout entry point from cart

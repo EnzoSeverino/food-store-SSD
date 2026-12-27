@@ -101,10 +101,12 @@ class E2EMercadoPagoGateway:
     def __init__(self) -> None:
         self._counter = 0
         self._orders: dict[str, Any] = {}
+        self._payments: dict[str, Any] = {}
 
     def reset(self) -> None:
         self._counter = 0
         self._orders.clear()
+        self._payments.clear()
 
     def approve_order(self, order_id: str) -> bool:
         existing = self._orders.get(order_id)
@@ -117,6 +119,18 @@ class E2EMercadoPagoGateway:
             raw_status="processed",
         )
         return True
+
+    def register_payment(self, payment_id: str, pedido_id: int, monto: Decimal, status: str = "approved") -> None:
+        from app.modules.pagos.gateway import MercadoPagoOrderResult
+
+        self._payments[payment_id] = MercadoPagoOrderResult(
+            id=payment_id,
+            status=status,
+            status_detail="accredited" if status == "approved" else "pending_waiting_payment",
+            external_reference=str(pedido_id),
+            monto=monto,
+            raw_status=status,
+        )
 
     async def crear_orden(
         self,
@@ -149,6 +163,29 @@ class E2EMercadoPagoGateway:
 
     async def obtener_orden(self, order_id: str):
         return self._orders.get(order_id)
+
+    async def crear_preferencia(
+        self,
+        *,
+        pedido_id: int,
+        items: list[dict[str, Any]],
+        costo_envio: Decimal,
+        payer_email: str,
+        back_url: str,
+    ):
+        from app.modules.pagos.gateway import MercadoPagoPreferenceResult
+
+        del items, costo_envio, payer_email
+        self._counter += 1
+        pref_id = f"E2E-PREF-{self._counter}"
+        return MercadoPagoPreferenceResult(
+            id=pref_id,
+            init_point=f"{back_url}?preference_id={pref_id}",
+            sandbox_init_point=f"{back_url}?preference_id={pref_id}",
+        )
+
+    async def obtener_pago(self, payment_id: str):
+        return self._payments.get(payment_id)
 
 
 async def _reset_and_seed_database() -> dict[str, Any]:

@@ -16,10 +16,26 @@ import {
 import { normalizeCustomization, type CartItem } from '@/shared/stores/cart-store'
 
 export const PAYMENT_METHODS = [
-  { codigo: 'MERCADOPAGO', label: 'MercadoPago' },
-  { codigo: 'EFECTIVO', label: 'Efectivo' },
-  { codigo: 'TRANSFERENCIA', label: 'Transferencia' },
+  {
+    codigo: 'MERCADOPAGO',
+    label: 'MercadoPago',
+    description: 'Pagá con saldo en cuenta, transferencia, QR o tarjeta en MercadoPago.',
+  },
+  {
+    codigo: 'TARJETA',
+    label: 'Tarjeta de crédito / débito',
+    description: 'Ingresá los datos de tu tarjeta sin salir de la tienda.',
+  },
+  {
+    codigo: 'EFECTIVO',
+    label: 'Efectivo',
+    description: 'Confirmamos tu pedido en el acto y pagás al recibirlo.',
+  },
 ] as const
+
+const HISTORICAL_PAYMENT_LABELS: Record<string, string> = {
+  TRANSFERENCIA: 'Transferencia',
+}
 
 export type FormaPagoCodigo = (typeof PAYMENT_METHODS)[number]['codigo']
 
@@ -104,7 +120,11 @@ export function useCrearPedido() {
 }
 
 export function paymentMethodLabel(codigo: string): string {
-  return PAYMENT_METHODS.find((method) => method.codigo === codigo)?.label ?? codigo
+  return (
+    PAYMENT_METHODS.find((method) => method.codigo === codigo)?.label ??
+    HISTORICAL_PAYMENT_LABELS[codigo] ??
+    codigo
+  )
 }
 
 export type { CambioPrecio, ProblemaValidacion }
