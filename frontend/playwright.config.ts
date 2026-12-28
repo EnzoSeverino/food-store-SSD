@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const backendPython =
-  process.platform === 'win32'
+  process.env.E2E_BACKEND_PYTHON ||
+  (process.platform === 'win32'
     ? '..\\backend\\.venv\\Scripts\\python.exe'
-    : '../backend/.venv/bin/python'
+    : '../backend/.venv/bin/python')
 
 export default defineConfig({
   testDir: './e2e',
