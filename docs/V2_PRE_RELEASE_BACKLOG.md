@@ -1,5 +1,9 @@
 # Backlog Pre-Producción — Food Store v2
 
+> **Estado:** ✅ **Cerrado — v2 lista para producción (2026-12-27)**  
+> **Decisiones confirmadas:** **D1** (`MERCADOPAGO` Checkout Pro + `TARJETA` CardPayment Brick + `EFECTIVO` auto-confirmado; `TRANSFERENCIA` deshabilitada) · **D2** (`clearSessionState()` vacía carrito) · **D3** (Google Identity Services + vinculación por email verificado) · **D4** (`@radix-ui/react-select` custom Stitch) · **D5A** (Vercel + Render/Railway `Dockerfile` + `docs/DEPLOY.md`) · **D6A** (CI GitHub Actions 3 jobs con `concurrency` y artefactos E2E en fallo) · **D7A** (Bloque E dividido en E.1 y E.2) · **D8A** (16 capturas v2 en `docs/screenshots/`).  
+> **Gate final v2 verificado:** Alembic `e1f2a3b4c5d6` (`downgrade base → upgrade head → check` OK) · Ruff `0` errores · Backend pytest **`954/954`** (`93.29%` cobertura real con `concurrency = greenlet,thread`) · Frontend `tsc`/`typecheck:e2e`/`biome lint`/`format:check`/`build` en verde + Vitest **`140/140` archivos (`981/981` tests)** · Playwright E2E **`5/5`** (`33.0s`).
+
 - **Fecha:** 2026-12-27
 - **Propósito:** hoja de ruta única y acotada para resolver los bugs detectados en QA manual y las mejoras clave que cierran **v2** antes de publicar a producción. Cualquier idea nueva fuera de esta lista se difiere a **v3**.
 - **Reglas obligatorias del repositorio:** seguir [AGENTS.md](../AGENTS.md) en todo momento:
