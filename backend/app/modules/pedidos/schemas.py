@@ -18,9 +18,12 @@ def serialize_money(value: Decimal) -> float:
     return float(money(value))
 
 
+CANTIDAD_MAX = 1000
+
+
 class ItemPedidoRequest(BaseSchema):
     producto_id: StrictIntField = Field(gt=0)
-    cantidad: StrictIntField = Field(ge=1)
+    cantidad: StrictIntField = Field(ge=1, le=CANTIDAD_MAX)
     exclusiones: list[StrictIntField] = Field(default_factory=list)
     nota: SanitizedStr | None = Field(default=None, max_length=200)
     precio_unitario: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
@@ -181,7 +184,7 @@ class PedidoDetailResponse(BaseSchema):
 
 class ValidarItemRequest(BaseSchema):
     producto_id: StrictIntField = Field(gt=0)
-    cantidad: StrictIntField = Field(ge=1)
+    cantidad: StrictIntField = Field(ge=1, le=CANTIDAD_MAX)
     exclusiones: list[StrictIntField] = Field(default_factory=list)
     precio_unitario: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
 
@@ -193,7 +196,13 @@ class ValidarPedidoRequest(BaseSchema):
 class ProblemaValidacion(BaseSchema):
     producto_id: int
     nombre: str | None = None
-    codigo: Literal["no_encontrado", "eliminado", "no_disponible", "stock_insuficiente"]
+    codigo: Literal[
+        "no_encontrado",
+        "eliminado",
+        "no_disponible",
+        "stock_insuficiente",
+        "exclusion_invalida",
+    ]
     cantidad_solicitada: int
     stock_disponible: int | None = None
 

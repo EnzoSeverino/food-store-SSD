@@ -36,6 +36,8 @@ const resumen: MetricResumen = {
   hasta: '2026-01-31',
   total_ventas: 599.5,
   cantidad_pedidos: 2,
+  pendientes_cantidad: 1,
+  pendientes_monto: 120,
   usuarios_registrados: 2,
   pedidos_por_estado: [{ estado_codigo: 'PENDIENTE', cantidad: 1 }],
   productos_top: [

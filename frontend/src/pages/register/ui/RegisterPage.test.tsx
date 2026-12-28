@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
 import { EMAIL_TAKEN_MESSAGE } from '@/features/auth'
@@ -16,18 +16,19 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     register: vi.fn(),
+    loginWithGoogle: vi.fn(),
     me: vi.fn(),
   }
 })
 
-import { me, register } from '@/shared/api'
+import { loginWithGoogle, me, register } from '@/shared/api'
 
 const mockedRegister = vi.mocked(register)
+const mockedLoginWithGoogle = vi.mocked(loginWithGoogle)
 const mockedMe = vi.mocked(me)
 
 const tokens = {
   access_token: 'access-1',
-  refresh_token: 'refresh-1',
   token_type: 'bearer',
   expires_in: 1800,
 }
@@ -43,16 +44,17 @@ const user = {
 
 const initialState = useAuthStore.getInitialState()
 
-function renderPage() {
+function renderPage(state?: Record<string, unknown>) {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
   })
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/register']}>
+      <MemoryRouter initialEntries={[{ pathname: '/register', state }]}>
         <Routes>
           <Route path="/" element={<div>Inicio</div>} />
+          <Route path="/carrito" element={<div>Carrito</div>} />
           <Route path="/register" element={<RegisterPage />} />
         </Routes>
       </MemoryRouter>
@@ -74,6 +76,11 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+afterEach(() => {
+  delete window.google
+  vi.unstubAllEnvs()
+})
+
 describe('RegisterPage', () => {
   it('navigates home and hydrates the session after a successful registration', async () => {
     const actor = createUserEvent()
@@ -84,7 +91,12 @@ describe('RegisterPage', () => {
     await submitValidForm(actor)
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
-    expect(useAuthStore.getState().user).toEqual(user)
+    expect(useAuthStore.getState().user).toEqual({
+      id: user.id,
+      nombre: user.nombre,
+      email: user.email,
+      roles: user.roles,
+    })
   })
 
   it('stays on the page and shows the conflict message on 409', async () => {
@@ -103,6 +115,53 @@ describe('RegisterPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(EMAIL_TAKEN_MESSAGE)
     expect(screen.getByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument()
+  })
+
+  it('shows segmented auth tabs and a catalog link', () => {
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toHaveAttribute('href', '/')
+  })
+
+  it('redirects to location.state.from after successful registration', async () => {
+    const actor = createUserEvent()
+    mockedRegister.mockResolvedValue(tokens)
+    mockedMe.mockResolvedValue(user)
+    renderPage({ from: '/carrito' })
+
+    await submitValidForm(actor)
+
+    expect(await screen.findByText('Carrito')).toBeInTheDocument()
+  })
+
+  it('registers or logs in with Google credential from RegisterPage', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000/api/v1')
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id.apps.googleusercontent.com')
+    let capturedCallback: ((response: { credential?: string }) => void) | undefined
+    window.google = {
+      accounts: {
+        id: {
+          initialize: (config) => {
+            capturedCallback = config.callback
+          },
+          renderButton: vi.fn(),
+        },
+      },
+    }
+    mockedLoginWithGoogle.mockResolvedValueOnce(tokens)
+    mockedMe.mockResolvedValueOnce(user)
+    renderPage()
+
+    await screen.findByTestId('google-signin-container')
+    capturedCallback?.({ credential: 'register-google-token' })
+
+    expect(await screen.findByText('Inicio')).toBeInTheDocument()
+    expect(mockedLoginWithGoogle).toHaveBeenCalledWith({ credential: 'register-google-token' })
   })
 })
 

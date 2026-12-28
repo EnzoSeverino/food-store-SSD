@@ -1,12 +1,12 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { getMyProfile } from '@/shared/api'
+import { getMyProfile, queryKeys } from '@/shared/api'
 
-export const PROFILE_QUERY_KEY = ['users', 'me'] as const
+export const PROFILE_QUERY_KEY = queryKeys.profile.me
 
 export const profileQuery = queryOptions({
   queryKey: PROFILE_QUERY_KEY,
-  queryFn: getMyProfile,
+  queryFn: ({ signal }) => getMyProfile({ signal }),
   staleTime: 5 * 60 * 1000,
 })
 

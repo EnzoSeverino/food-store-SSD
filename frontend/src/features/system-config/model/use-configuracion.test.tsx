@@ -4,13 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   getConfiguracion,
+  getPublicConfiguracion,
   updateConfiguracion,
   type ConfiguracionResponse,
+  type PublicConfiguracion,
 } from '@/shared/api'
 
 import {
   CONFIGURACION_QUERY_KEY,
+  PUBLIC_CONFIGURACION_QUERY_KEY,
   useConfiguracion,
+  usePublicConfiguracion,
   useUpdateConfiguracion,
 } from './use-configuracion'
 
@@ -19,11 +23,13 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     getConfiguracion: vi.fn(),
+    getPublicConfiguracion: vi.fn(),
     updateConfiguracion: vi.fn(),
   }
 })
 
 const mockedGetConfiguracion = vi.mocked(getConfiguracion)
+const mockedGetPublicConfiguracion = vi.mocked(getPublicConfiguracion)
 const mockedUpdateConfiguracion = vi.mocked(updateConfiguracion)
 
 const response: ConfiguracionResponse = {
@@ -94,5 +100,38 @@ describe('useUpdateConfiguracion', () => {
     await waitFor(() =>
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: CONFIGURACION_QUERY_KEY }),
     )
+  })
+})
+
+describe('usePublicConfiguracion', () => {
+  it('uses the public configuracion query key', () => {
+    expect(PUBLIC_CONFIGURACION_QUERY_KEY).toEqual(['configuracion', 'publica'])
+  })
+
+  it('fetches the public configuration and exposes the response', async () => {
+    const publicConfig: PublicConfiguracion = {
+      costo_envio: 500,
+      horario_atencion: 'Lun a Dom 10 a 23',
+      mensaje_sistema: 'Envíos sin cargo hoy',
+      zona_entrega: 'Palermo',
+    }
+    mockedGetPublicConfiguracion.mockResolvedValue(publicConfig)
+    const { Wrapper } = setup()
+
+    const { result } = renderHook(() => usePublicConfiguracion(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(mockedGetPublicConfiguracion).toHaveBeenCalledTimes(1)
+    expect(result.current.data).toEqual(publicConfig)
+  })
+
+  it('does not retry when the public configuration request fails', async () => {
+    mockedGetPublicConfiguracion.mockRejectedValue(new Error('network error'))
+    const { Wrapper } = setup()
+
+    const { result } = renderHook(() => usePublicConfiguracion(), { wrapper: Wrapper })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(mockedGetPublicConfiguracion).toHaveBeenCalledTimes(1)
   })
 })

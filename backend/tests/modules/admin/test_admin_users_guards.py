@@ -21,13 +21,13 @@ EDIT_PAYLOAD = {
 }
 
 
-async def _login(client, email: str, password: str = "Secret123") -> dict:
+async def _login(client, email: str, password: str = "Secret123") -> str:
     response = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": password},
     )
     assert response.status_code == 200
-    return response.json()
+    return response.cookies["refresh_token"]
 
 
 async def _active_admin_ids() -> list[int]:
@@ -39,7 +39,7 @@ async def _active_admin_ids() -> list[int]:
 async def test_last_active_admin_cannot_lose_admin_role(client):
     await seed_all_roles()
     admin_id = await seed_admin_user(email="admin@example.com", roles=("ADMIN",))
-    tokens = await _login(client, "admin@example.com")
+    refresh_token = await _login(client, "admin@example.com")
 
     response = await client.put(
         f"{ADMIN_BASE}/{admin_id}",
@@ -53,10 +53,9 @@ async def test_last_active_admin_cannot_lose_admin_role(client):
     stored = await stored_user(admin_id)
     assert stored.activo is True
 
-    refreshed = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": tokens["refresh_token"]},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", refresh_token, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 200
 
 
@@ -64,7 +63,7 @@ async def test_last_active_admin_cannot_lose_admin_role(client):
 async def test_last_active_admin_cannot_be_deactivated(client):
     await seed_all_roles()
     admin_id = await seed_admin_user(email="admin@example.com", roles=("ADMIN",))
-    tokens = await _login(client, "admin@example.com")
+    refresh_token = await _login(client, "admin@example.com")
 
     response = await client.patch(
         f"{ADMIN_BASE}/{admin_id}/estado",
@@ -77,10 +76,9 @@ async def test_last_active_admin_cannot_be_deactivated(client):
     stored = await stored_user(admin_id)
     assert stored.activo is True
 
-    refreshed = await client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": tokens["refresh_token"]},
-    )
+    client.cookies.clear()
+    client.cookies.set("refresh_token", refresh_token, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 200
 
 
@@ -187,6 +185,57 @@ async def test_concurrent_role_demotions_leave_one_active_admin(client):
             },
         ),
     )
+
+    statuses = sorted([first_response.status_code, second_response.status_code])
+    assert statuses == [200, 409]
+    remaining = await _active_admin_ids()
+    assert len(remaining) == 1
+    assert remaining[0] in {first, second}
+    roles_by_id = {first: await stored_roles(first), second: await stored_roles(second)}
+    assert roles_by_id[remaining[0]] == ["ADMIN"]
+    demoted_id = first if remaining[0] == second else second
+    assert roles_by_id[demoted_id] == ["CLIENT"]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_role_demotions_with_barrier_leave_one_active_admin(client, monkeypatch):
+    from app.modules.admin.repository import AdminUsuarioRepository
+
+    await seed_all_roles()
+    first = await seed_admin_user(email="first@example.com", roles=("ADMIN",))
+    second = await seed_admin_user(email="second@example.com", roles=("ADMIN",))
+
+    barrier = asyncio.Barrier(2)
+    original_guard = AdminUsuarioRepository.get_active_admin_ids_for_update
+
+    async def synchronized_guard(self) -> list[int]:
+        await asyncio.wait_for(barrier.wait(), timeout=5.0)
+        return await original_guard(self)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(AdminUsuarioRepository, "get_active_admin_ids_for_update", synchronized_guard)
+        first_response, second_response = await asyncio.gather(
+            client.put(
+                f"{ADMIN_BASE}/{first}",
+                headers=auth_headers(first, "first@example.com"),
+                json={
+                    "nombre": "Seed",
+                    "apellido": "User",
+                    "email": "first@example.com",
+                    "roles": ["CLIENT"],
+                },
+            ),
+            client.put(
+                f"{ADMIN_BASE}/{second}",
+                headers=auth_headers(second, "second@example.com"),
+                json={
+                    "nombre": "Seed",
+                    "apellido": "User",
+                    "email": "second@example.com",
+                    "roles": ["CLIENT"],
+                },
+            ),
+        )
 
     statuses = sorted([first_response.status_code, second_response.status_code])
     assert statuses == [200, 409]

@@ -1,4 +1,4 @@
-﻿import { api } from './client'
+﻿import { api, type RequestOptions } from './client'
 
 export interface Ingredient {
   id: number
@@ -18,12 +18,18 @@ export interface IngredientPayload {
   es_alergeno: boolean
 }
 
-export async function getIngredients(params?: {
-  skip?: number
-  limit?: number
-  es_alergeno?: boolean
-}): Promise<IngredientListResponse> {
-  const { data } = await api.get<IngredientListResponse>('/ingredientes', { params })
+export async function getIngredients(
+  params?: {
+    skip?: number
+    limit?: number
+    es_alergeno?: boolean
+  },
+  options?: RequestOptions,
+): Promise<IngredientListResponse> {
+  const { data } = await api.get<IngredientListResponse>('/ingredientes', {
+    params,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  })
   return data
 }
 
@@ -32,7 +38,10 @@ export async function createIngredient(payload: IngredientPayload): Promise<Ingr
   return data
 }
 
-export async function updateIngredient(id: number, payload: IngredientPayload): Promise<Ingredient> {
+export async function updateIngredient(
+  id: number,
+  payload: IngredientPayload,
+): Promise<Ingredient> {
   const { data } = await api.put<Ingredient>(`/ingredientes/${id}`, payload)
   return data
 }

@@ -2,6 +2,8 @@
   PRODUCTS_QUERY_KEY,
   productsListQuery,
   productDetailQuery,
+  managementProductsListQuery,
+  managementProductDetailQuery,
   useProducts,
   useManagementProducts,
   useProduct,
@@ -9,11 +11,10 @@
   useCreateProduct,
   useUpdateProduct,
   useDeleteProduct,
-  useReplaceProductCategories,
-  useReplaceProductIngredients,
   useUpdateProductAvailability,
   useUpdateProductStock,
 } from './model/use-products'
+export type { ProductsQueryOptions } from './model/use-products'
 export { mapProductError, UNEXPECTED_PRODUCT_MESSAGE } from './model/errors'
 export type { ProductErrorView } from './model/errors'
 export type {

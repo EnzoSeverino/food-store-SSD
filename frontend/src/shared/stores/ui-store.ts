@@ -1,9 +1,6 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
 
 import type { ToastMessage, ToastVariant } from '@/shared/ui/toast'
-
-export type Theme = 'light' | 'dark'
 
 export interface PushToastInput {
   message: string
@@ -11,12 +8,9 @@ export interface PushToastInput {
 }
 
 export interface UiState {
-  theme: Theme
   sidebarOpen: boolean
   cartDrawerOpen: boolean
   toasts: ToastMessage[]
-  setTheme: (theme: Theme) => void
-  toggleTheme: () => void
   setSidebarOpen: (open: boolean) => void
   toggleSidebar: () => void
   openCartDrawer: () => void
@@ -25,8 +19,20 @@ export interface UiState {
   dismissToast: (id: string) => void
 }
 
-export const UI_STORAGE_KEY = 'food-store-ui'
+export const LEGACY_UI_STORAGE_KEY = 'food-store-ui'
 export const MAX_TOASTS = 3
+
+export function purgeLegacyUiStorage(): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(LEGACY_UI_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage access errors (private browsing, restricted environments).
+  }
+}
+
+purgeLegacyUiStorage()
 
 let toastCounter = 0
 
@@ -36,53 +42,28 @@ function nextToastId(): string {
   return `toast-${Date.now()}-${toastCounter}`
 }
 
-export function systemTheme(): Theme {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return 'light'
-  }
+export const useUiStore = create<UiState>()((set, get) => ({
+  sidebarOpen: false,
+  cartDrawerOpen: false,
+  toasts: [],
+  setSidebarOpen: (sidebarOpen) => {
+    set({ sidebarOpen })
+  },
+  toggleSidebar: () => {
+    set({ sidebarOpen: !get().sidebarOpen })
+  },
+  openCartDrawer: () => {
+    set({ cartDrawerOpen: true })
+  },
+  closeCartDrawer: () => {
+    set({ cartDrawerOpen: false })
+  },
+  pushToast: ({ message, variant = 'info' }) => {
+    const toast: ToastMessage = { id: nextToastId(), message, variant }
 
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
-export const useUiStore = create<UiState>()(
-  persist(
-    (set, get) => ({
-      theme: systemTheme(),
-      sidebarOpen: false,
-      cartDrawerOpen: false,
-      toasts: [],
-      setTheme: (theme) => {
-        set({ theme })
-      },
-      toggleTheme: () => {
-        set({ theme: get().theme === 'dark' ? 'light' : 'dark' })
-      },
-      setSidebarOpen: (sidebarOpen) => {
-        set({ sidebarOpen })
-      },
-      toggleSidebar: () => {
-        set({ sidebarOpen: !get().sidebarOpen })
-      },
-      openCartDrawer: () => {
-        set({ cartDrawerOpen: true })
-      },
-      closeCartDrawer: () => {
-        set({ cartDrawerOpen: false })
-      },
-      pushToast: ({ message, variant = 'info' }) => {
-        const toast: ToastMessage = { id: nextToastId(), message, variant }
-
-        set({ toasts: [...get().toasts, toast].slice(-MAX_TOASTS) })
-      },
-      dismissToast: (id) => {
-        set({ toasts: get().toasts.filter((toast) => toast.id !== id) })
-      },
-    }),
-    {
-      name: UI_STORAGE_KEY,
-      version: 1,
-      storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ theme: state.theme }),
-    },
-  ),
-)
+    set({ toasts: [...get().toasts, toast].slice(-MAX_TOASTS) })
+  },
+  dismissToast: (id) => {
+    set({ toasts: get().toasts.filter((toast) => toast.id !== id) })
+  },
+}))

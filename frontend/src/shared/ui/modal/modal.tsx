@@ -1,92 +1,30 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
+import { cn } from '@/shared/lib'
+
+import { useDialogFocusTrap } from '../lib/use-dialog-focus-trap'
+
+const MODAL_SIZES = {
+  md: 'max-w-md',
+  lg: 'max-w-2xl',
+} as const
+
+export type ModalSize = keyof typeof MODAL_SIZES
 
 export interface ModalProps {
   isOpen: boolean
   onClose: () => void
   title: string
   children: ReactNode
+  size?: ModalSize
 }
 
-export function Modal({ isOpen, onClose, title, children }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
   const titleId = useId()
 
-  onCloseRef.current = onClose
-
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    const dialog = dialogRef.current
-    const focusables = dialog ? dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) : []
-
-    if (focusables.length > 0) {
-      focusables[0].focus()
-    } else {
-      dialog?.focus()
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCloseRef.current()
-        return
-      }
-
-      if (event.key !== 'Tab' || !dialog) {
-        return
-      }
-
-      const focusable = dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-
-      if (focusable.length === 0) {
-        event.preventDefault()
-        dialog.focus()
-        return
-      }
-
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      const active = document.activeElement
-
-      if (event.shiftKey) {
-        if (active === first || !dialog.contains(active)) {
-          event.preventDefault()
-          last.focus()
-        }
-        return
-      }
-
-      if (active === last || !dialog.contains(active)) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = previousOverflow
-      previouslyFocused?.focus()
-    }
-  }, [isOpen])
+  useDialogFocusTrap({ isOpen, containerRef: dialogRef, onClose })
 
   if (!isOpen) {
     return null
@@ -95,10 +33,10 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   return createPortal(
     <div
       data-modal-backdrop=""
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-3 sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
-          onCloseRef.current()
+          onClose()
         }
       }}
     >
@@ -108,9 +46,12 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl outline-none"
+        className={cn(
+          'animate-modal-in max-h-[90vh] w-full overflow-y-auto rounded-xl border border-border bg-surface p-4 text-ink shadow-xl outline-none sm:p-6',
+          MODAL_SIZES[size],
+        )}
       >
-        <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+        <h2 id={titleId} className="font-display text-lg font-semibold text-ink">
           {title}
         </h2>
         <div className="mt-4">{children}</div>

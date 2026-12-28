@@ -10,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.main import create_app
-from app.modules.pagos.gateway import MercadoPagoOrderResult
+from app.modules.pagos.gateway import MercadoPagoOrderResult, MercadoPagoPreferenceResult
 
 TEST_WEBHOOK_SECRET = "test-webhook-secret"
 PAGOS_BASE = "/api/v1/pagos"
@@ -27,6 +27,9 @@ class FakeMercadoPagoGateway:
         obtener_result: MercadoPagoOrderResult | None = None,
         obtener_error: Exception | None = None,
         obtener_callback=None,
+        obtener_pago_result: MercadoPagoOrderResult | None = None,
+        search_pago_result: MercadoPagoOrderResult | None = None,
+        search_pago_error: Exception | None = None,
         crear_delay: float = 0,
     ):
         self.status = status
@@ -36,9 +39,15 @@ class FakeMercadoPagoGateway:
         self.obtener_result = obtener_result
         self.obtener_error = obtener_error
         self.obtener_callback = obtener_callback
+        self.obtener_pago_result = obtener_pago_result
+        self.search_pago_result = search_pago_result
+        self.search_pago_error = search_pago_error
         self.crear_delay = crear_delay
         self.crear_calls: list[dict[str, Any]] = []
         self.obtener_calls: list[str] = []
+        self.preferencia_calls: list[dict[str, Any]] = []
+        self.obtener_pago_calls: list[str] = []
+        self.search_pago_calls: list[str] = []
 
     async def crear_orden(
         self,
@@ -51,6 +60,7 @@ class FakeMercadoPagoGateway:
         installments: int,
         issuer_id: str | None,
         payer_email: str,
+        payment_type_id: str = "credit_card",
     ) -> MercadoPagoOrderResult:
         self.crear_calls.append(
             {
@@ -59,6 +69,7 @@ class FakeMercadoPagoGateway:
                 "idempotency_key": idempotency_key,
                 "card_token": card_token,
                 "payment_method_id": payment_method_id,
+                "payment_type_id": payment_type_id,
                 "installments": installments,
                 "issuer_id": issuer_id,
                 "payer_email": payer_email,
@@ -106,6 +117,56 @@ class FakeMercadoPagoGateway:
                 result = replace(result, id=order_id)
             return result
         return None
+
+    async def crear_preferencia(
+        self,
+        *,
+        pedido_id: int,
+        items: list[dict[str, Any]],
+        costo_envio: Decimal,
+        payer_email: str,
+        back_url: str,
+    ) -> MercadoPagoPreferenceResult:
+        self.preferencia_calls.append(
+            {
+                "pedido_id": pedido_id,
+                "items": items,
+                "costo_envio": costo_envio,
+                "payer_email": payer_email,
+                "back_url": back_url,
+            }
+        )
+        if self.error is not None:
+            raise self.error
+        pref_id = f"PREF-{len(self.preferencia_calls)}"
+        return MercadoPagoPreferenceResult(
+            id=pref_id,
+            init_point=f"https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id={pref_id}",
+            sandbox_init_point=f"https://sandbox.mercadopago.com.ar/checkout/v1/redirect?pref_id={pref_id}",
+        )
+
+    async def obtener_pago(self, payment_id: str) -> MercadoPagoOrderResult | None:
+        self.obtener_pago_calls.append(payment_id)
+        if self.obtener_error is not None:
+            raise self.obtener_error
+        if self.obtener_pago_result is not None:
+            result = self.obtener_pago_result
+            if result.id != payment_id:
+                from dataclasses import replace
+
+                result = replace(result, id=payment_id)
+            return result
+        return None
+
+    async def buscar_ultimo_pago_por_referencia(
+        self, external_reference: str
+    ) -> MercadoPagoOrderResult | None:
+        self.search_pago_calls.append(external_reference)
+        if self.search_pago_error is not None:
+            raise self.search_pago_error
+        if self.obtener_error is not None:
+            raise self.obtener_error
+        return self.search_pago_result
 
 
 @pytest.fixture

@@ -49,7 +49,7 @@ describe('CartDrawer', () => {
     act(() => {
       useUiStore.getState().openCartDrawer()
     })
-    const backdrop = document.querySelector('[data-cart-backdrop]')
+    const backdrop = document.querySelector('[data-drawer-backdrop]')
     expect(backdrop).not.toBeNull()
     await actor.click(backdrop as HTMLElement)
     expect(useUiStore.getState().cartDrawerOpen).toBe(false)
@@ -60,6 +60,28 @@ describe('CartDrawer', () => {
     await actor.keyboard('{Escape}')
     expect(useUiStore.getState().cartDrawerOpen).toBe(false)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('traps focus inside the drawer and locks/restores body scroll', async () => {
+    const actor = userEvent.setup()
+    renderDrawer()
+
+    act(() => {
+      useUiStore.getState().openCartDrawer()
+    })
+
+    expect(document.body.style.overflow).toBe('hidden')
+    const closeButton = screen.getByRole('button', { name: 'Cerrar carrito' })
+    expect(closeButton).toHaveFocus()
+
+    await actor.tab()
+    expect(screen.getByRole('link', { name: 'Ir al catálogo' })).toHaveFocus()
+
+    await actor.tab()
+    expect(closeButton).toHaveFocus()
+
+    await actor.keyboard('{Escape}')
+    expect(document.body.style.overflow).toBe('')
   })
 
   it('reflects live cart changes while open', async () => {

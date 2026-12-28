@@ -1,7 +1,8 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import {
   crearPedido,
+  queryKeys,
   validarPedido,
   type CambioPrecio,
   type CrearPedidoPayload,
@@ -15,15 +16,30 @@ import {
 import { normalizeCustomization, type CartItem } from '@/shared/stores/cart-store'
 
 export const PAYMENT_METHODS = [
-  { codigo: 'MERCADOPAGO', label: 'MercadoPago' },
-  { codigo: 'EFECTIVO', label: 'Efectivo' },
-  { codigo: 'TRANSFERENCIA', label: 'Transferencia' },
+  {
+    codigo: 'MERCADOPAGO',
+    label: 'MercadoPago',
+    description: 'Pagá con saldo en cuenta, transferencia, QR o tarjeta en MercadoPago.',
+  },
+  {
+    codigo: 'TARJETA',
+    label: 'Tarjeta de crédito / débito',
+    description: 'Ingresá los datos de tu tarjeta sin salir de la tienda.',
+  },
+  {
+    codigo: 'EFECTIVO',
+    label: 'Efectivo',
+    description: 'Confirmamos tu pedido en el acto y pagás al recibirlo.',
+  },
 ] as const
+
+const HISTORICAL_PAYMENT_LABELS: Record<string, string> = {
+  TRANSFERENCIA: 'Transferencia',
+}
 
 export type FormaPagoCodigo = (typeof PAYMENT_METHODS)[number]['codigo']
 
 export const DEFAULT_FORMA_PAGO: FormaPagoCodigo = 'MERCADOPAGO'
-export const MERCADOPAGO_CODE: FormaPagoCodigo = 'MERCADOPAGO'
 
 export function exclusionesForItem(item: CartItem): number[] {
   return normalizeCustomization(item.personalizacion)?.exclusiones ?? []
@@ -89,13 +105,26 @@ export function useValidarPedido() {
 }
 
 export function useCrearPedido() {
+  const queryClient = useQueryClient()
+
   return useMutation<PedidoCreateResponse, Error, CrearPedidoPayload>({
     mutationFn: (payload) => crearPedido(payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.metricas.all }),
+      ])
+    },
   })
 }
 
 export function paymentMethodLabel(codigo: string): string {
-  return PAYMENT_METHODS.find((method) => method.codigo === codigo)?.label ?? codigo
+  return (
+    PAYMENT_METHODS.find((method) => method.codigo === codigo)?.label ??
+    HISTORICAL_PAYMENT_LABELS[codigo] ??
+    codigo
+  )
 }
 
 export type { CambioPrecio, ProblemaValidacion }

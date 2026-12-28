@@ -5,12 +5,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
+from app.shared.sanitize import sanitize_text
+
 ConfigTipo = Literal["decimal", "texto"]
 
 DECIMAL_MAX = Decimal("99999999.99")
 TEXT_MAX_LENGTH = 200
 
-_DECIMAL_PATTERN = re.compile(r"^\d+(\.\d{1,2})?$")
+_DECIMAL_PATTERN = re.compile(r"^\d+(\.\d{1,2})?$", re.ASCII)
 
 DECIMAL_ERROR = "Value must be a number between 0 and 99999999.99 with at most two decimals."
 TEXT_EMPTY_ERROR = "Value must not be empty."
@@ -67,7 +69,7 @@ def normalize_decimal(valor: str) -> str:
 
 
 def normalize_text(valor: str) -> str:
-    cleaned = valor.strip()
+    cleaned = sanitize_text(valor).strip()
     if not cleaned:
         raise ValueError(TEXT_EMPTY_ERROR)
     if len(cleaned) > TEXT_MAX_LENGTH:

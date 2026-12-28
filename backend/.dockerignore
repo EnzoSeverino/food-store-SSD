@@ -1,0 +1,13 @@
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.coverage
+coverage.json
+.env
+.env.*
+tests
+.git
+.gitignore

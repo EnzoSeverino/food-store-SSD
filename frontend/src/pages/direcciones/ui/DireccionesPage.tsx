@@ -1,116 +1,111 @@
-﻿import { useState } from 'react'
+﻿import { MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 
-import type { Address } from '@/shared/api'
-import { Button } from '@/shared/ui'
-
-import { AddressForm } from '@/features/addresses/ui/AddressForm'
+import { AddressForm } from '@/features/addresses'
+import { formatAddress } from '@/shared/lib'
 import {
-  useAddresses,
-  useCreateAddress,
-  useDeleteAddress,
-  useSetPrincipalAddress,
-  useUpdateAddress,
-} from '@/features/addresses/model/use-addresses'
+  Alert,
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  PageContainer,
+  Skeleton,
+} from '@/shared/ui'
 
-function addressLabel(address: Address): string {
-  const extra = address.piso_departamento ? `, ${address.piso_departamento}` : ''
-  return `${address.calle} ${address.numero}${extra}, ${address.ciudad} (${address.codigo_postal})`
-}
+import { useDireccionesController } from '../model/use-direcciones-controller'
 
 export function DireccionesPage() {
-  const { data: addresses, isLoading, isError } = useAddresses()
-  const createMutation = useCreateAddress()
-  const updateMutation = useUpdateAddress()
-  const deleteMutation = useDeleteAddress()
-  const setPrincipalMutation = useSetPrincipalAddress()
+  const controller = useDireccionesController()
 
-  const [showCreate, setShowCreate] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-
-  const busy = createMutation.isPending || updateMutation.isPending || deleteMutation.isPending || setPrincipalMutation.isPending
-
-  if (isLoading) {
+  if (controller.isLoading) {
     return (
-      <section className="mx-auto max-w-2xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Mis direcciones</h1>
-        <p className="mt-4 text-base text-slate-600">Cargando direcciones...</p>
-      </section>
+      <PageContainer size="lg">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Mis direcciones
+        </h1>
+        <div aria-busy="true" className="mt-6 space-y-3">
+          <p role="status" className="text-sm text-ink-muted">
+            Cargando direcciones...
+          </p>
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-xl" />
+        </div>
+      </PageContainer>
     )
   }
 
-  if (isError) {
+  if (controller.isError) {
     return (
-      <section className="mx-auto max-w-2xl px-4 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">Mis direcciones</h1>
-        <p role="alert" className="mt-4 text-base text-red-700">
+      <PageContainer size="lg">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Mis direcciones
+        </h1>
+        <Alert variant="error" className="mt-4">
           No se pudieron cargar las direcciones. Intentá de nuevo más tarde.
-        </p>
-      </section>
+        </Alert>
+      </PageContainer>
     )
   }
-
-  const items = addresses ?? []
 
   return (
-    <section className="mx-auto max-w-2xl px-4 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-slate-900">Mis direcciones</h1>
-        {!showCreate ? (
-          <Button type="button" onClick={() => { setShowCreate(true); setEditingId(null); setSuccessMessage(null); }}>
+    <PageContainer size="lg">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Mis direcciones
+          </h1>
+          <p className="text-sm text-ink-muted">
+            Administrá tus direcciones de entrega y elegí una predeterminada.
+          </p>
+        </div>
+        {!controller.showCreate ? (
+          <Button type="button" onClick={controller.openCreate}>
+            <Plus className="size-4" aria-hidden="true" />
             Agregar dirección
           </Button>
         ) : null}
       </div>
 
-      {successMessage ? (
-        <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          {successMessage}
-        </p>
+      {controller.successMessage ? (
+        <Alert variant="success" className="mt-4">
+          {controller.successMessage}
+        </Alert>
       ) : null}
-      {actionError ? (
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {actionError}
-        </p>
+      {controller.actionError ? (
+        <Alert variant="error" className="mt-4">
+          {controller.actionError}
+        </Alert>
       ) : null}
 
-      {showCreate ? (
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-medium text-slate-900">Nueva dirección</h2>
+      {controller.showCreate ? (
+        <Card padding="lg" className="mt-6">
+          <h2 className="font-display text-lg font-semibold text-ink">Nueva dirección</h2>
           <div className="mt-4">
             <AddressForm
-              isSubmitting={createMutation.isPending}
-              error={createMutation.error}
-              onCancel={() => { setShowCreate(false); createMutation.reset(); }}
-              onSubmit={async (values) => {
-                setActionError(null)
-                try {
-                  await createMutation.mutateAsync(values)
-                  setShowCreate(false)
-                  setSuccessMessage('Dirección guardada correctamente.')
-                } catch {
-                  /* mapped by form */
-                }
-              }}
+              isSubmitting={controller.isCreating}
+              error={controller.createError}
+              onCancel={controller.cancelCreate}
+              onSubmit={controller.submitCreate}
             />
           </div>
-        </div>
+        </Card>
       ) : null}
 
       <div className="mt-6 space-y-4">
-        {items.length === 0 && !showCreate ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-slate-700">
-            <p className="font-medium text-slate-900">No tenés direcciones guardadas.</p>
-            <p className="mt-1 text-sm">Agregá una dirección para usarla en tus pedidos.</p>
-          </div>
+        {controller.items.length === 0 && !controller.showCreate ? (
+          <EmptyState
+            icon={<MapPin className="size-10" />}
+            title="No tenés direcciones guardadas."
+            description="Agregá una dirección para usarla en tus pedidos."
+          />
         ) : null}
 
-        {items.map((address) => (
-          <div key={address.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            {editingId === address.id ? (
+        {controller.items.map((address) => (
+          <Card key={address.id} padding="md">
+            {controller.editingId === address.id ? (
               <div>
-                <h2 className="text-lg font-medium text-slate-900">Editar dirección</h2>
+                <h2 className="font-display text-lg font-semibold text-ink">Editar dirección</h2>
                 <div className="mt-4">
                   <AddressForm
                     initialValues={{
@@ -121,82 +116,84 @@ export function DireccionesPage() {
                       codigo_postal: address.codigo_postal,
                     }}
                     submitLabel="Guardar cambios"
-                    isSubmitting={updateMutation.isPending}
-                    error={updateMutation.error}
-                    onCancel={() => { setEditingId(null); updateMutation.reset(); }}
-                    onSubmit={async (values) => {
-                      setActionError(null)
-                      try {
-                        await updateMutation.mutateAsync({ id: address.id, payload: values })
-                        setEditingId(null)
-                        setSuccessMessage('Dirección actualizada correctamente.')
-                      } catch {
-                        /* mapped by form */
-                      }
-                    }}
+                    isSubmitting={controller.isUpdating}
+                    error={controller.updateError}
+                    onCancel={controller.cancelEdit}
+                    onSubmit={(values) => controller.submitEdit(address.id, values)}
                   />
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <p className="text-base font-medium text-slate-900">{addressLabel(address)}</p>
-                  {address.es_principal ? (
-                    <span className="mt-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
-                      Predeterminada
-                    </span>
-                  ) : null}
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3.5">
+                  <div
+                    aria-hidden="true"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-warm text-brand-700"
+                  >
+                    <MapPin className="size-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-base font-medium text-ink">{formatAddress(address)}</p>
+                    {address.es_principal ? (
+                      <Badge variant="success" className="mt-1.5">
+                        Predeterminada
+                      </Badge>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {!address.es_principal ? (
                     <Button
                       type="button"
                       variant="secondary"
-                      disabled={busy}
-                      onClick={async () => {
-                        setActionError(null); setSuccessMessage(null)
-                        try {
-                          await setPrincipalMutation.mutateAsync(address.id)
-                          setSuccessMessage('Dirección predeterminada actualizada.')
-                        } catch {
-                          setActionError('No se pudo marcar la dirección como predeterminada.')
-                        }
-                      }}
+                      size="sm"
+                      disabled={controller.busy}
+                      onClick={() => void controller.markPrincipal(address.id)}
                     >
+                      <Star className="size-4" aria-hidden="true" />
                       Marcar predeterminada
                     </Button>
                   ) : null}
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={busy}
-                    onClick={() => { setEditingId(address.id); setShowCreate(false); setSuccessMessage(null); setActionError(null); }}
+                    size="sm"
+                    disabled={controller.busy}
+                    onClick={() => controller.openEdit(address.id)}
                   >
+                    <Pencil className="size-4" aria-hidden="true" />
                     Editar
                   </Button>
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={busy}
-                    onClick={async () => {
-                      setActionError(null); setSuccessMessage(null)
-                      if (!window.confirm('¿Eliminar esta dirección?')) return
-                      try {
-                        await deleteMutation.mutateAsync(address.id)
-                        setSuccessMessage('Dirección eliminada.')
-                      } catch {
-                        setActionError('No se pudo eliminar la dirección.')
-                      }
-                    }}
+                    size="sm"
+                    disabled={controller.busy}
+                    onClick={() => controller.requestDelete(address)}
                   >
+                    <Trash2 className="size-4" aria-hidden="true" />
                     Eliminar
                   </Button>
                 </div>
               </div>
             )}
-          </div>
+          </Card>
         ))}
       </div>
-    </section>
+
+      <ConfirmDialog
+        isOpen={controller.deleteTarget !== null}
+        onClose={controller.cancelDelete}
+        title="Eliminar dirección"
+        description={
+          controller.deleteTarget
+            ? `¿Seguro que querés eliminar "${formatAddress(controller.deleteTarget)}"?`
+            : '¿Seguro que querés eliminar esta dirección?'
+        }
+        confirmLabel="Eliminar"
+        isPending={controller.isDeleting}
+        onConfirm={() => void controller.confirmDelete()}
+      />
+    </PageContainer>
   )
 }

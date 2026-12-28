@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -109,8 +109,66 @@ async def test_stock_role_denied_list_and_unauthenticated_denied(client):
     assert denied.status_code == 403
     assert "items" not in denied.json()
 
+    denied_own = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "true"},
+        headers=auth_headers(stock_id, stock_email, roles=("STOCK",)),
+    )
+    assert denied_own.status_code == 403
+
     unauthenticated = await client.get(PEDIDOS_BASE)
     assert unauthenticated.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_solo_propios_scopes_admin_and_pedidos_to_own_orders(client):
+    await seed_catalogs()
+    alice_id, alice_email = await _seed_user(prefix="alice")
+    admin_id, admin_email = await _seed_user(roles=("ADMIN",), prefix="admin")
+    manager_id, manager_email = await _seed_user(roles=("PEDIDOS",), prefix="mgr")
+    product = await create_product("Milanesa", precio="100.00", stock=20)
+    alice_order = await create_order(alice_id, items=((product.id, 1),))
+    admin_order = await create_order(admin_id, items=((product.id, 1),))
+
+    # ADMIN sees all orders when solo_propios is omitted or false.
+    admin_all = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "false"},
+        headers=auth_headers(admin_id, admin_email, roles=("ADMIN",)),
+    )
+    assert admin_all.status_code == 200
+    assert {item["id"] for item in admin_all.json()["items"]} == {alice_order.id, admin_order.id}
+
+    # ADMIN sees only own orders when solo_propios=true.
+    admin_own = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "true"},
+        headers=auth_headers(admin_id, admin_email, roles=("ADMIN",)),
+    )
+    assert admin_own.status_code == 200
+    assert admin_own.json()["total"] == 1
+    assert [item["id"] for item in admin_own.json()["items"]] == [admin_order.id]
+
+    # PEDIDOS with no own orders gets an empty list when solo_propios=true.
+    mgr_own = await client.get(
+        PEDIDOS_BASE,
+        params={"solo_propios": "true"},
+        headers=auth_headers(manager_id, manager_email, roles=("PEDIDOS",)),
+    )
+    assert mgr_own.status_code == 200
+    assert mgr_own.json()["total"] == 0
+    assert mgr_own.json()["items"] == []
+
+    # CLIENT always remains scoped to own orders regardless of solo_propios.
+    for flag in ("true", "false"):
+        client_resp = await client.get(
+            PEDIDOS_BASE,
+            params={"solo_propios": flag},
+            headers=auth_headers(alice_id, alice_email, roles=("CLIENT",)),
+        )
+        assert client_resp.status_code == 200
+        assert client_resp.json()["total"] == 1
+        assert [item["id"] for item in client_resp.json()["items"]] == [alice_order.id]
 
 
 @pytest.mark.asyncio
@@ -145,10 +203,10 @@ async def test_list_filters_by_inclusive_utc_date_range(client):
     starts = await create_order(owner_id, items=((product.id, 1),))
     ends = await create_order(owner_id, items=((product.id, 1),))
     outside_after = await create_order(owner_id, items=((product.id, 1),))
-    await _set_created_at(outside_before.id, datetime(2026, 12, 20, 23, 59, 59, tzinfo=timezone.utc))
-    await _set_created_at(starts.id, datetime(2026, 12, 21, 0, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(ends.id, datetime(2026, 12, 22, 23, 59, 59, tzinfo=timezone.utc))
-    await _set_created_at(outside_after.id, datetime(2026, 12, 23, 0, 0, 0, tzinfo=timezone.utc))
+    await _set_created_at(outside_before.id, datetime(2026, 12, 20, 23, 59, 59, tzinfo=UTC))
+    await _set_created_at(starts.id, datetime(2026, 12, 21, 0, 0, 0, tzinfo=UTC))
+    await _set_created_at(ends.id, datetime(2026, 12, 22, 23, 59, 59, tzinfo=UTC))
+    await _set_created_at(outside_after.id, datetime(2026, 12, 23, 0, 0, 0, tzinfo=UTC))
 
     response = await client.get(
         PEDIDOS_BASE,
@@ -241,10 +299,10 @@ async def test_list_paginates_and_orders_newest_first_with_id_tiebreaker(client)
     newest = await create_order(owner_id, items=((product.id, 3),))
     tie_first = await create_order(owner_id, items=((product.id, 1),))
     tie_second = await create_order(owner_id, items=((product.id, 1),))
-    await _set_created_at(oldest.id, datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(middle.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(newest.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=timezone.utc))
-    tie_time = datetime(2026, 12, 22, 10, 0, 0, tzinfo=timezone.utc)
+    await _set_created_at(oldest.id, datetime(2026, 12, 19, 10, 0, 0, tzinfo=UTC))
+    await _set_created_at(middle.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=UTC))
+    await _set_created_at(newest.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=UTC))
+    tie_time = datetime(2026, 12, 22, 10, 0, 0, tzinfo=UTC)
     await _set_created_at(tie_first.id, tie_time)
     await _set_created_at(tie_second.id, tie_time)
 
@@ -274,8 +332,8 @@ async def test_repository_list_visible_returns_filtered_page_and_counts(client):
     product = await create_product("Milanesa", precio="100.00", stock=20)
     first = await create_order(owner_id, items=((product.id, 2),), estado="PENDIENTE")
     second = await create_order(owner_id, items=((product.id, 1), (product.id, 3)), estado="CONFIRMADO")
-    await _set_created_at(first.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=timezone.utc))
-    await _set_created_at(second.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=timezone.utc))
+    await _set_created_at(first.id, datetime(2026, 12, 20, 10, 0, 0, tzinfo=UTC))
+    await _set_created_at(second.id, datetime(2026, 12, 21, 10, 0, 0, tzinfo=UTC))
 
     async with UnitOfWork() as uow:
         page = await uow.pedidos.list_visible(
@@ -326,3 +384,16 @@ async def test_list_rejects_invalid_query_params(client, params):
     assert body["status"] == 400
     assert isinstance(body["errors"], list)
     assert body["errors"]
+
+
+@pytest.mark.asyncio
+async def test_list_accepts_date_max_and_rejects_int64_overflow_id(client):
+    await seed_catalogs()
+    owner_id, owner_email = await _seed_user(prefix="edge")
+    headers = auth_headers(owner_id, owner_email, roles=("CLIENT",))
+
+    ok = await client.get(PEDIDOS_BASE, params={"hasta": "9999-12-31"}, headers=headers)
+    assert ok.status_code == 200
+
+    bad = await client.get(f"{PEDIDOS_BASE}/9223372036854775808", headers=headers)
+    assert bad.status_code == 400

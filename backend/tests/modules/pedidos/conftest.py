@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -21,7 +21,6 @@ from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from app.shared.repositories.base import BaseRepository
 from tests.support import TEST_PASSWORD_HASH
 
-
 PEDIDOS_BASE = "/api/v1/pedidos"
 
 ESTADOS_PEDIDO = (
@@ -35,6 +34,7 @@ ESTADOS_PEDIDO = (
 
 FORMAS_PAGO = (
     ("MERCADOPAGO", "MercadoPago"),
+    ("TARJETA", "Tarjeta de crédito / débito"),
     ("EFECTIVO", "Efectivo"),
     ("TRANSFERENCIA", "Transferencia"),
 )
@@ -253,7 +253,7 @@ async def create_product(
             disponible=disponible,
         )
         if deleted:
-            producto.deleted_at = datetime.now(timezone.utc)
+            producto.deleted_at = datetime.now(UTC)
         created = await uow.productos.create(producto)
         for ingrediente_id, es_removible in ingredientes:
             await uow.producto_ingredientes.create(

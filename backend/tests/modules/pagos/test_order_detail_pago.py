@@ -25,6 +25,8 @@ PAGO_FIELDS = {
     "mp_status_detail",
     "external_reference",
     "monto",
+    "requiere_reembolso",
+    "incidencia_motivo",
     "created_at",
     "updated_at",
 }

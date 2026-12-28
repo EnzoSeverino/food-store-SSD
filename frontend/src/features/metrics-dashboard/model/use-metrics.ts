@@ -1,11 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import {
-  getMetricasPedidosPorEstado,
   getMetricasProductosTop,
   getMetricasResumen,
   getMetricasVentas,
-  type MetricPedidosPorEstadoResponse,
+  queryKeys,
   type MetricProductosTopParams,
   type MetricProductosTopResponse,
   type MetricRangeParams,
@@ -14,26 +13,22 @@ import {
   type MetricVentasResponse,
 } from '@/shared/api'
 
-export const METRICAS_QUERY_KEY = ['admin', 'metricas'] as const
+export const METRICAS_QUERY_KEY = queryKeys.admin.metricas.all
 
 export interface MetricsQueryOptions {
   enabled?: boolean
 }
 
 export function metricasResumenQueryKey(params: MetricRangeParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'resumen', params] as const
+  return queryKeys.admin.metricas.resumen(params)
 }
 
 export function metricasVentasQueryKey(params: MetricVentasParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'ventas', params] as const
+  return queryKeys.admin.metricas.ventas(params)
 }
 
 export function metricasProductosTopQueryKey(params: MetricProductosTopParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'productos-top', params] as const
-}
-
-export function metricasPedidosPorEstadoQueryKey(params: MetricRangeParams = {}) {
-  return [...METRICAS_QUERY_KEY, 'pedidos-por-estado', params] as const
+  return queryKeys.admin.metricas.productosTop(params)
 }
 
 export function useMetricasResumen(
@@ -42,7 +37,7 @@ export function useMetricasResumen(
 ) {
   return useQuery<MetricResumen>({
     queryKey: metricasResumenQueryKey(params),
-    queryFn: () => getMetricasResumen(params),
+    queryFn: ({ signal }) => getMetricasResumen(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })
@@ -54,7 +49,7 @@ export function useMetricasVentas(
 ) {
   return useQuery<MetricVentasResponse>({
     queryKey: metricasVentasQueryKey(params),
-    queryFn: () => getMetricasVentas(params),
+    queryFn: ({ signal }) => getMetricasVentas(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })
@@ -66,19 +61,7 @@ export function useMetricasProductosTop(
 ) {
   return useQuery<MetricProductosTopResponse>({
     queryKey: metricasProductosTopQueryKey(params),
-    queryFn: () => getMetricasProductosTop(params),
-    placeholderData: keepPreviousData,
-    enabled: options.enabled ?? true,
-  })
-}
-
-export function useMetricasPedidosPorEstado(
-  params: MetricRangeParams = {},
-  options: MetricsQueryOptions = {},
-) {
-  return useQuery<MetricPedidosPorEstadoResponse>({
-    queryKey: metricasPedidosPorEstadoQueryKey(params),
-    queryFn: () => getMetricasPedidosPorEstado(params),
+    queryFn: ({ signal }) => getMetricasProductosTop(params, { signal }),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   })

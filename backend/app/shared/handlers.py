@@ -41,16 +41,7 @@ def _problem(
 def _loc_to_field(loc: Any) -> str:
     if not isinstance(loc, (list, tuple)):
         return str(loc)
-    parts: list[str] = []
-    for item in loc:
-        if item in {"body", "query", "path", "header", "cookie"}:
-            if not parts:
-                parts.append(str(item))
-            else:
-                # keep location prefix only at start
-                parts.append(str(item))
-        else:
-            parts.append(str(item))
+    parts = [str(item) for item in loc]
     return ".".join(parts) if parts else "unknown"
 
 

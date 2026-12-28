@@ -43,6 +43,24 @@ describe('mapConfigError', () => {
     })
   })
 
+  it('maps body-prefixed item errors emitted by FastAPI validation handlers', () => {
+    const view = mapConfigError(
+      apiError(400, {
+        detail: 'Invalid configuration data.',
+        errors: [
+          { field: 'body.items.0.valor', message: 'Value must be a decimal.' },
+          { field: 'body.items.1.clave', message: 'Unknown configuration key "x".' },
+        ],
+      }),
+      PAYLOAD,
+    )
+
+    expect(view).toEqual({
+      form: 'Unknown configuration key "x".',
+      fields: { costo_envio: 'Value must be a decimal.' },
+    })
+  })
+
   it('keeps the raw field path for value errors when no payload is provided', () => {
     const view = mapConfigError(
       apiError(400, {

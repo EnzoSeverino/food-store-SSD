@@ -11,7 +11,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading = false, className, type = 'button', disabled, children, ...rest },
+  {
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    className,
+    type = 'button',
+    disabled,
+    children,
+    ...rest
+  },
   ref,
 ) {
   return (

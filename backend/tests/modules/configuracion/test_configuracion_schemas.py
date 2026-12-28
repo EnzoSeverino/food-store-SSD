@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -34,7 +34,7 @@ def test_item_read_serializes_null_audit_fields():
 
 
 def test_item_read_serializes_audit_fields_and_rejects_unknown_tipo():
-    updated_at = datetime(2026, 12, 24, 15, 30, tzinfo=timezone.utc)
+    updated_at = datetime(2026, 12, 24, 15, 30, tzinfo=UTC)
     item = ConfiguracionItemRead(
         clave="zona_entrega",
         valor="Rosario",

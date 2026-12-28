@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
@@ -43,7 +44,9 @@ function renderPage() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <PerfilPage />
+      <MemoryRouter>
+        <PerfilPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -53,7 +56,6 @@ beforeEach(() => {
   useAuthStore.setState(initialState, true)
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['CLIENT'] },
   })
   vi.clearAllMocks()
@@ -110,14 +112,77 @@ describe('PerfilPage', () => {
     await user.clear(emailInput)
     await user.type(emailInput, 'grace@example.com')
 
+    const passwordConfirmInput = await screen.findByLabelText(
+      'Contraseña actual (para cambiar email)',
+    )
+    await user.type(passwordConfirmInput, 'Secret123')
+
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
-    await waitFor(() => expect(mockedUpdateMyProfile).toHaveBeenCalled())
+    await waitFor(() => expect(mockedUpdateMyProfile).toHaveBeenCalledTimes(1))
+    expect(mockedUpdateMyProfile.mock.calls[0][0]).toEqual({
+      nombre: 'Grace',
+      apellido: 'Hopper',
+      email: 'grace@example.com',
+      current_password: 'Secret123',
+    })
     expect(await screen.findByText('Grace')).toBeInTheDocument()
     expect(screen.getByText('Hopper')).toBeInTheDocument()
     expect(screen.getByText('grace@example.com')).toBeInTheDocument()
     expect(useAuthStore.getState().user?.nombre).toBe('Grace')
     expect(useAuthStore.getState().user?.email).toBe('grace@example.com')
+  })
+
+  it('requires current password locally when changing email', async () => {
+    mockedGetMyProfile.mockResolvedValue(profile)
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada')
+
+    const emailInput = screen.getByLabelText('Email')
+    await user.clear(emailInput)
+    await user.type(emailInput, 'grace@example.com')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(
+      await screen.findByText('Ingresá tu contraseña actual para cambiar el email.'),
+    ).toBeInTheDocument()
+    expect(mockedUpdateMyProfile).not.toHaveBeenCalled()
+  })
+
+  it('keeps the password form mounted across a second consecutive submission', async () => {
+    mockedGetMyProfile.mockResolvedValue(profile)
+    let resolveSecond!: () => void
+    mockedChangeMyPassword.mockResolvedValueOnce(undefined).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSecond = resolve
+        }),
+    )
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada')
+
+    await user.type(screen.getByLabelText('Contraseña actual'), 'OldPass123')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'NewPass123')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+    expect(await screen.findByText('Contraseña actualizada correctamente.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Contraseña actual'), 'NewPass123')
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'NewerPass123')
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+
+    // Form MUST NOT reset while the second request is still pending.
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('NewPass123')
+    expect(screen.getByLabelText('Nueva contraseña')).toHaveValue('NewerPass123')
+
+    resolveSecond()
+    expect(await screen.findByText('Contraseña actualizada correctamente.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByLabelText('Contraseña actual')).toHaveValue('')
+      expect(screen.getByLabelText('Nueva contraseña')).toHaveValue('')
+    })
   })
 
   it('shows validation/conflict errors on profile edit', async () => {
@@ -169,7 +234,9 @@ describe('PerfilPage', () => {
         status: 400,
         type: 'urn:foodstore:error:bad_request',
         title: 'Bad Request',
-        errors: [{ field: 'body.current_password', message: 'La contraseña actual es incorrecta.' }],
+        errors: [
+          { field: 'body.current_password', message: 'La contraseña actual es incorrecta.' },
+        ],
       }),
     )
 
@@ -191,7 +258,12 @@ describe('PerfilPage', () => {
         status: 400,
         type: 'urn:foodstore:error:bad_request',
         title: 'Bad Request',
-        errors: [{ field: 'body.new_password', message: 'La contraseña debe tener al menos 8 caracteres.' }],
+        errors: [
+          {
+            field: 'body.new_password',
+            message: 'La contraseña debe tener al menos 8 caracteres.',
+          },
+        ],
       }),
     )
 
@@ -203,6 +275,29 @@ describe('PerfilPage', () => {
     await user.type(screen.getByLabelText('Nueva contraseña'), 'short')
     await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
 
-    expect(await screen.findByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('La contraseña debe tener al menos 8 caracteres.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows quick link to /direcciones only for roles with access to addresses', async () => {
+    mockedGetMyProfile.mockResolvedValue(profile)
+    const { unmount } = renderPage()
+
+    const link = await screen.findByRole('link', { name: 'Gestionar mis direcciones' })
+    expect(link).toHaveAttribute('href', '/direcciones')
+    unmount()
+
+    useAuthStore.setState({
+      accessToken: 'access-token',
+      user: { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['STOCK'] },
+    })
+    mockedGetMyProfile.mockResolvedValue({ ...profile, roles: ['STOCK'] })
+    renderPage()
+
+    expect(await screen.findByText('Mi perfil')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Gestionar mis direcciones' }),
+    ).not.toBeInTheDocument()
   })
 })

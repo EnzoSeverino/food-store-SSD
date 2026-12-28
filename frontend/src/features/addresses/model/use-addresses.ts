@@ -4,16 +4,17 @@ import {
   createAddress,
   deleteAddress,
   getMyAddresses,
+  queryKeys,
   setPrincipalAddress,
   updateAddress,
   type AddressPayload,
 } from '@/shared/api'
 
-export const ADDRESSES_QUERY_KEY = ['direcciones', 'me'] as const
+export const ADDRESSES_QUERY_KEY = queryKeys.direcciones.me
 
 export const addressesQuery = queryOptions({
   queryKey: ADDRESSES_QUERY_KEY,
-  queryFn: getMyAddresses,
+  queryFn: ({ signal }) => getMyAddresses({ signal }),
   staleTime: 60_000,
 })
 
@@ -34,7 +35,8 @@ export function useCreateAddress() {
 export function useUpdateAddress() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: AddressPayload }) => updateAddress(id, payload),
+    mutationFn: ({ id, payload }: { id: number; payload: AddressPayload }) =>
+      updateAddress(id, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY })
     },

@@ -2,11 +2,10 @@ import { useForm } from '@tanstack/react-form'
 import { useEffect, useState } from 'react'
 
 import type { ChangePasswordPayload } from '@/shared/api'
-import { Button, Input } from '@/shared/ui'
+import { firstError, validatePassword } from '@/shared/lib'
+import { Alert, Button, Input } from '@/shared/ui'
 
 import { mapProfileError } from '../model/errors'
-import { validatePassword } from '../model/validation'
-import { firstError } from './field-error'
 
 export type ChangePasswordFormValues = ChangePasswordPayload
 
@@ -16,7 +15,11 @@ export interface ChangePasswordFormProps {
   isSubmitting?: boolean
 }
 
-export function ChangePasswordForm({ onSubmit, error, isSubmitting = false }: ChangePasswordFormProps) {
+export function ChangePasswordForm({
+  onSubmit,
+  error,
+  isSubmitting = false,
+}: ChangePasswordFormProps) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -48,14 +51,7 @@ export function ChangePasswordForm({ onSubmit, error, isSubmitting = false }: Ch
         void form.handleSubmit()
       }}
     >
-      {formError ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <form.Field
         name="current_password"

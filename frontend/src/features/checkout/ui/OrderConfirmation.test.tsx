@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { PedidoCreateResponse, PedidoDetailResponse } from '@/shared/api'
-import { usePaymentStore } from '@/shared/stores/payment-store'
 import { resetStores } from '@/test/reset-stores'
 
 import { OrderConfirmation } from './OrderConfirmation'
@@ -101,9 +100,9 @@ describe('OrderConfirmation', () => {
     expect(screen.getByText('Cantidad: 2 × $ 1.250,00')).toBeInTheDocument()
     expect(screen.getByText('Exclusiones: 5')).toBeInTheDocument()
     expect(screen.getByText('Nota: Sin cebolla')).toBeInTheDocument()
-    expect(screen.getByText((_, el) => el?.textContent === 'Total').closest('div')).toHaveTextContent(
-      '$ 2.550,00',
-    )
+    expect(
+      screen.getByText((_, el) => el?.textContent === 'Total').closest('div'),
+    ).toHaveTextContent('$ 2.550,00')
     expect(screen.getByText(/Av\. Siempre Viva 742, 2B, Springfield \(1234\)/)).toBeInTheDocument()
     expect(screen.getByText('MercadoPago')).toBeInTheDocument()
     expect(screen.getByText('Notas: Tocar timbre')).toBeInTheDocument()
@@ -123,11 +122,41 @@ describe('OrderConfirmation', () => {
     expect(screen.getByText(/Av\. Siempre Viva 742, 2B, Springfield \(1234\)/)).toBeInTheDocument()
     expect(screen.getByText('Efectivo')).toBeInTheDocument()
     expect(screen.getByText('Notas: Sin picante')).toBeInTheDocument()
-    expect(screen.getByText((_, el) => el?.textContent === 'Total').closest('div')).toHaveTextContent(
-      '$ 2.550,00',
-    )
-    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
+    expect(
+      screen.getByText((_, el) => el?.textContent === 'Total').closest('div'),
+    ).toHaveTextContent('$ 2.550,00')
+    expect(screen.queryByRole('button', { name: 'Ir a pagar' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
+  })
+
+  it.each([
+    {
+      label: 'EFECTIVO PENDIENTE',
+      override: { forma_pago_codigo: 'EFECTIVO', estado_codigo: 'PENDIENTE' as const },
+    },
+    {
+      label: 'TRANSFERENCIA PENDIENTE',
+      override: { forma_pago_codigo: 'TRANSFERENCIA', estado_codigo: 'PENDIENTE' as const },
+    },
+    {
+      label: 'MERCADOPAGO CONFIRMADO',
+      override: { forma_pago_codigo: 'MERCADOPAGO', estado_codigo: 'CONFIRMADO' as const },
+    },
+  ])('hides Ir a pagar for $label orders', ({ override }) => {
+    renderConfirmation({ ...pedidoDetail, ...override })
+
+    expect(screen.queryByRole('button', { name: 'Ir a pagar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
+  })
+
+  it('shows Ir a pagar for TARJETA PENDIENTE orders', () => {
+    renderConfirmation({
+      ...pedidoDetail,
+      forma_pago_codigo: 'TARJETA',
+      estado_codigo: 'PENDIENTE',
+    })
+
+    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
   })
 
   it('keeps the pending payment copy for a rehydrated PENDIENTE order', () => {
@@ -143,8 +172,6 @@ describe('OrderConfirmation', () => {
     await actor.click(screen.getByRole('button', { name: 'Ir a pagar' }))
 
     expect(screen.getByText('payment route')).toBeInTheDocument()
-    expect(usePaymentStore.getState().pedidoId).toBe(42)
-    expect(usePaymentStore.getState().checkoutStep).toBe('preference')
   })
 
   it('navigates to the order detail route', async () => {

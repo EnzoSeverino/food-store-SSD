@@ -190,7 +190,7 @@ La navegación entre rutas SHALL ocurrir sin recargar el documento y SHALL respe
 
 ### Requirement: Primitivas de UI accesibles
 
-Las primitivas `Button`, `Input`, `Modal`, `Skeleton` y `Toast` SHALL ser operables por teclado, anunciar su estado a tecnologías de asistencia y no depender del mouse.
+Las primitivas `Button`, `Input`, `Select`, `Textarea`, `Checkbox`, `Badge`, `Alert`, `Card`, `PageContainer`, `Table`, `Pagination`, `EmptyState`, `Modal`, `Drawer`, `ConfirmDialog`, `Skeleton` y `Toast` SHALL ser operables por teclado, anunciar su estado a tecnologías de asistencia y no depender del mouse.
 
 #### Scenario: Botón por teclado
 
@@ -199,18 +199,23 @@ Las primitivas `Button`, `Input`, `Modal`, `Skeleton` y `Toast` SHALL ser operab
 
 #### Scenario: Campo con error
 
-- **WHEN** un campo de entrada tiene un error asociado
-- **THEN** el control expone el error mediante `aria-describedby`, marca `aria-invalid` y mantiene su etiqueta accesible
+- **WHEN** un campo de formulario (`Input`, `Select`, `Textarea` o `Checkbox`) tiene un error asociado
+- **THEN** el control expone el error mediante `aria-describedby`, marca `aria-invalid` y el mensaje se anuncia con `role="alert"` manteniendo su etiqueta accesible
 
-#### Scenario: Modal
+#### Scenario: Modal y Drawer
 
-- **WHEN** un modal se abre
-- **THEN** el foco entra en el diálogo, Tab y Shift+Tab ciclan dentro, Escape lo cierra y el foco vuelve al elemento que lo abrió
+- **WHEN** un `Modal` o `Drawer` se abre
+- **THEN** el foco entra en el diálogo, el scroll del documento queda bloqueado, Tab y Shift+Tab ciclan dentro, Escape lo cierra y el foco vuelve al elemento que lo abrió
 
 #### Scenario: Aviso no bloqueante
 
 - **WHEN** se muestra un toast
-- **THEN** se anuncia con `aria-live` sin mover el foco del elemento activo
+- **THEN** se anuncia con `role="status"` y `aria-live="polite"` (o `role="alert"` y `aria-live="assertive"` cuando la variante es `error`) sin mover el foco del elemento activo, y el auto-cierre se pausa mientras recibe hover o foco
+
+#### Scenario: Tabla accesible
+
+- **WHEN** se renderizan encabezados de columna con `TableHeaderCell`
+- **THEN** exponen `scope="col"` por defecto dentro de un contenedor desplazable horizontalmente
 
 #### Scenario: Esqueleto de carga
 

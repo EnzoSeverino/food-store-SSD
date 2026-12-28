@@ -1,7 +1,7 @@
 ﻿import pytest
 from fastapi import APIRouter, Request
 from httpx import ASGITransport, AsyncClient
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import StrictInt
 
 from app.core.config import get_settings
 from app.main import create_app, limiter

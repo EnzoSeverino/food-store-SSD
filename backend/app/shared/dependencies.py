@@ -2,14 +2,14 @@
 
 from collections.abc import Callable
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import ExpiredSignatureError, JWTError
+from jwt import ExpiredSignatureError, InvalidTokenError
 from sqlalchemy import select
 
 from app.core.security import decode_token
 from app.core.uow import UnitOfWork
-from app.modules.usuarios.model import UsuarioRol
+from app.modules.usuarios.model import Usuario, UsuarioRol
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import ForbiddenError, UnauthorizedError
 
@@ -27,7 +27,7 @@ async def get_current_user(
         payload = decode_token(token)
     except ExpiredSignatureError:
         raise UnauthorizedError("Token expired") from None
-    except JWTError:
+    except InvalidTokenError:
         raise UnauthorizedError("Invalid token") from None
 
     sub = payload.get("sub")
@@ -38,48 +38,30 @@ async def get_current_user(
     except (TypeError, ValueError):
         raise UnauthorizedError("Invalid token payload") from None
 
-    async with UnitOfWork() as uow:
-        user = await uow.usuarios.get_by_id(user_id)
-        if user is None:
-            raise UnauthorizedError("User not found")
-        result = await uow.session.execute(
-            select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)
+    async with UnitOfWork(readonly=True) as uow:
+        stmt = (
+            select(Usuario, UsuarioRol.rol_codigo)
+            .outerjoin(UsuarioRol, UsuarioRol.usuario_id == Usuario.id)
+            .where(Usuario.id == user_id, Usuario.deleted_at.is_(None))
         )
-        roles = [row[0] for row in result.all()]
+        rows = (await uow.session.execute(stmt)).all()
+        if not rows:
+            raise UnauthorizedError("User not found")
+        user = rows[0][0]
+        if not user.activo:
+            raise UnauthorizedError("Cuenta desactivada")
+        roles = [row[1] for row in rows if row[1] is not None]
 
     return AuthenticatedUser(user=user, roles=roles)
 
 
 async def get_optional_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> AuthenticatedUser | None:
-    if credentials is None or not credentials.credentials:
+    if request.headers.get("authorization") is None:
         return None
-
-    token = credentials.credentials
-    try:
-        payload = decode_token(token)
-    except (ExpiredSignatureError, JWTError):
-        return None
-
-    sub = payload.get("sub")
-    if not sub:
-        return None
-    try:
-        user_id = int(sub)
-    except (TypeError, ValueError):
-        return None
-
-    async with UnitOfWork() as uow:
-        user = await uow.usuarios.get_by_id(user_id)
-        if user is None:
-            return None
-        result = await uow.session.execute(
-            select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == user_id)
-        )
-        roles = [row[0] for row in result.all()]
-
-    return AuthenticatedUser(user=user, roles=roles)
+    return await get_current_user(credentials)
 
 
 def require_role(roles: list[str]) -> Callable:

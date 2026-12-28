@@ -37,8 +37,15 @@ describe('errorMessageFor', () => {
     })
   })
 
-  it.each([500, 502, 503])('maps %s to the server message', (status) => {
+  it.each([502, 503])('maps %s to the service unavailable message', (status) => {
     expect(errorMessageFor(apiError(status))).toEqual({
+      message: ERROR_MESSAGES.serviceUnavailable,
+      fields: [],
+    })
+  })
+
+  it('maps 500 to the server message', () => {
+    expect(errorMessageFor(apiError(500))).toEqual({
       message: 'Error interno, intentá de nuevo más tarde',
       fields: [],
     })
@@ -77,7 +84,7 @@ describe('errorMessageFor', () => {
     })
   })
 
-  it('maps a non-conforming body by status when it is a 5xx', () => {
+  it('maps a non-conforming body by status when it is a 503', () => {
     expect(
       errorMessageFor(
         apiError(503, {
@@ -86,7 +93,7 @@ describe('errorMessageFor', () => {
         }),
       ),
     ).toEqual({
-      message: 'Error interno, intentá de nuevo más tarde',
+      message: ERROR_MESSAGES.serviceUnavailable,
       fields: [],
     })
   })

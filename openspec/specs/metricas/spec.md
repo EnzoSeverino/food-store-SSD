@@ -29,13 +29,13 @@ All `/api/v1/admin/metricas` endpoints SHALL require a valid Bearer access token
 
 ### Requirement: Metrics date range filter
 
-Every metrics endpoint SHALL accept optional `desde` and `hasta` ISO dates (`YYYY-MM-DD`) and filter orders by `created_at` inclusively in UTC from the start of `desde` through the end of `hasta`. Omitted bounds MUST be unbounded, malformed dates or `desde > hasta` MUST respond `400` with field errors, and a rejected range MUST return no metric data.
+Every metrics endpoint SHALL accept optional `desde` and `hasta` ISO dates (`YYYY-MM-DD`) and filter orders/users by `created_at` inclusively in the configured business timezone (`BUSINESS_TIMEZONE`, default `America/Argentina/Buenos_Aires`) from the start of `desde` through the end of `hasta`. Omitted bounds MUST be unbounded, malformed dates or `desde > hasta` MUST respond `400` with field errors, and a rejected range MUST return no metric data.
 
-#### Scenario: Inclusive UTC boundaries
+#### Scenario: Inclusive business timezone boundaries
 
-- **GIVEN** orders created just before and after the UTC boundaries of `desde` and `hasta`
+- **GIVEN** orders created just before and after the `America/Argentina/Buenos_Aires` boundaries of `desde` and `hasta`
 - **WHEN** a metrics endpoint is requested with those dates
-- **THEN** orders created on both boundary dates are counted and orders outside the range are excluded
+- **THEN** orders created on both local boundary dates are counted and orders outside the range are excluded
 
 #### Scenario: Omitted range is unbounded
 
@@ -52,9 +52,9 @@ Every metrics endpoint SHALL accept optional `desde` and `hasta` ISO dates (`YYY
 - **WHEN** `desde` or `hasta` is not a valid `YYYY-MM-DD` date
 - **THEN** the system responds `400` with a field error and returns no metric data
 
-### Requirement: Sales metric excludes cancelled orders
+### Requirement: Confirmed sales metric excludes pending and cancelled orders
 
-Every metric aggregate SHALL count only orders whose state is not `CANCELADO`. Orders in `PENDIENTE`, `CONFIRMADO`, `EN_PREP`, `EN_CAMINO` and `ENTREGADO` MUST count as sales; `CANCELADO` orders MUST be excluded from amounts, order counts, product rankings and state distribution.
+Confirmed sales aggregates (`total_ventas`, `cantidad_pedidos`, `/ventas` evolution, and `/productos-top` ranking) SHALL count only orders in confirmed states (`CONFIRMADO`, `EN_PREP`, `EN_CAMINO`, `ENTREGADO`). Orders in `PENDIENTE` MUST be excluded from confirmed sales totals and reported separately via `pendientes_cantidad` and `pendientes_monto` in `/resumen` (and remain visible in `pedidos_por_estado`). `CANCELADO` orders MUST be excluded from all metrics.
 
 #### Scenario: Cancelled order excluded from sales
 
@@ -62,15 +62,15 @@ Every metric aggregate SHALL count only orders whose state is not `CANCELADO`. O
 - **WHEN** an `ADMIN` requests any metrics endpoint
 - **THEN** the cancelled order contributes no amount, quantity or count to the result
 
-#### Scenario: Pending order counts as a sale
+#### Scenario: Pending order reported separately from confirmed sales
 
 - **GIVEN** a period containing only a `PENDIENTE` order
-- **WHEN** an `ADMIN` requests the summary, sales evolution or top products endpoint
-- **THEN** that order is counted in the totals because its state is not `CANCELADO`
+- **WHEN** an `ADMIN` requests `/resumen`, `/ventas` or `/productos-top`
+- **THEN** confirmed sales totals (`total_ventas`, `cantidad_pedidos`, `puntos`, `items`) exclude it, while `/resumen` reports it in `pendientes_cantidad` and `pendientes_monto` and `pedidos_por_estado` includes its count under `PENDIENTE`
 
 ### Requirement: Metrics summary endpoint
 
-`GET /api/v1/admin/metricas/resumen` SHALL return `desde`, `hasta`, `total_ventas` (sum of counted order totals, two decimals), `cantidad_pedidos` (counted orders), `usuarios_registrados` (non-soft-deleted users registered in the range, regardless of active state), `pedidos_por_estado` and up to five `productos_top` entries using the top-products ranking.
+`GET /api/v1/admin/metricas/resumen` SHALL return `desde`, `hasta`, `total_ventas` (sum of confirmed order totals, two decimals), `cantidad_pedidos` (confirmed orders), `pendientes_cantidad` (pending orders in range), `pendientes_monto` (sum of pending order totals, two decimals), `usuarios_registrados` (non-soft-deleted users registered in the range, regardless of active state), `pedidos_por_estado` and up to five `productos_top` entries using the top-products ranking.
 
 #### Scenario: Summary reports period metrics
 
@@ -86,7 +86,7 @@ Every metric aggregate SHALL count only orders whose state is not `CANCELADO`. O
 
 ### Requirement: Sales evolution endpoint
 
-`GET /api/v1/admin/metricas/ventas` SHALL accept optional `granularidad` (`dia` default, `semana` or `mes`) and return `granularidad`, `desde`, `hasta` and `puntos` ordered ascending, each with `periodo` (`YYYY-MM-DD` UTC bucket start), `monto_total` (sum of counted order totals, two decimals) and `cantidad_pedidos`. Buckets use UTC `DATE_TRUNC`: day at midnight, week starting Monday, month on day one; periods without counted orders MUST be omitted and an unknown granularity MUST respond `400`.
+`GET /api/v1/admin/metricas/ventas` SHALL accept optional `granularidad` (`dia` default, `semana` or `mes`) and return `granularidad`, `desde`, `hasta` and `puntos` ordered ascending, each with `periodo` (`YYYY-MM-DD` business-timezone bucket start), `monto_total` (sum of confirmed order totals, two decimals) and `cantidad_pedidos`. Buckets use `DATE_TRUNC` in `BUSINESS_TIMEZONE` (`America/Argentina/Buenos_Aires` by default): day at midnight, week starting Monday, month on day one; periods without confirmed orders MUST be omitted and an unknown granularity MUST respond `400`.
 
 #### Scenario: Daily grouping
 

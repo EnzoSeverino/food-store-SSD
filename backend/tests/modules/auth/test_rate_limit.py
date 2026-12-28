@@ -83,3 +83,31 @@ async def test_resetting_the_limiter_restores_the_quota(client):
     limiter.reset()
 
     assert (await _login(client)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_31st_refresh_from_the_same_ip_is_rate_limited(client):
+    await seed_role()
+    await seed_user(email="ada@example.com")
+
+    login = await _login(client)
+    assert login.status_code == 200
+    current_refresh = login.cookies["refresh_token"]
+
+    for attempt in range(30):
+        client.cookies.clear()
+        client.cookies.set("refresh_token", current_refresh, path="/api/v1/auth")
+        response = await client.post(f"{AUTH_BASE}/refresh")
+        assert response.status_code == 200, f"refresh {attempt + 1} should pass"
+        current_refresh = response.cookies["refresh_token"]
+
+    client.cookies.clear()
+    client.cookies.set("refresh_token", current_refresh, path="/api/v1/auth")
+    blocked = await client.post(f"{AUTH_BASE}/refresh")
+
+    assert blocked.status_code == 429
+    assert blocked.headers["Retry-After"] == "60"
+    assert blocked.headers["content-type"].startswith("application/problem+json")
+    body = blocked.json()
+    assert body["status"] == 429
+    assert body["type"] == "urn:foodstore:error:rate-limit"

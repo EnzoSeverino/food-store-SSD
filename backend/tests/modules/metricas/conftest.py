@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -19,7 +19,6 @@ from app.modules.pedidos.model import DetallePedido, EstadoPedido, Pedido
 from app.modules.productos.model import Producto
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
 from tests.support import TEST_PASSWORD_HASH
-
 
 METRICAS_BASE = "/api/v1/admin/metricas"
 
@@ -117,7 +116,7 @@ async def seed_user(
             email=email,
             password_hash=TEST_PASSWORD_HASH,
             activo=activo,
-            deleted_at=datetime.now(timezone.utc) if deleted else None,
+            deleted_at=datetime.now(UTC) if deleted else None,
         )
         if created_at is not None:
             user.created_at = created_at
@@ -146,7 +145,7 @@ async def create_product(
             disponible=disponible,
         )
         if deleted:
-            producto.deleted_at = datetime.now(timezone.utc)
+            producto.deleted_at = datetime.now(UTC)
         return await uow.productos.create(producto)
 
 
@@ -167,7 +166,7 @@ async def update_product(
         if precio is not None:
             changes["precio_base"] = Decimal(str(precio))
         if deleted:
-            changes["deleted_at"] = datetime.now(timezone.utc)
+            changes["deleted_at"] = datetime.now(UTC)
         return await uow.productos.update(producto, changes)
 
 

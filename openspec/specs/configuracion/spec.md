@@ -93,6 +93,22 @@ The system SHALL persist system configuration as key-value rows in a `configurac
 - **WHEN** an `ADMIN` sets `costo_envio` to `"60"`
 - **THEN** the update succeeds and the returned and stored value is `"60.00"`
 
+### Requirement: Public operational configuration endpoint
+
+The system SHALL expose a public `GET /api/v1/configuracion/publica` endpoint returning `200` with a flat JSON object containing the four non-sensitive operational keys without audit metadata: `costo_envio` (numeric float with up to two decimals), `horario_atencion`, `mensaje_sistema`, and `zona_entrega`. Missing or corrupt stored rows MUST resolve to catalog defaults.
+
+#### Scenario: Public storefront reads defaults without authentication
+
+- **GIVEN** no configuration rows are stored
+- **WHEN** an anonymous client calls `GET /api/v1/configuracion/publica`
+- **THEN** the response is `200` with `costo_envio: 50.0`, default strings for `horario_atencion`, `mensaje_sistema` and `zona_entrega`, and no audit fields
+
+#### Scenario: Corrupt stored row can be repaired with default value
+
+- **GIVEN** a stored `configuracion` row contains an unreadable value (for example `"abc"` for `costo_envio`)
+- **WHEN** an `ADMIN` sends `PUT /api/v1/admin/configuracion` with `costo_envio = "50.00"` (the default)
+- **THEN** the system compares against the raw stored value, detects the change, repairs the row to `"50.00"`, and updates audit metadata
+
 ### Requirement: Update configuration persistence and audit
 
 A successful `PUT` MUST persist all requested changes atomically and respond `200` with the full configuration list in the same shape as `GET`. For each key whose normalized value changed, `actualizado_por_id` MUST be the acting admin id and `actualizado_en` the update timestamp. Unchanged values MUST keep their previous audit metadata, and a failed batch MUST leave every value and audit field unchanged.

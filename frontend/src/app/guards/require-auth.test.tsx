@@ -44,7 +44,7 @@ function renderAt(path: string) {
 
 function signIn() {
   act(() => {
-    useAuthStore.getState().login({ accessToken: 'access-1', refreshToken: 'refresh-1' }, user)
+    useAuthStore.getState().login({ accessToken: 'access-1' }, user)
   })
 }
 
@@ -73,6 +73,15 @@ describe('RequireAuth', () => {
 
     expect(screen.getByRole('heading', { name: 'Contenido privado' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
+  })
+
+  it('shows a loading message while session hydration is in progress', () => {
+    useAuthStore.getState().setHydrating(true)
+    renderAt('/perfil')
+
+    expect(screen.getByRole('status')).toHaveTextContent('Verificando sesión...')
+    expect(screen.queryByRole('heading', { name: 'Iniciar sesión' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Contenido privado' })).not.toBeInTheDocument()
   })
 
   it('redirects to /login when the session is closed on a private route', () => {

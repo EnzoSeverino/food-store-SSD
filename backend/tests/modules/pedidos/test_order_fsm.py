@@ -89,6 +89,9 @@ def test_role_matrix():
 def test_role_matrix_has_no_entry_for_manual_confirmation_or_invalid_transitions():
     assert ("PENDIENTE", "CONFIRMADO") not in ROLES_POR_TRANSICION
     assert roles_permitidos("PENDIENTE", "CONFIRMADO") == frozenset()
+    assert roles_permitidos("PENDIENTE", "CONFIRMADO", forma_pago_codigo="MERCADOPAGO") == frozenset()
+    assert roles_permitidos("PENDIENTE", "CONFIRMADO", forma_pago_codigo="EFECTIVO") == {"PEDIDOS", "ADMIN"}
+    assert roles_permitidos("PENDIENTE", "CONFIRMADO", forma_pago_codigo="TRANSFERENCIA") == {"PEDIDOS", "ADMIN"}
     assert roles_permitidos("ENTREGADO", "CANCELADO") == frozenset()
     assert roles_permitidos("PENDIENTE", "EN_PREP") == frozenset()
 

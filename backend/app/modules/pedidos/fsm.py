@@ -18,6 +18,8 @@ TRANSICIONES: dict[str, frozenset[str]] = {
 }
 
 TRANSICION_SISTEMA: tuple[str, str] = ("PENDIENTE", "CONFIRMADO")
+ROLES_CONFIRMACION_MANUAL: frozenset[str] = frozenset({"PEDIDOS", "ADMIN"})
+ONLINE_PAYMENT_METHODS: frozenset[str] = frozenset({"MERCADOPAGO", "TARJETA"})
 
 ROLES_POR_TRANSICION: Mapping[tuple[str, str], frozenset[str]] = {
     ("PENDIENTE", "CANCELADO"): frozenset({"CLIENT", "PEDIDOS", "ADMIN"}),
@@ -39,6 +41,24 @@ def es_transicion_valida(actual: str, nuevo: str) -> bool:
     return nuevo in TRANSICIONES.get(actual, frozenset())
 
 
-def roles_permitidos(actual: str, nuevo: str) -> frozenset[str]:
-    """Roles allowed to perform the transition; empty when the transition is invalid."""
+def roles_permitidos(
+    actual: str,
+    nuevo: str,
+    *,
+    forma_pago_codigo: str | None = None,
+) -> frozenset[str]:
+    """Roles allowed to perform the transition; empty when the transition is invalid.
+
+    For ``PENDIENTE -> CONFIRMADO``, manual confirmation is allowed to
+    ``PEDIDOS``/``ADMIN`` only for non-online orders (not ``MERCADOPAGO`` or
+    ``TARJETA``). When ``forma_pago_codigo`` is ``None`` or an online payment
+    method, only the payment system path may confirm the order.
+    """
+    if (actual, nuevo) == TRANSICION_SISTEMA:
+        if (
+            forma_pago_codigo is not None
+            and forma_pago_codigo.strip().upper() not in ONLINE_PAYMENT_METHODS
+        ):
+            return ROLES_CONFIRMACION_MANUAL
+        return frozenset()
     return ROLES_POR_TRANSICION.get((actual, nuevo), frozenset())

@@ -3,9 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { navGroupsForRoles } from '@/shared/config/navigation'
+import { CartDrawer, useCartItemCount } from '@/features/cart'
+import {
+  homePathForRoles,
+  isItemVisible,
+  navGroupsForRoles,
+  navItemForPath,
+} from '@/shared/config/navigation'
 import { useCartStore } from '@/shared/stores/cart-store'
-import { UI_STORAGE_KEY } from '@/shared/stores/ui-store'
+import { LEGACY_UI_STORAGE_KEY, useUiStore } from '@/shared/stores/ui-store'
 import type { Role } from '@/shared/stores/auth-store'
 import { resetStores } from '@/test/reset-stores'
 
@@ -18,26 +24,53 @@ interface RenderOptions {
   onLogout?: () => void
 }
 
+function ConnectedShell({
+  roles = [],
+  authenticated = true,
+  onLogout = vi.fn(),
+}: Omit<RenderOptions, 'path'>) {
+  const user = authenticated ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles } : null
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen)
+  const toggleSidebar = useUiStore((state) => state.toggleSidebar)
+  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen)
+  const openCartDrawer = useUiStore((state) => state.openCartDrawer)
+  const cartItemCount = useCartItemCount()
+  const cartNavItem = navItemForPath('/carrito')
+  const showCart =
+    authenticated &&
+    user !== null &&
+    cartNavItem !== undefined &&
+    isItemVisible(cartNavItem, user.roles)
+
+  return (
+    <AppShell
+      groups={navGroupsForRoles(roles)}
+      isAuthenticated={authenticated}
+      user={user}
+      homePath={user ? homePathForRoles(user.roles) : '/'}
+      sidebarOpen={sidebarOpen}
+      onToggleSidebar={toggleSidebar}
+      onCloseSidebar={() => setSidebarOpen(false)}
+      showCart={showCart}
+      cartItemCount={cartItemCount}
+      onOpenCart={openCartDrawer}
+      cartDrawer={showCart ? <CartDrawer /> : null}
+      onLogout={onLogout}
+    >
+      <p>Contenido de la página</p>
+    </AppShell>
+  )
+}
+
 function renderShell({
   roles = [],
   authenticated = true,
   path = '/',
   onLogout = vi.fn(),
 }: RenderOptions = {}) {
-  const user = authenticated
-    ? { id: 1, nombre: 'Ada', email: 'ada@foodstore.test', roles }
-    : null
-
   render(
     <MemoryRouter initialEntries={[path]}>
-      <AppShell
-        groups={navGroupsForRoles(roles)}
-        isAuthenticated={authenticated}
-        user={user}
-        onLogout={onLogout}
-      >
-        <p>Contenido de la página</p>
-      </AppShell>
+      <ConnectedShell roles={roles} authenticated={authenticated} onLogout={onLogout} />
     </MemoryRouter>,
   )
 
@@ -49,14 +82,16 @@ beforeEach(() => {
 })
 
 describe('AppShell anonymous navigation', () => {
-  it('shows only the anonymous options without identity or logout', () => {
+  it('shows only the anonymous options without identity, profile or logout', () => {
     renderShell({ authenticated: false })
 
     expect(screen.getByRole('link', { name: 'Catálogo' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mi Perfil' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Menú' })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-shell-variant="topbar"]')).toBeInTheDocument()
 
     for (const label of [
       'Productos',
@@ -74,20 +109,29 @@ describe('AppShell anonymous navigation', () => {
 })
 
 describe('AppShell role navigation', () => {
-  it.each<{ role: Role; labels: string[] }>([
+  it.each<{ role: Role; variant: 'topbar' | 'sidebar'; labels: string[] }>([
     {
       role: 'CLIENT',
-      labels: ['Catálogo', 'Mi Carrito', 'Mis Pedidos', 'Mi Perfil', 'Mis Direcciones'],
+      variant: 'topbar',
+      labels: ['Catálogo', 'Mi Carrito', 'Mis Pedidos', 'Mis Direcciones'],
     },
-    { role: 'STOCK', labels: ['Productos', 'Categorías', 'Ingredientes', 'Stock'] },
-    { role: 'PEDIDOS', labels: ['Panel de Pedidos'] },
+    {
+      role: 'STOCK',
+      variant: 'sidebar',
+      labels: ['Productos', 'Categorías', 'Ingredientes', 'Stock'],
+    },
+    {
+      role: 'PEDIDOS',
+      variant: 'sidebar',
+      labels: ['Panel de Pedidos'],
+    },
     {
       role: 'ADMIN',
+      variant: 'sidebar',
       labels: [
         'Catálogo',
         'Mi Carrito',
         'Mis Pedidos',
-        'Mi Perfil',
         'Mis Direcciones',
         'Productos',
         'Categorías',
@@ -99,24 +143,43 @@ describe('AppShell role navigation', () => {
         'Configuración',
       ],
     },
-  ])('renders the $role menu', ({ role, labels }) => {
-    renderShell({ roles: [role] })
+  ])(
+    'renders the $role menu in the $variant shell with a single Mi Perfil link',
+    ({ role, variant, labels }) => {
+      renderShell({ roles: [role] })
 
-    for (const label of labels) {
-      expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
-    }
+      expect(document.querySelector(`[data-shell-variant="${variant}"]`)).toBeInTheDocument()
 
-    expect(screen.getByText('Ada')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+      for (const label of labels) {
+        expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
+      }
+
+      const profileLinks = screen.getAllByRole('link', { name: 'Mi Perfil' })
+      expect(profileLinks).toHaveLength(1)
+      expect(profileLinks[0]).toHaveAttribute('href', '/perfil')
+
+      expect(screen.getByText('Ada')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
+    },
+  )
+
+  it('uses the sidebar shell for mixed CLIENT + PEDIDOS roles', () => {
+    renderShell({ roles: ['CLIENT', 'PEDIDOS'] })
+
+    expect(document.querySelector('[data-shell-variant="sidebar"]')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Mi Perfil' })).toHaveLength(1)
+  })
+
+  it('marks Mi Perfil in UserMenu as current page when on /perfil', () => {
+    renderShell({ roles: ['STOCK'], path: '/perfil' })
+
+    expect(screen.getByRole('link', { name: 'Mi Perfil' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('announces the active option as the current page', () => {
     renderShell({ roles: ['CLIENT'], path: '/carrito' })
 
-    expect(screen.getByRole('link', { name: 'Mi Carrito' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    expect(screen.getByRole('link', { name: 'Mi Carrito' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Mis Pedidos' })).not.toHaveAttribute('aria-current')
   })
 
@@ -220,12 +283,8 @@ describe('AppShell responsive menu', () => {
 
     await actor.click(screen.getByRole('button', { name: 'Menú' }))
 
-    const stored = localStorage.getItem(UI_STORAGE_KEY)
+    const stored = localStorage.getItem(LEGACY_UI_STORAGE_KEY)
 
-    expect(stored).not.toBeNull()
-    expect(stored).not.toContain('sidebarOpen')
-
-    const state = (JSON.parse(stored ?? '{}') as { state?: Record<string, unknown> }).state ?? {}
-    expect(Object.keys(state)).toEqual(['theme'])
+    expect(stored).toBeNull()
   })
 })

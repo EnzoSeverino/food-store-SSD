@@ -53,10 +53,23 @@ describe('CartItemRow', () => {
     expect(within(row).getByRole('spinbutton')).toHaveValue(2)
     expect(within(row).getByText('Exclusiones: 10, 11')).toBeInTheDocument()
     expect(
-      within(row).getByText((_, element) =>
-        element ? normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00' : false,
+      within(row).getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          normalizedText(element as HTMLElement) === 'Subtotal: $ 25,00',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('displays ingredient names when exclusions carry metadata', () => {
+    useCartStore.getState().addItem(pizza, 1, {
+      exclusiones: [10, 11],
+      exclusionesNombres: { 10: 'Mozzarella', 11: 'Tomate' },
+    })
+    render(<CartHarness />)
+
+    const row = screen.getAllByRole('listitem')[0]
+    expect(within(row).getByText('Exclusiones: Mozzarella, Tomate')).toBeInTheDocument()
   })
 
   it('updates the quantity with the increment and decrement controls', async () => {
@@ -70,9 +83,7 @@ describe('CartItemRow', () => {
     await actor.click(screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' }))
     await actor.click(screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' }))
     expect(useCartStore.getState().items[0].cantidad).toBe(1)
-    expect(
-      screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' }),
-    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Disminuir cantidad de Pizza' })).toBeDisabled()
   })
 
   it('removes the line when the quantity is set to zero', async () => {
@@ -116,5 +127,18 @@ describe('CartItemRow', () => {
     expect(remaining).toHaveLength(1)
     expect(remaining[0].cantidad).toBe(1)
     expect(remaining[0].personalizacion).toBeNull()
+  })
+
+  it('renders a product thumbnail when imagenUrl is provided and omits img otherwise', () => {
+    useCartStore.getState().addItem({ ...pizza, imagenUrl: 'https://img.test/pizza.png' }, 1)
+    useCartStore.getState().addItem({ id: 2, nombre: 'Bebida', precio: 5 }, 1)
+    render(<CartHarness />)
+
+    const rows = screen.getAllByRole('listitem')
+    expect(within(rows[0]).getByRole('img', { name: 'Pizza' })).toHaveAttribute(
+      'src',
+      'https://img.test/pizza.png',
+    )
+    expect(within(rows[1]).queryByRole('img')).not.toBeInTheDocument()
   })
 })

@@ -1,15 +1,22 @@
 ﻿from __future__ import annotations
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.direcciones.model import DireccionEntrega
+from app.modules.usuarios.model import Usuario
 from app.shared.repositories.base import BaseRepository
 
 
 class DireccionRepository(BaseRepository[DireccionEntrega]):
     def __init__(self, session: AsyncSession):
         super().__init__(session, DireccionEntrega)
+
+    async def lock_user_addresses(self, usuario_id: int) -> None:
+        """Serialize address mutations for a user via row lock on the owning user."""
+        await self.session.execute(
+            select(Usuario.id).where(Usuario.id == usuario_id).with_for_update()
+        )
 
     async def list_for_user(self, usuario_id: int) -> list[DireccionEntrega]:
         stmt = (
@@ -41,7 +48,7 @@ class DireccionRepository(BaseRepository[DireccionEntrega]):
         stmt = (
             update(DireccionEntrega)
             .where(DireccionEntrega.usuario_id == usuario_id, DireccionEntrega.es_principal.is_(True))
-            .values(es_principal=False)
+            .values(es_principal=False, updated_at=func.now())
         )
         if exclude_id is not None:
             stmt = stmt.where(DireccionEntrega.id != exclude_id)

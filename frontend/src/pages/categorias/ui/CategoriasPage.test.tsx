@@ -56,7 +56,6 @@ beforeEach(() => {
   useAuthStore.setState(initialState, true)
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 10, nombre: 'Stock', email: 'stock@example.com', roles: ['STOCK'] },
   })
   vi.clearAllMocks()
@@ -72,9 +71,9 @@ describe('CategoriasPage', () => {
   })
 
   it('creates a root category', async () => {
-    mockedGetCategories.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      { id: 1, nombre: 'Bebidas', padre_id: null, subcategories: [] },
-    ])
+    mockedGetCategories
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 1, nombre: 'Bebidas', padre_id: null, subcategories: [] }])
     mockedCreateCategory.mockResolvedValue({ id: 1, nombre: 'Bebidas', padre_id: null })
 
     const user = userEvent.setup()
@@ -85,7 +84,9 @@ describe('CategoriasPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Bebidas')
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
 
-    await waitFor(() => expect(mockedCreateCategory).toHaveBeenCalledWith({ nombre: 'Bebidas', padre_id: null }))
+    await waitFor(() =>
+      expect(mockedCreateCategory).toHaveBeenCalledWith({ nombre: 'Bebidas', padre_id: null }),
+    )
     expect(await screen.findByText('Bebidas')).toBeInTheDocument()
   })
 
@@ -96,7 +97,12 @@ describe('CategoriasPage', () => {
         status: 400,
         type: 'urn:foodstore:error:validation',
         title: 'Bad Request',
-        errors: [{ field: 'body.nombre', message: 'A category with this name already exists at the same level.' }],
+        errors: [
+          {
+            field: 'body.nombre',
+            message: 'A category with this name already exists at the same level.',
+          },
+        ],
       }),
     )
 
@@ -108,7 +114,9 @@ describe('CategoriasPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Bebidas')
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
 
-    expect(await screen.findByText('A category with this name already exists at the same level.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('A category with this name already exists at the same level.'),
+    ).toBeInTheDocument()
   })
 
   it('shows conflict error when delete is blocked', async () => {
@@ -129,6 +137,60 @@ describe('CategoriasPage', () => {
     await user.click(screen.getByRole('button', { name: 'Eliminar Bebidas' }))
     await user.click(screen.getByRole('button', { name: 'Eliminar' }))
 
-    expect(await screen.findByText('Category has active child categories; reassign or remove them first.')).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'No se puede eliminar la categoría porque tiene subcategorías activas. Reasignalas o eliminalas primero.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows guided empty state in side panel before selecting a category', async () => {
+    mockedGetCategories.mockResolvedValue(tree)
+    renderPage()
+    await screen.findByText('Bebidas')
+
+    expect(screen.getByText('Panel de edición')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear categoría raíz' })).toBeInTheDocument()
+  })
+
+  it('edits a category from the side panel', async () => {
+    mockedGetCategories.mockResolvedValue(tree)
+    mockedUpdateCategory.mockResolvedValue({ id: 1, nombre: 'Bebidas frías', padre_id: null })
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Bebidas')
+
+    await user.click(screen.getByRole('button', { name: 'Editar Bebidas' }))
+    expect(screen.getByRole('heading', { name: 'Editar categoría: Bebidas' })).toBeInTheDocument()
+    const input = screen.getByLabelText('Nombre')
+    await user.clear(input)
+    await user.type(input, 'Bebidas frías')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() =>
+      expect(mockedUpdateCategory).toHaveBeenCalledWith(1, {
+        nombre: 'Bebidas frías',
+        padre_id: null,
+      }),
+    )
+  })
+
+  it('preselects parent category when creating a subcategory', async () => {
+    mockedGetCategories.mockResolvedValue(tree)
+    mockedCreateCategory.mockResolvedValue({ id: 3, nombre: 'Aguas', padre_id: 1 })
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Bebidas')
+
+    await user.click(screen.getByRole('button', { name: 'Agregar subcategoría a Bebidas' }))
+    expect(screen.getByLabelText('Categoría padre')).toHaveAttribute('data-value', '1')
+    await user.type(screen.getByLabelText('Nombre'), 'Aguas')
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
+
+    await waitFor(() =>
+      expect(mockedCreateCategory).toHaveBeenCalledWith({ nombre: 'Aguas', padre_id: 1 }),
+    )
   })
 })

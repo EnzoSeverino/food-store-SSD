@@ -1,31 +1,20 @@
 ﻿from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, String, func
-from sqlmodel import Field, SQLModel
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, String
+from sqlmodel import Field
 
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-class TimestampMixin(SQLModel):
-    created_at: datetime = Field(
-        default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
-        sa_column_kwargs={"nullable": False, "server_default": func.now()},
-    )
-    updated_at: datetime = Field(
-        default_factory=utc_now,
-        sa_type=DateTime(timezone=True),
-        sa_column_kwargs={"nullable": False, "server_default": func.now(), "onupdate": func.now()},
-    )
+from app.shared.models import TimestampMixin
 
 
 class RefreshToken(TimestampMixin, table=True):
     __tablename__ = "refresh_tokens"
+    __table_args__ = (
+        Index("ix_refresh_tokens_usuario_revoked_at", "usuario_id", "revoked_at"),
+        Index("ix_refresh_tokens_expires_at", "expires_at"),
+    )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)
     usuario_id: int = Field(

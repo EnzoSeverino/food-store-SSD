@@ -12,6 +12,7 @@ import {
   getMyAddresses,
   getPedido,
   getPedidos,
+  getPublicConfiguracion,
   validarPedido,
   type PedidoCreateResponse,
   type PedidoDetailResponse,
@@ -19,7 +20,6 @@ import {
 } from '@/shared/api'
 import { useAuthStore, type Role } from '@/shared/stores/auth-store'
 import { useCartStore } from '@/shared/stores/cart-store'
-import { usePaymentStore } from '@/shared/stores/payment-store'
 import { resetStores } from '@/test/reset-stores'
 
 vi.mock('@/shared/api', async (importOriginal) => {
@@ -32,6 +32,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
     crearPedido: vi.fn(),
     getPedido: vi.fn(),
     getPedidos: vi.fn(),
+    getPublicConfiguracion: vi.fn(),
   }
 })
 
@@ -40,6 +41,7 @@ const mockedValidarPedido = vi.mocked(validarPedido)
 const mockedCrearPedido = vi.mocked(crearPedido)
 const mockedGetPedido = vi.mocked(getPedido)
 const mockedGetPedidos = vi.mocked(getPedidos)
+const mockedGetPublicConfiguracion = vi.mocked(getPublicConfiguracion)
 
 const addresses = [
   {
@@ -77,7 +79,7 @@ const validResponse: ValidacionPedidoResponse = {
 const createdOrder: PedidoCreateResponse = {
   id: 42,
   estado_codigo: 'PENDIENTE',
-  forma_pago_codigo: 'EFECTIVO',
+  forma_pago_codigo: 'MERCADOPAGO',
   subtotal: 25,
   costo_envio: 50,
   total: 75,
@@ -155,10 +157,12 @@ function renderAt(path = '/checkout') {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 async function goToSummary(actor: ReturnType<typeof userEvent.setup>) {
@@ -181,6 +185,12 @@ beforeEach(() => {
   mockedGetPedidos.mockResolvedValue({ items: [], total: 0, skip: 0, limit: 10 })
   mockedGetPedido.mockReset()
   mockedGetPedido.mockResolvedValue(orderDetail)
+  mockedGetPublicConfiguracion.mockResolvedValue({
+    costo_envio: 0,
+    horario_atencion: '',
+    mensaje_sistema: '',
+    zona_entrega: '',
+  })
 })
 
 describe('Checkout route guards and empty state', () => {
@@ -232,16 +242,14 @@ describe('Checkout wizard flow', () => {
     await actor.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByRole('heading', { name: 'Forma de pago' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'MercadoPago' })).toBeChecked()
-    await actor.click(screen.getByRole('radio', { name: 'Efectivo' }))
+    expect(screen.getByRole('radio', { name: /MercadoPago/ })).toBeChecked()
+    await actor.click(screen.getByRole('radio', { name: /Efectivo/ }))
     await actor.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(await screen.findByRole('heading', { name: 'Resumen del pedido' })).toBeInTheDocument()
     await waitFor(() => expect(mockedValidarPedido).toHaveBeenCalledTimes(1))
     expect(mockedValidarPedido).toHaveBeenCalledWith({
-      items: [
-        { producto_id: 1, cantidad: 2, exclusiones: [], precio_unitario: 12.5 },
-      ],
+      items: [{ producto_id: 1, cantidad: 2, exclusiones: [], precio_unitario: 12.5 }],
     })
     expect(screen.getByText(/Av\. Siempre Viva 742, 2B/)).toBeInTheDocument()
     expect(screen.getByText('Efectivo')).toBeInTheDocument()
@@ -258,7 +266,9 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.type(screen.getByLabelText('Notas del pedido (opcional)'), 'Tocar timbre')
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
 
@@ -270,7 +280,9 @@ describe('Checkout wizard flow', () => {
       items: [{ producto_id: 1, cantidad: 2, exclusiones: [], precio_unitario: 12.5 }],
     })
     expect(useCartStore.getState().items).toEqual([])
-    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe('42')
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe(
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
     expect(screen.getByText('Pedido #42')).toBeInTheDocument()
     expect(screen.getByText('PENDIENTE - Esperando pago')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
@@ -284,17 +296,21 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
-    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe('42')
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBe(
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
 
     cleanup()
 
     renderAt('/checkout')
 
     expect(await screen.findByRole('heading', { name: 'Pedido confirmado' })).toBeInTheDocument()
-    expect(mockedGetPedido).toHaveBeenCalledWith(42)
+    expect(mockedGetPedido).toHaveBeenCalledWith(42, { signal: expect.any(AbortSignal) })
     expect(screen.getByText('Pedido #42')).toBeInTheDocument()
     expect(screen.getByText('Confirmado')).toBeInTheDocument()
     expect(screen.queryByText('PENDIENTE - Esperando pago')).not.toBeInTheDocument()
@@ -302,12 +318,15 @@ describe('Checkout wizard flow', () => {
     expect(screen.getByText('Exclusiones: Cebolla')).toBeInTheDocument()
     expect(screen.getByText(/Av\. Siempre Viva 742, 2B/)).toBeInTheDocument()
     expect(screen.getByText('Efectivo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ir a pagar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ir a pagar' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ver detalle del pedido' })).toBeInTheDocument()
   })
 
   it('shows a loading state while rehydrating the confirmation', async () => {
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, '42')
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
     let resolveDetail: (value: PedidoDetailResponse) => void = () => undefined
     mockedGetPedido.mockImplementationOnce(
       () =>
@@ -326,7 +345,10 @@ describe('Checkout wizard flow', () => {
   })
 
   it('clears an old persisted id when starting a new checkout with cart items', async () => {
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, '99')
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 99, userId: 7 }),
+    )
     useCartStore.getState().addItem(burger, 2)
     signInWith(['CLIENT'])
     renderAt('/checkout')
@@ -339,8 +361,24 @@ describe('Checkout wizard flow', () => {
     expect(mockedGetPedido).not.toHaveBeenCalled()
   })
 
+  it('discards a confirmation order id saved by a different user', async () => {
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 42, userId: 999 }),
+    )
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    expect(await screen.findByText('Tu carrito está vacío.')).toBeInTheDocument()
+    expect(mockedGetPedido).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull()
+  })
+
   it('falls back to the empty checkout state when rehydrated detail fails', async () => {
-    sessionStorage.setItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY, '42')
+    sessionStorage.setItem(
+      CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY,
+      JSON.stringify({ pedidoId: 42, userId: 7 }),
+    )
     mockedGetPedido.mockRejectedValue(
       new ApiError({
         status: 404,
@@ -354,7 +392,7 @@ describe('Checkout wizard flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Recurso no encontrado')
     expect(screen.getByText('Tu carrito está vacío.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Pedido confirmado' })).not.toBeInTheDocument()
-    expect(mockedGetPedido).toHaveBeenCalledWith(42)
+    expect(mockedGetPedido).toHaveBeenCalledWith(42, { signal: expect.any(AbortSignal) })
     await waitFor(() =>
       expect(sessionStorage.getItem(CHECKOUT_CONFIRMATION_PEDIDO_ID_KEY)).toBeNull(),
     )
@@ -375,7 +413,9 @@ describe('Checkout wizard flow', () => {
     renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -393,7 +433,9 @@ describe('Checkout wizard flow', () => {
     const router = renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
 
@@ -401,8 +443,6 @@ describe('Checkout wizard flow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Pagar pedido #42' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/pagar/42')
-    expect(usePaymentStore.getState().pedidoId).toBe(42)
-    expect(usePaymentStore.getState().checkoutStep).toBe('preference')
   })
 
   it('navigates to the real order detail page from the confirmation', async () => {
@@ -412,7 +452,9 @@ describe('Checkout wizard flow', () => {
     const router = renderAt('/checkout')
 
     await goToSummary(actor)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
     await actor.click(screen.getByRole('button', { name: 'Confirmar pedido' }))
     await screen.findByRole('heading', { name: 'Pedido confirmado' })
 
@@ -420,7 +462,7 @@ describe('Checkout wizard flow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Pedido #42' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/pedidos/42')
-    expect(mockedGetPedido).toHaveBeenCalledWith(42)
+    expect(mockedGetPedido).toHaveBeenCalledWith(42, { signal: expect.any(AbortSignal) })
     expect(
       screen.queryByText('El detalle del pedido llega con su feature.'),
     ).not.toBeInTheDocument()
@@ -472,7 +514,9 @@ describe('Checkout validation problems and price drift', () => {
     })
     expect(useCartStore.getState().items.map((item) => item.productoId)).toEqual([2])
     expect(await screen.findByText('$ 55,00')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
   })
 
   it('shows the empty cart state when removing the only blocked product empties the cart', async () => {
@@ -550,7 +594,9 @@ describe('Checkout validation problems and price drift', () => {
     expect(items[0].cantidad).toBe(1)
     expect(items[1].cantidad).toBe(2)
     expect(items[1].personalizacion).toEqual({ exclusiones: [5] })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
   })
 
   it('returns to the cart without changing prices or creating an order', async () => {
@@ -577,5 +623,58 @@ describe('Checkout validation problems and price drift', () => {
     expect(router.state.location.pathname).toBe('/carrito')
     expect(useCartStore.getState().items[0].producto.precio).toBe(12.5)
     expect(mockedCrearPedido).not.toHaveBeenCalled()
+  })
+})
+
+describe('Checkout public configuration horario_atencion', () => {
+  it('shows horario_atencion in the summary when non-empty', async () => {
+    const actor = userEvent.setup()
+    mockedGetPublicConfiguracion.mockResolvedValue({
+      costo_envio: 50,
+      horario_atencion: 'Lunes a domingo 11:00 a 23:30',
+      mensaje_sistema: '',
+      zona_entrega: '',
+    })
+    useCartStore.getState().addItem(burger, 1)
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    await goToSummary(actor)
+
+    expect(await screen.findByText('Horario de atención')).toBeInTheDocument()
+    expect(screen.getByText('Lunes a domingo 11:00 a 23:30')).toBeInTheDocument()
+  })
+
+  it('hides the horario_atencion block when empty or whitespace', async () => {
+    const actor = userEvent.setup()
+    mockedGetPublicConfiguracion.mockResolvedValue({
+      costo_envio: 50,
+      horario_atencion: '   ',
+      mensaje_sistema: '',
+      zona_entrega: '',
+    })
+    useCartStore.getState().addItem(burger, 1)
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    await goToSummary(actor)
+
+    expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument()
+  })
+
+  it('continues checkout cleanly if public configuration fails', async () => {
+    const actor = userEvent.setup()
+    mockedGetPublicConfiguracion.mockRejectedValue(new Error('offline'))
+    useCartStore.getState().addItem(burger, 1)
+    signInWith(['CLIENT'])
+    renderAt('/checkout')
+
+    await goToSummary(actor)
+
+    expect(screen.queryByText('Horario de atención')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled(),
+    )
   })
 })

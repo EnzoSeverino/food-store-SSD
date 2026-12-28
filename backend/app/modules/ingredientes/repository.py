@@ -1,9 +1,10 @@
 ﻿from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.ingredientes.model import Ingrediente
+from app.modules.productos.model import Producto, ProductoIngrediente
 from app.shared.repositories.base import BaseRepository
 
 
@@ -52,10 +53,27 @@ class IngredienteRepository(BaseRepository[Ingrediente]):
     ) -> Ingrediente | None:
         stmt = select(Ingrediente).where(
             Ingrediente.deleted_at.is_(None),
-            Ingrediente.nombre.ilike(nombre),
+            func.lower(Ingrediente.nombre) == nombre.lower(),
         )
         if exclude_id is not None:
             stmt = stmt.where(Ingrediente.id != exclude_id)
         result = await self.session.execute(stmt.limit(1))
         return result.scalars().first()
+
+    async def has_active_associated_products(self, ingrediente_id: int) -> bool:
+        """Return whether non-deleted products are associated with the ingredient.
+
+        Soft-deleted products do not block ingredient deletion; unavailable products do.
+        """
+        stmt = (
+            select(ProductoIngrediente.producto_id)
+            .join(Producto, Producto.id == ProductoIngrediente.producto_id)
+            .where(
+                ProductoIngrediente.ingrediente_id == ingrediente_id,
+                Producto.deleted_at.is_(None),
+            )
+            .limit(1)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none() is not None
 

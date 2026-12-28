@@ -73,9 +73,7 @@ describe('PaymentResultView', () => {
 
   it('renders the cancelled state with retry action', () => {
     const onRetry = vi.fn()
-    renderView(
-      <PaymentResultView pago={buildPago('cancelled')} onRetry={onRetry} />,
-    )
+    renderView(<PaymentResultView pago={buildPago('cancelled')} onRetry={onRetry} />)
 
     expect(screen.getByRole('heading', { name: 'Pago cancelado' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar pago' })).toBeInTheDocument()

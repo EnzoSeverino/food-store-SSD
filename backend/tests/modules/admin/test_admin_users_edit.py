@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import func, select
 
 from app.core.security import decode_token
 from app.core.uow import UnitOfWork
 from app.modules.usuarios.model import UsuarioRol
-from sqlalchemy import func, select
 from tests.modules.admin.conftest import ADMIN_BASE, auth_headers
 from tests.modules.admin.helpers import (
     seed_admin_user,
@@ -234,7 +234,7 @@ async def test_update_revokes_refresh_tokens_and_new_login_carries_updated_roles
         json={"email": "target@example.com", "password": "Secret123"},
     )
     assert first_login.status_code == 200
-    old_refresh = first_login.json()["refresh_token"]
+    old_refresh = first_login.cookies["refresh_token"]
     old_access = first_login.json()["access_token"]
     assert decode_token(old_access)["roles"] == ["CLIENT"]
 
@@ -245,7 +245,9 @@ async def test_update_revokes_refresh_tokens_and_new_login_carries_updated_roles
     )
     assert updated.status_code == 200
 
-    refreshed = await client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh})
+    client.cookies.clear()
+    client.cookies.set("refresh_token", old_refresh, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 401
 
     second_login = await client.post(
@@ -267,7 +269,7 @@ async def test_editing_only_name_still_revokes_active_refresh_tokens(client):
         "/api/v1/auth/login",
         json={"email": "target@example.com", "password": "Secret123"},
     )
-    old_refresh = login.json()["refresh_token"]
+    old_refresh = login.cookies["refresh_token"]
 
     updated = await client.put(
         f"{ADMIN_BASE}/{target_id}",
@@ -276,14 +278,16 @@ async def test_editing_only_name_still_revokes_active_refresh_tokens(client):
     )
     assert updated.status_code == 200
 
-    refreshed = await client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh})
+    client.cookies.clear()
+    client.cookies.set("refresh_token", old_refresh, path="/api/v1/auth")
+    refreshed = await client.post("/api/v1/auth/refresh")
     assert refreshed.status_code == 401
 
 
 @pytest.mark.asyncio
 async def test_update_requires_auth_and_admin_role(client):
     await seed_all_roles()
-    admin_id = await seed_admin_user(email="admin@example.com")
+    await seed_admin_user(email="admin@example.com")
     client_id = await seed_admin_user(email="client@example.com", roles=("CLIENT",))
     target_id = await seed_admin_user(email="target@example.com", roles=("CLIENT",))
 

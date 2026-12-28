@@ -77,13 +77,31 @@ describe('SummaryStep', () => {
     expect(screen.getByText('Exclusiones: 5')).toBeInTheDocument()
     expect(screen.getByText('Nota: Sin cebolla')).toBeInTheDocument()
     expect(screen.getByText('Papas')).toBeInTheDocument()
-    expect(screen.getByText((_, el) => el?.textContent === 'Subtotal').closest('div')).toHaveTextContent(
-      '$ 3.000,00',
-    )
-    expect(screen.getByText((_, el) => el?.textContent === 'Total').closest('div')).toHaveTextContent(
-      '$ 3.050,00',
-    )
+    expect(
+      screen.getByText((_, el) => el?.textContent === 'Subtotal').closest('div'),
+    ).toHaveTextContent('$ 3.000,00')
+    expect(
+      screen.getByText((_, el) => el?.textContent === 'Total').closest('div'),
+    ).toHaveTextContent('$ 3.050,00')
     expect(screen.getByRole('button', { name: 'Confirmar pedido' })).toBeEnabled()
+  })
+
+  it('renders readable exclusion names when available on cart items', () => {
+    renderSummary({
+      items: [
+        {
+          ...items[0],
+          personalizacion: {
+            exclusiones: [5],
+            exclusionesNombres: { 5: 'Cebolla' },
+            nota: 'Sin cebolla',
+          },
+        },
+      ],
+    })
+
+    expect(screen.getByText('Exclusiones: Cebolla')).toBeInTheDocument()
+    expect(screen.queryByText('Exclusiones: 5')).not.toBeInTheDocument()
   })
 
   it('disables confirmation until validation is valid', () => {

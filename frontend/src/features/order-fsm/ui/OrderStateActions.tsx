@@ -1,197 +1,91 @@
-import { useId, useState } from 'react'
+import { ArrowRight, XCircle } from 'lucide-react'
+import { useId } from 'react'
 
-import {
-  errorMessageFor,
-  toApiError,
-  type EstadoPedidoCodigo,
-  type PedidoEstadoResponse,
-} from '@/shared/api'
+import type { EstadoPedidoCodigo, PedidoEstadoResponse } from '@/shared/api'
 import type { Role } from '@/shared/stores/auth-store'
-import { Button, Modal } from '@/shared/ui'
+import { Alert, Button, ConfirmDialog, Modal, Textarea } from '@/shared/ui'
 
-import { ESTADO_LABELS, advanceActionFor, canCancel } from '../model/fsm'
-import { useAvanzarEstado } from '../model/use-order-fsm'
+import { useOrderStateActionsController } from '../model/use-order-state-actions-controller'
 
 export interface OrderStateActionsProps {
   pedidoId: number
   estadoActual: EstadoPedidoCodigo | string
   roles: readonly Role[]
+  formaPagoCodigo?: string | null
+  isOwner?: boolean
+  allowAdvance?: boolean
   onSuccess?: (result: PedidoEstadoResponse) => void
 }
 
-type ModalKind = 'advance' | 'cancel' | null
-
-function describeError(error: unknown): string {
-  const mapped = errorMessageFor(toApiError(error))
-
-  return mapped.fields[0]?.message ?? mapped.message
-}
-
-export function OrderStateActions({
-  pedidoId,
-  estadoActual,
-  roles,
-  onSuccess,
-}: OrderStateActionsProps) {
-  const advanceAction = advanceActionFor(estadoActual, roles)
-  const cancelAllowed = canCancel(estadoActual, roles)
-  const mutation = useAvanzarEstado(pedidoId)
+export function OrderStateActions(props: OrderStateActionsProps) {
   const motiveId = useId()
-  const [modal, setModal] = useState<ModalKind>(null)
-  const [motivo, setMotivo] = useState('')
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const controller = useOrderStateActionsController(props)
 
-  function closeModal() {
-    if (mutation.isPending) {
-      return
-    }
-
-    setModal(null)
-    setErrorMessage(null)
-    setMotivo('')
-  }
-
-  function openAdvance() {
-    if (!advanceAction) {
-      return
-    }
-
-    setErrorMessage(null)
-    setModal('advance')
-  }
-
-  function openCancel() {
-    if (!cancelAllowed) {
-      return
-    }
-
-    setErrorMessage(null)
-    setMotivo('')
-    setModal('cancel')
-  }
-
-  async function handleAdvanceConfirm() {
-    if (!advanceAction) {
-      return
-    }
-
-    setErrorMessage(null)
-    try {
-      const result = await mutation.mutateAsync({ nuevo_estado: advanceAction.nuevoEstado })
-      setModal(null)
-      onSuccess?.(result)
-    } catch (error) {
-      setErrorMessage(describeError(error))
-    }
-  }
-
-  async function handleCancelConfirm() {
-    const trimmed = motivo.trim()
-
-    if (!trimmed) {
-      return
-    }
-
-    setErrorMessage(null)
-    try {
-      const result = await mutation.mutateAsync({ nuevo_estado: 'CANCELADO', motivo: trimmed })
-      setModal(null)
-      setMotivo('')
-      onSuccess?.(result)
-    } catch (error) {
-      setErrorMessage(describeError(error))
-    }
-  }
-
-  if (!advanceAction && !cancelAllowed) {
+  if (!controller.advanceAction && !controller.cancelAllowed) {
     return null
   }
 
-  const advanceTitle = advanceAction
-    ? `Confirmar cambio a ${ESTADO_LABELS[advanceAction.nuevoEstado]}`
-    : 'Confirmar cambio'
-
   return (
     <div className="flex flex-wrap gap-3">
-      {advanceAction ? (
-        <Button type="button" onClick={openAdvance}>
-          {advanceAction.label}
+      {controller.advanceAction ? (
+        <Button type="button" onClick={controller.openAdvance}>
+          <span>{controller.advanceAction.label}</span>
+          <ArrowRight className="size-4" aria-hidden="true" />
         </Button>
       ) : null}
-      {cancelAllowed ? (
-        <Button type="button" variant="danger" onClick={openCancel}>
-          Cancelar pedido
+      {controller.cancelAllowed ? (
+        <Button type="button" variant="danger" onClick={controller.openCancel}>
+          <XCircle className="size-4" aria-hidden="true" />
+          <span>Cancelar pedido</span>
         </Button>
       ) : null}
+
+      <ConfirmDialog
+        isOpen={controller.modal === 'advance' && controller.advanceAction !== null}
+        onClose={controller.closeModal}
+        onConfirm={() => void controller.handleAdvanceConfirm()}
+        title={controller.advanceTitle}
+        description="¿Confirmás el cambio de estado del pedido?"
+        confirmLabel="Confirmar"
+        cancelLabel="Volver"
+        variant="primary"
+        isPending={controller.isPending}
+        error={controller.errorMessage}
+      />
 
       <Modal
-        isOpen={modal === 'advance' && advanceAction !== null}
-        onClose={closeModal}
-        title={advanceTitle}
+        isOpen={controller.modal === 'cancel'}
+        onClose={controller.closeModal}
+        title="Cancelar pedido"
       >
-        <p className="text-sm text-slate-700">¿Confirmás el cambio de estado del pedido?</p>
-        {errorMessage ? (
-          <p role="alert" className="mt-3 text-sm text-red-700">
-            {errorMessage}
-          </p>
-        ) : null}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={closeModal}
-            disabled={mutation.isPending}
-          >
-            Volver
-          </Button>
-          <Button
-            type="button"
-            onClick={() => void handleAdvanceConfirm()}
-            loading={mutation.isPending}
-            disabled={mutation.isPending}
-          >
-            Confirmar
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal isOpen={modal === 'cancel'} onClose={closeModal} title="Cancelar pedido">
-        <div className="space-y-3">
-          <label
-            htmlFor={motiveId}
-            className="block text-sm font-medium text-slate-800"
-          >
-            Motivo de cancelación
-          </label>
-          <textarea
+        <div className="space-y-4">
+          <Textarea
             id={motiveId}
-            value={motivo}
-            onChange={(event) => setMotivo(event.target.value)}
+            label="Motivo de cancelación"
+            value={controller.motivo}
+            onChange={(event) => controller.setMotivo(event.target.value)}
             rows={3}
-            disabled={mutation.isPending}
+            disabled={controller.isPending}
             placeholder="Indicá el motivo de la cancelación"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           />
-          {errorMessage ? (
-            <p role="alert" className="text-sm text-red-700">
-              {errorMessage}
-            </p>
+          {controller.errorMessage ? (
+            <Alert variant="error">{controller.errorMessage}</Alert>
           ) : null}
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
             <Button
               type="button"
               variant="secondary"
-              onClick={closeModal}
-              disabled={mutation.isPending}
+              onClick={controller.closeModal}
+              disabled={controller.isPending}
             >
               Volver
             </Button>
             <Button
               type="button"
               variant="danger"
-              onClick={() => void handleCancelConfirm()}
-              disabled={!motivo.trim() || mutation.isPending}
-              loading={mutation.isPending}
+              onClick={() => void controller.handleCancelConfirm()}
+              disabled={!controller.motivo.trim() || controller.isPending}
+              loading={controller.isPending}
             >
               Confirmar cancelación
             </Button>

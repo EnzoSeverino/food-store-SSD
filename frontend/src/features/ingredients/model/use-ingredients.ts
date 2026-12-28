@@ -1,17 +1,25 @@
-﻿import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import {
+  keepPreviousData,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import {
   createIngredient,
   deleteIngredient,
   getCatalogAllergens,
   getIngredients,
+  queryKeys,
   updateIngredient,
   type CatalogAllergen,
   type IngredientPayload,
 } from '@/shared/api'
 
-export const INGREDIENTS_QUERY_KEY = ['ingredientes'] as const
-export const CATALOG_ALLERGENS_QUERY_KEY = ['catalogo', 'alergenos'] as const
+export const INGREDIENTS_QUERY_KEY = queryKeys.ingredientes.all
+export const CATALOG_ALLERGENS_QUERY_KEY = queryKeys.catalogo.alergenos
 
 export interface IngredientsListParams {
   skip: number
@@ -21,8 +29,8 @@ export interface IngredientsListParams {
 
 export function ingredientsQuery(params: IngredientsListParams) {
   return queryOptions({
-    queryKey: [...INGREDIENTS_QUERY_KEY, params] as const,
-    queryFn: () => getIngredients(params),
+    queryKey: queryKeys.ingredientes.list({ ...params }),
+    queryFn: ({ signal }) => getIngredients(params, { signal }),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })
@@ -32,10 +40,23 @@ export function useIngredients(params: IngredientsListParams) {
   return useQuery(ingredientsQuery(params))
 }
 
+export function useInfiniteIngredients(limit = 100) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.ingredientes.list({ infinite: true, limit }),
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => getIngredients({ skip: pageParam, limit }, { signal }),
+    getNextPageParam: (lastPage) => {
+      const nextSkip = lastPage.skip + lastPage.items.length
+      return nextSkip < lastPage.total ? nextSkip : undefined
+    },
+    staleTime: 30_000,
+  })
+}
+
 export function catalogAllergensQuery() {
   return queryOptions<CatalogAllergen[]>({
     queryKey: CATALOG_ALLERGENS_QUERY_KEY,
-    queryFn: () => getCatalogAllergens(),
+    queryFn: ({ signal }) => getCatalogAllergens({ signal }),
     staleTime: 30_000,
   })
 }
@@ -48,6 +69,7 @@ async function invalidateIngredientQueries(queryClient: ReturnType<typeof useQue
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: INGREDIENTS_QUERY_KEY }),
     queryClient.invalidateQueries({ queryKey: CATALOG_ALLERGENS_QUERY_KEY }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
   ])
 }
 

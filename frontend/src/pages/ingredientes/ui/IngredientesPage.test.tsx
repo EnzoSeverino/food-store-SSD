@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { ApiError } from '@/shared/api'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
@@ -57,7 +59,6 @@ beforeEach(() => {
   useAuthStore.setState(initialState, true)
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 10, nombre: 'Stock', email: 'stock@example.com', roles: ['STOCK'] },
   })
   vi.clearAllMocks()
@@ -85,20 +86,25 @@ describe('IngredientesPage', () => {
       skip: 0,
       limit: 10,
     })
-    await user.selectOptions(screen.getByLabelText('Filtro'), 'true')
+    await chooseSelectOption(user, screen.getByLabelText('Filtro'), 'Solo alérgenos')
 
     await waitFor(() =>
-      expect(mockedGetIngredients).toHaveBeenLastCalledWith({ skip: 0, limit: 10, es_alergeno: true }),
+      expect(mockedGetIngredients).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10, es_alergeno: true },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
   it('creates an ingredient', async () => {
-    mockedGetIngredients.mockResolvedValueOnce({ items: [], total: 0, skip: 0, limit: 10 }).mockResolvedValueOnce({
-      items: [{ id: 1, nombre: 'Leche', es_alergeno: true }],
-      total: 1,
-      skip: 0,
-      limit: 10,
-    })
+    mockedGetIngredients
+      .mockResolvedValueOnce({ items: [], total: 0, skip: 0, limit: 10 })
+      .mockResolvedValueOnce({
+        items: [{ id: 1, nombre: 'Leche', es_alergeno: true }],
+        total: 1,
+        skip: 0,
+        limit: 10,
+      })
     mockedCreateIngredient.mockResolvedValue({ id: 1, nombre: 'Leche', es_alergeno: true })
 
     const user = userEvent.setup()
@@ -135,7 +141,32 @@ describe('IngredientesPage', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Leche')
     await user.click(screen.getByRole('button', { name: 'Crear ingrediente' }))
 
-    expect(await screen.findByText('An ingredient with this name already exists.')).toBeInTheDocument()
+    expect(await screen.findByText('Ya existe un ingrediente con ese nombre.')).toBeInTheDocument()
+  })
+
+  it('shows Spanish conflict message when deleting an ingredient in use', async () => {
+    mockedGetIngredients.mockResolvedValue(page)
+    mockedDeleteIngredient.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        type: 'urn:foodstore:error:ingredient-in-use',
+        title: 'Conflict',
+        detail: 'Ingredient has active associated products; remove it from those products first.',
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Leche')
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar Leche' }))
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+
+    expect(
+      await screen.findByText(
+        'No se puede eliminar el ingrediente porque está asociado a productos activos. Quitalo de esos productos primero.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('updates an ingredient', async () => {
@@ -153,7 +184,10 @@ describe('IngredientesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     await waitFor(() =>
-      expect(mockedUpdateIngredient).toHaveBeenCalledWith(1, { nombre: 'Leche entera', es_alergeno: true }),
+      expect(mockedUpdateIngredient).toHaveBeenCalledWith(1, {
+        nombre: 'Leche entera',
+        es_alergeno: true,
+      }),
     )
   })
 
@@ -173,5 +207,3 @@ describe('IngredientesPage', () => {
     await waitFor(() => expect(mockedDeleteIngredient).toHaveBeenCalledWith(1))
   })
 })
-
-

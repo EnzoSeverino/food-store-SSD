@@ -1,6 +1,6 @@
 ﻿from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
 
@@ -16,17 +16,14 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    desc,
     func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlmodel import Field, SQLModel
 
-from app.modules.usuarios.model import TimestampMixin
-
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+from app.shared.models import TimestampMixin, utc_now
 
 
 class EstadoPedido(SQLModel, table=True):
@@ -48,6 +45,9 @@ class Pedido(TimestampMixin, table=True):
         CheckConstraint("total >= 0", name="total_no_negativo"),
         Index("ix_pedidos_estado_codigo", "estado_codigo"),
         Index("ix_pedidos_created_at", "created_at"),
+        Index("ix_pedidos_direccion_id", "direccion_id"),
+        Index("ix_pedidos_usuario_created_at", "usuario_id", desc("created_at")),
+        Index("ix_pedidos_estado_created_at", "estado_codigo", "created_at"),
     )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)
@@ -119,13 +119,16 @@ class DetallePedido(TimestampMixin, table=True):
     cantidad: int = Field(sa_column=Column(Integer, nullable=False))
     personalizacion: Optional[list[int]] = Field(
         default=None,
-        sa_column=Column(ARRAY(Integer), nullable=True),
+        sa_column=Column(ARRAY(BigInteger), nullable=True),
     )
     nota: Optional[str] = Field(default=None, sa_column=Column(String(200), nullable=True))
 
 
 class HistorialEstadoPedido(SQLModel, table=True):
     __tablename__ = "historial_estados_pedido"
+    __table_args__ = (
+        Index("ix_historial_estados_pedido_usuario_id", "usuario_id"),
+    )
 
     id: Optional[int] = Field(default=None, sa_type=BigInteger, primary_key=True)
     pedido_id: int = Field(

@@ -387,18 +387,82 @@ async def test_non_management_cannot_broaden_visibility(client):
 
 
 @pytest.mark.asyncio
-async def test_invalid_token_on_public_reads_acts_as_anonymous(client):
-    _, headers = await seed_manager()
+async def test_invalid_expired_or_deactivated_token_on_public_reads_returns_401(client):
+    from app.core.security import create_access_token
+
+    manager_id, headers = await seed_manager()
     product = await create_producto(client, headers, nombre="Agua", stock_cantidad=3)
 
-    bad_headers = {"Authorization": "Bearer not-a-valid-token"}
-    listing = await client.get(PRODUCTS_BASE, headers=bad_headers)
-    assert listing.status_code == 200
-    assert "stock_cantidad" not in listing.json()["items"][0]
+    expired_token = create_access_token(
+        subject=str(manager_id),
+        email="stock@example.com",
+        roles=["STOCK"],
+        expires_minutes=-5,
+    )
+    bad_headers_list = [
+        {"Authorization": "Bearer not-a-valid-token"},
+        {"Authorization": f"Bearer {expired_token}"},
+    ]
+    for bad_headers in bad_headers_list:
+        listing = await client.get(PRODUCTS_BASE, headers=bad_headers)
+        assert listing.status_code == 401
+        assert listing.headers.get("www-authenticate") == "Bearer"
 
-    detail = await client.get(f"{PRODUCTS_BASE}/{product['id']}", headers=bad_headers)
-    assert detail.status_code == 200
-    assert "stock_cantidad" not in detail.json()
+        detail = await client.get(f"{PRODUCTS_BASE}/{product['id']}", headers=bad_headers)
+        assert detail.status_code == 401
+        assert detail.headers.get("www-authenticate") == "Bearer"
+
+    # Without Authorization header, public access remains allowed.
+    anon_listing = await client.get(PRODUCTS_BASE)
+    assert anon_listing.status_code == 200
+    assert "stock_cantidad" not in anon_listing.json()["items"][0]
+
+    # Deactivated user sending valid token also receives 401.
+    async with UnitOfWork() as uow:
+        user = await uow.usuarios.get_by_id(manager_id)
+        await uow.usuarios.update(user, {"activo": False})
+    deactivated = await client.get(PRODUCTS_BASE, headers=headers)
+    assert deactivated.status_code == 401
+    assert deactivated.headers.get("www-authenticate") == "Bearer"
+
+
+@pytest.mark.asyncio
+async def test_gestion_productos_endpoints_enforce_rbac_and_expose_stock(client):
+    _, manager_headers = await seed_manager(email="stock-g@example.com", roles=("STOCK",))
+    _, admin_headers = await seed_manager(email="admin-g@example.com", roles=("ADMIN",))
+    _, client_headers = await seed_manager(email="client-g@example.com", roles=("CLIENT",))
+    _, pedidos_headers = await seed_manager(email="pedidos-g@example.com", roles=("PEDIDOS",))
+
+    visible = await create_producto(client, manager_headers, nombre="Milanesa", stock_cantidad=7)
+    hidden = await create_producto(client, manager_headers, nombre="Oculta", disponible=False, stock_cantidad=2)
+    deleted = await create_producto(client, manager_headers, nombre="Borrada", stock_cantidad=5)
+    assert (await client.delete(f"{PRODUCTS_BASE}/{deleted['id']}", headers=manager_headers)).status_code == 204
+
+    gestion_base = "/api/v1/gestion/productos"
+    assert (await client.get(gestion_base)).status_code == 401
+    assert (await client.get(f"{gestion_base}/{visible['id']}")).status_code == 401
+
+    for denied_headers in (client_headers, pedidos_headers):
+        assert (await client.get(gestion_base, headers=denied_headers)).status_code == 403
+        assert (await client.get(f"{gestion_base}/{visible['id']}", headers=denied_headers)).status_code == 403
+
+    for ok_headers in (manager_headers, admin_headers):
+        listing = await client.get(gestion_base, headers=ok_headers, params={"incluir_eliminados": "true"})
+        assert listing.status_code == 200
+        items_by_id = {item["id"]: item for item in listing.json()["items"]}
+        assert set(items_by_id) == {visible["id"], hidden["id"], deleted["id"]}
+        assert items_by_id[visible["id"]]["stock_cantidad"] == 7
+        assert items_by_id[hidden["id"]]["stock_cantidad"] == 2
+        assert items_by_id[deleted["id"]]["stock_cantidad"] == 5
+
+        detail = await client.get(
+            f"{gestion_base}/{deleted['id']}",
+            headers=ok_headers,
+            params={"incluir_eliminados": "true"},
+        )
+        assert detail.status_code == 200
+        assert detail.json()["stock_cantidad"] == 5
+        assert detail.json()["deleted_at"] is not None
 
 
 @pytest.mark.asyncio
@@ -695,29 +759,19 @@ async def test_replace_ingredients_rules_and_historical_soft_deleted(client):
     )
     assert duplicates.status_code == 400
 
-    # Soft-delete Leche while it remains associated with the product.
-    assert (await client.delete(f"{INGREDIENTS_BASE}/{leche['id']}", headers=headers)).status_code == 204
+    # Deleting Leche while associated with an active product is blocked with 409.
+    blocked_delete = await client.delete(f"{INGREDIENTS_BASE}/{leche['id']}", headers=headers)
+    assert blocked_delete.status_code == 409
+    assert blocked_delete.json()["type"] == "urn:foodstore:error:ingredient-in-use"
 
-    # Keep historical association plus active ingredients is allowed.
-    kept = await client.put(
-        f"{PRODUCTS_BASE}/{product['id']}/ingredientes",
-        headers=headers,
-        json={
-            "ingredientes": [
-                {"ingrediente_id": leche["id"], "es_removible": True},
-                {"ingrediente_id": huevo["id"], "es_removible": True},
-            ]
-        },
-    )
-    assert kept.status_code == 200
-    assert {item["id"] for item in kept.json()["ingredientes"]} == {leche["id"], huevo["id"]}
+    # Unassociated ingredient Sal can be soft-deleted and cannot be associated afterwards.
+    assert (await client.delete(f"{INGREDIENTS_BASE}/{sal['id']}", headers=headers)).status_code == 204
 
-    # A soft-deleted ingredient not previously associated is rejected for a new product.
     other = await create_producto(client, headers, nombre="Otro")
     rejected = await client.put(
         f"{PRODUCTS_BASE}/{other['id']}/ingredientes",
         headers=headers,
-        json={"ingredientes": [{"ingrediente_id": leche["id"], "es_removible": True}]},
+        json={"ingredientes": [{"ingrediente_id": sal["id"], "es_removible": True}]},
     )
     assert rejected.status_code == 400
     rejected_hint = await client.put(
@@ -729,6 +783,18 @@ async def test_replace_ingredients_rules_and_historical_soft_deleted(client):
 
     other_detail = await client.get(f"{PRODUCTS_BASE}/{other['id']}", headers=headers)
     assert other_detail.json()["ingredientes"] == []
+
+    # Defense in depth: if an ingredient is soft-deleted directly in DB, product detail hides it.
+    from app.core.uow import UnitOfWork
+
+    async with UnitOfWork() as uow:
+        leche_entity = await uow.ingredientes.get_by_id_active(leche["id"])
+        assert leche_entity is not None
+        await uow.ingredientes.soft_delete(leche_entity)
+
+    detail_after_direct_delete = await client.get(f"{PRODUCTS_BASE}/{product['id']}", headers=headers)
+    assert detail_after_direct_delete.status_code == 200
+    assert {item["id"] for item in detail_after_direct_delete.json()["ingredientes"]} == {huevo["id"]}
 
     missing_product = await client.put(
         f"{PRODUCTS_BASE}/999999/ingredientes", headers=headers, json={"ingredientes": []}
@@ -975,3 +1041,67 @@ async def test_admin_role_can_mutate(client):
     )
     assert updated.status_code == 200
     assert updated.json()["nombre"] == "Admin Updated"
+
+
+@pytest.mark.asyncio
+async def test_producto_preserves_ampersand_and_rejects_unsafe_imagen_url(client):
+    _, headers = await seed_manager()
+
+    bad = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(imagen_url="javascript:alert(1)"),
+    )
+    assert bad.status_code == 400
+
+    bad_data = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(imagen_url="data:image/svg+xml,<svg/>"),
+    )
+    assert bad_data.status_code == 400
+
+    ok = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(
+            nombre="Mac & Cheese",
+            descripcion="<b>Cremoso</b> & casero",
+            imagen_url="https://example.com/mac.png?w=800&q=80",
+        ),
+    )
+    assert ok.status_code == 201
+    body = ok.json()
+    assert body["nombre"] == "Mac & Cheese"
+    assert body["descripcion"] == "Cremoso & casero"
+    assert body["imagen_url"] == "https://example.com/mac.png?w=800&q=80"
+
+
+@pytest.mark.asyncio
+async def test_productos_edge_case_query_and_path_bounds_return_400(client):
+    _, headers = await seed_manager()
+
+    superscript = await client.get(PRODUCTS_BASE, params={"excluir_alergenos": "²"})
+    assert superscript.status_code == 400
+
+    overflow_allergen = await client.get(
+        PRODUCTS_BASE,
+        params={"excluir_alergenos": "9223372036854775808"},
+    )
+    assert overflow_allergen.status_code == 400
+
+    too_many_allergens = await client.get(
+        PRODUCTS_BASE,
+        params={"excluir_alergenos": ",".join(str(i) for i in range(1, 52))},
+    )
+    assert too_many_allergens.status_code == 400
+
+    big_id = await client.get(f"{PRODUCTS_BASE}/9223372036854775808")
+    assert big_id.status_code == 400
+
+    big_stock = await client.post(
+        PRODUCTS_BASE,
+        headers=headers,
+        json=product_payload(stock_cantidad=2_147_483_648),
+    )
+    assert big_stock.status_code == 400

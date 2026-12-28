@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import {
   ApiError,
   avanzarEstado,
@@ -186,7 +188,6 @@ function renderPage() {
 function signInWith(roles: Role[]) {
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id: 10, nombre: 'Gestor', email: 'gestor@example.com', roles },
   })
 }
@@ -224,14 +225,13 @@ describe('GestionPedidosPage', () => {
     expect(within(row as HTMLTableRowElement).getByText('Confirmado')).toBeInTheDocument()
     expect(within(row as HTMLTableRowElement).getByText('2')).toBeInTheDocument()
     expect(within(row as HTMLTableRowElement).getByText(price(2550))).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Ver detalle del pedido #15' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Ver detalle del pedido #16' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver detalle del pedido #15' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver detalle del pedido #16' })).toBeInTheDocument()
     expect(screen.getByText('Total: 12 pedidos')).toBeInTheDocument()
-    expect(mockedGetPedidos).toHaveBeenCalledWith({ skip: 0, limit: 10 })
+    expect(mockedGetPedidos).toHaveBeenCalledWith(
+      { skip: 0, limit: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
   })
 
   it('sends state, date range and search filters and trims the search term', async () => {
@@ -239,47 +239,59 @@ describe('GestionPedidosPage', () => {
     renderPage()
     await screen.findByText('Ada Lovelace')
 
-    await actor.selectOptions(screen.getByLabelText('Estado'), 'CONFIRMADO')
+    await chooseSelectOption(actor, screen.getByLabelText('Estado'), 'Confirmado')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'CONFIRMADO',
-      }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'CONFIRMADO',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } })
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'CONFIRMADO',
-        desde: '2026-12-01',
-      }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'CONFIRMADO',
+          desde: '2026-12-01',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-21' } })
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'CONFIRMADO',
-        desde: '2026-12-01',
-        hasta: '2026-12-21',
-      }),
-    )
-
-    await actor.type(screen.getByLabelText('Buscar pedido o cliente'), '  Ada  ')
-    await waitFor(
-      () =>
-        expect(mockedGetPedidos).toHaveBeenLastCalledWith({
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
           skip: 0,
           limit: 10,
           estado: 'CONFIRMADO',
           desde: '2026-12-01',
           hasta: '2026-12-21',
-          busqueda: 'Ada',
-        }),
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+
+    await actor.type(screen.getByLabelText('Buscar pedido o cliente'), '  Ada  ')
+    await waitFor(
+      () =>
+        expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+          {
+            skip: 0,
+            limit: 10,
+            estado: 'CONFIRMADO',
+            desde: '2026-12-01',
+            hasta: '2026-12-21',
+            busqueda: 'Ada',
+          },
+          { signal: expect.any(AbortSignal) },
+        ),
       { timeout: 2000 },
     )
   })
@@ -296,30 +308,45 @@ describe('GestionPedidosPage', () => {
 
     await actor.click(siguiente)
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     await waitFor(() => expect(screen.getByRole('button', { name: 'Anterior' })).toBeEnabled())
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
 
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
-    expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 })
+    expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+      { skip: 10, limit: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
 
     await actor.click(screen.getByRole('button', { name: 'Anterior' }))
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
-    await actor.selectOptions(screen.getByLabelText('Estado'), 'PENDIENTE')
+    await chooseSelectOption(actor, screen.getByLabelText('Estado'), 'Pendiente')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'PENDIENTE',
-      }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'PENDIENTE',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
@@ -378,7 +405,7 @@ describe('GestionPedidosPage', () => {
     await selectOrder15(actor)
 
     expect(screen.getByText('Cargando pedido...')).toBeInTheDocument()
-    expect(mockedGetPedido).toHaveBeenCalledWith(15)
+    expect(mockedGetPedido).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
 
     resolveDetail(confirmedDetail)
     expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
@@ -400,9 +427,7 @@ describe('GestionPedidosPage', () => {
     await selectOrder15(actor)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Recurso no encontrado')
-    expect(
-      screen.queryByRole('list', { name: 'Historial de estados' }),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Historial de estados' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Iniciar preparación' })).not.toBeInTheDocument()
   })
 
@@ -412,8 +437,8 @@ describe('GestionPedidosPage', () => {
 
     await selectOrder15(actor)
 
-    expect(mockedGetPedido).toHaveBeenCalledWith(15)
-    expect(mockedObtenerHistorial).toHaveBeenCalledWith(15)
+    expect(mockedGetPedido).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
+    expect(mockedObtenerHistorial).not.toHaveBeenCalled()
     expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
 
     const region = screen.getByRole('region', { name: 'Detalle del pedido seleccionado' })
@@ -421,7 +446,9 @@ describe('GestionPedidosPage', () => {
     expect(within(region).getByText('ada@example.com')).toBeInTheDocument()
     expect(within(region).getByText('Milanesa')).toBeInTheDocument()
     expect(within(region).getByText('Exclusiones: Cebolla')).toBeInTheDocument()
-    expect(within(region).getByText('Av. Siempre Viva 742, 2B, Springfield (1234)')).toBeInTheDocument()
+    expect(
+      within(region).getByText('Av. Siempre Viva 742, 2B, Springfield (1234)'),
+    ).toBeInTheDocument()
     expect(within(region).getByText('Efectivo')).toBeInTheDocument()
     expect(within(region).getByText('Notas: Tocar timbre')).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: 'Iniciar preparación' })).toBeInTheDocument()
@@ -435,24 +462,18 @@ describe('GestionPedidosPage', () => {
     expect(entries[1]).toHaveTextContent('Actor: SISTEMA')
   })
 
-  it('shows an error in the timeline when history fails while keeping the detail visible', async () => {
+  it('renders an empty timeline when the order detail has no history entries', async () => {
     const actor = userEvent.setup()
-    mockedObtenerHistorial.mockReset()
-    mockedObtenerHistorial.mockRejectedValue(
-      new ApiError({
-        status: 500,
-        type: 'urn:foodstore:error:internal',
-        title: 'Internal Server Error',
-      }),
-    )
+    mockedGetPedido.mockResolvedValue({ ...confirmedDetail, historial: [] })
     renderPage()
 
     await selectOrder15(actor)
 
     const region = screen.getByRole('region', { name: 'Detalle del pedido seleccionado' })
-    expect(await within(region).findByRole('alert')).toHaveTextContent(
-      'Error interno, intentá de nuevo más tarde',
-    )
+    expect(
+      await within(region).findByText('No hay cambios de estado registrados.'),
+    ).toBeInTheDocument()
+    expect(mockedObtenerHistorial).not.toHaveBeenCalled()
     expect(within(region).getByText('Milanesa')).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: 'Iniciar preparación' })).toBeInTheDocument()
   })
@@ -541,7 +562,7 @@ describe('GestionPedidosPage', () => {
 
     await waitFor(() => expect(mockedGetPedidos).toHaveBeenCalledTimes(2))
     expect(mockedGetPedido).toHaveBeenCalledTimes(2)
-    expect(mockedObtenerHistorial).toHaveBeenCalledTimes(2)
+    expect(mockedObtenerHistorial).not.toHaveBeenCalled()
   })
 
   it('shows the latest payment status in the management detail without a pay action', async () => {
@@ -561,10 +582,7 @@ describe('GestionPedidosPage', () => {
     expect(within(paymentSection).getByText('Rechazado')).toBeInTheDocument()
     expect(within(paymentSection).getByText('cc_rejected_other_reason')).toBeInTheDocument()
     expect(within(paymentSection).getByText(price(2550))).toBeInTheDocument()
-    expect(paymentSection.querySelector('time')).toHaveAttribute(
-      'dateTime',
-      '2026-12-21T12:01:00Z',
-    )
+    expect(paymentSection.querySelector('time')).toHaveAttribute('dateTime', '2026-12-21T12:01:00Z')
     expect(within(paymentSection).queryByRole('link')).not.toBeInTheDocument()
   })
 
@@ -594,5 +612,134 @@ describe('GestionPedidosPage', () => {
     const paymentSection = screen.getByRole('region', { name: 'Estado del pago' })
     expect(within(paymentSection).getByText('Todavía no hay intentos de pago.')).toBeInTheDocument()
     expect(within(paymentSection).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('offers manual confirmation for PENDIENTE EFECTIVO orders and hides it for MERCADOPAGO', async () => {
+    mockedGetPedido.mockResolvedValue({
+      ...confirmedDetail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    const actor = userEvent.setup()
+    const { unmount } = renderPage()
+
+    await selectOrder15(actor)
+    const region = await screen.findByRole('region', { name: 'Detalle del pedido seleccionado' })
+    expect(
+      await within(region).findByRole('button', { name: 'Confirmar pedido' }),
+    ).toBeInTheDocument()
+    unmount()
+
+    mockedGetPedido.mockResolvedValue({
+      ...confirmedDetail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'MERCADOPAGO',
+      pago: null,
+    })
+    renderPage()
+    await selectOrder15(actor)
+    const mpRegion = await screen.findByRole('region', { name: 'Detalle del pedido seleccionado' })
+    await within(mpRegion).findByRole('heading', { name: 'Pedido #15' })
+    expect(
+      within(mpRegion).queryByRole('button', { name: 'Confirmar pedido' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not fetch pedidos when desde is after hasta', async () => {
+    renderPage()
+    await screen.findByText('#15')
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-25' } })
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        expect.objectContaining({ desde: '2026-12-25' }),
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+    mockedGetPedidos.mockClear()
+
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-12-20' } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El rango de fechas no es válido.')
+    expect(mockedGetPedidos).not.toHaveBeenCalled()
+  })
+
+  it('syncs state underline tabs with the Estado select and resets skip to 0', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada Lovelace')
+
+    await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+
+    const tab = screen.getByRole('tab', { name: 'En preparación' })
+    await actor.click(tab)
+
+    expect(tab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Estado')).toHaveAttribute('data-value', 'EN_PREP')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'EN_PREP',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+  })
+
+  it('highlights the selected order row and closes the detail panel', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+
+    await selectOrder15(actor)
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+
+    const selectedRow = within(screen.getByRole('table')).getByText('Ada Lovelace').closest('tr')
+    expect(selectedRow).toHaveAttribute('data-selected', 'true')
+
+    await actor.click(screen.getByRole('button', { name: 'Cerrar detalle' }))
+    expect(
+      screen.queryByRole('region', { name: 'Detalle del pedido seleccionado' }),
+    ).not.toBeInTheDocument()
+    expect(selectedRow).not.toHaveAttribute('data-selected')
+  })
+
+  it('clears all active filters when clicking Limpiar filtros', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ada Lovelace')
+
+    await actor.click(screen.getByRole('tab', { name: 'Confirmado' }))
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-01' } })
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          estado: 'CONFIRMADO',
+          desde: '2026-12-01',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+
+    await actor.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    expect(screen.getByLabelText('Estado')).toHaveAttribute('data-value', '')
+    expect(screen.getByLabelText('Desde')).toHaveValue('')
+    expect(screen.getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10 },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
   })
 })

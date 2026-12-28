@@ -18,7 +18,7 @@ describe('Input', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription(/Formato inválido/)
-    expect(screen.getByText('Formato inválido')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Formato inválido')
     expect(screen.getByText('Usá tu correo corporativo')).toBeInTheDocument()
   })
 
@@ -46,5 +46,18 @@ describe('Input', () => {
     render(<Input ref={ref} label="Email" />)
 
     expect(ref.current).toBeInstanceOf(HTMLInputElement)
+  })
+
+  it('renders an endAdornment without breaking label association', () => {
+    render(
+      <Input
+        label="Contraseña"
+        type="password"
+        endAdornment={<button type="button">Mostrar</button>}
+      />,
+    )
+
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Mostrar' })).toBeInTheDocument()
   })
 })

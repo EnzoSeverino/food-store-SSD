@@ -54,6 +54,7 @@ import {
   type PedidoDetailResponse,
   type PagoResponse,
 } from '@/shared/api'
+import { resetMercadoPagoSdkInitForTests } from '@/features/payments'
 import { formatPrice } from '@/shared/lib'
 
 import { PagarPage } from './PagarPage'
@@ -69,7 +70,7 @@ function buildDetail(overrides: Partial<PedidoDetailResponse> = {}): PedidoDetai
   return {
     id: 15,
     estado_codigo: 'PENDIENTE',
-    forma_pago_codigo: 'MERCADOPAGO',
+    forma_pago_codigo: 'TARJETA',
     notas: null,
     direccion_snapshot: {
       direccion_id: 4,
@@ -137,6 +138,7 @@ function renderPage(path = '/pagar/15') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetMercadoPagoSdkInitForTests()
   envMocks.getMpPublicKey.mockReturnValue('TEST-public-key')
   sdkMocks.formData = {
     token: 'tok-1',
@@ -189,18 +191,39 @@ describe('PagarPage', () => {
   })
 
   it.each(['EFECTIVO', 'TRANSFERENCIA'])(
-    'shows a non-MercadoPago message and no brick for %s orders',
+    'shows a non-online message and no payment panel for %s orders',
     async (formaPago) => {
       mockedGetPedido.mockResolvedValue(buildDetail({ forma_pago_codigo: formaPago }))
 
       renderPage()
 
-      expect(
-        await screen.findByText(/no se paga con MercadoPago/),
-      ).toBeInTheDocument()
+      expect(await screen.findByText(/Este pedido no requiere pago online\./)).toBeInTheDocument()
       expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ir a MercadoPago' })).not.toBeInTheDocument()
     },
   )
+
+  it('renders CheckoutProPanel for MERCADOPAGO orders and keeps it open for checkout_pro_pending', async () => {
+    mockedGetPedido.mockResolvedValue(
+      buildDetail({
+        forma_pago_codigo: 'MERCADOPAGO',
+        pago: {
+          ...approvedPago,
+          mp_payment_id: null,
+          mp_status: 'pending',
+          mp_status_detail: 'checkout_pro_pending',
+        },
+      }),
+    )
+
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: 'MercadoPago Checkout Pro' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir a MercadoPago' })).toBeInTheDocument()
+    expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
+  })
 
   it('shows a loading state while fetching the order', () => {
     let resolveOrder: (value: PedidoDetailResponse) => void = () => undefined
@@ -245,4 +268,36 @@ describe('PagarPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('VITE_MERCADOPAGO_PUBLIC_KEY')
     expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
   })
+
+  it.each(['pending', 'in_process'] as const)(
+    'redirects to result page without mounting the brick when an attempt is %s',
+    async (status) => {
+      mockedGetPedido.mockResolvedValue(
+        buildDetail({
+          pago: { ...approvedPago, mp_status: status, mp_status_detail: 'waiting' },
+        }),
+      )
+
+      const router = renderPage()
+
+      expect(await screen.findByText('resultado page')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/pagar/15/resultado')
+      expect(screen.queryByTestId('card-payment-brick')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each(['rejected', 'cancelled'] as const)(
+    'mounts the brick for retry when the latest attempt is %s',
+    async (status) => {
+      mockedGetPedido.mockResolvedValue(
+        buildDetail({
+          pago: { ...approvedPago, mp_status: status, mp_status_detail: 'retry' },
+        }),
+      )
+
+      renderPage()
+
+      expect(await screen.findByTestId('card-payment-brick')).toBeInTheDocument()
+    },
+  )
 })

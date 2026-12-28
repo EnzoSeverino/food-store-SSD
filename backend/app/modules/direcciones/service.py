@@ -11,10 +11,6 @@ from app.shared.errors import ConflictError, InputValidationError, NotFoundError
 NOT_FOUND = "Address not found."
 
 
-def _repo(uow: UnitOfWork) -> DireccionRepository:
-    return DireccionRepository(uow.session)
-
-
 def _normalize_optional(value: str | None) -> str | None:
     if value is None:
         return None
@@ -57,13 +53,14 @@ async def _get_owned_or_404(repo: DireccionRepository, *, direccion_id: int, usu
 
 
 async def list_addresses(uow: UnitOfWork, *, usuario_id: int) -> list[dict]:
-    repo = _repo(uow)
+    repo = uow.direcciones
     addresses = await repo.list_for_user(usuario_id)
     return [_to_response(address) for address in addresses]
 
 
 async def create_address(uow: UnitOfWork, *, usuario_id: int, data: AddressCreateRequest) -> dict:
-    repo = _repo(uow)
+    repo = uow.direcciones
+    await repo.lock_user_addresses(usuario_id)
     payload = _normalize_payload(data)
     is_first = not await repo.has_any_for_user(usuario_id)
     entity = DireccionEntrega(**payload, usuario_id=usuario_id, es_principal=is_first)
@@ -83,7 +80,7 @@ async def update_address(
     direccion_id: int,
     data: AddressUpdateRequest,
 ) -> dict:
-    repo = _repo(uow)
+    repo = uow.direcciones
     address = await _get_owned_or_404(repo, direccion_id=direccion_id, usuario_id=usuario_id)
     payload = _normalize_payload(data)
     try:
@@ -94,28 +91,36 @@ async def update_address(
 
 
 async def delete_address(uow: UnitOfWork, *, usuario_id: int, direccion_id: int) -> None:
-    repo = _repo(uow)
+    repo = uow.direcciones
+    await repo.lock_user_addresses(usuario_id)
     address = await _get_owned_or_404(repo, direccion_id=direccion_id, usuario_id=usuario_id)
     was_principal = bool(address.es_principal)
-    if was_principal:
-        replacement = await repo.get_replacement_default(usuario_id, exclude_id=direccion_id)
-        address.es_principal = False
-        uow.session.add(address)
-        await uow.session.flush()
-        if replacement is not None:
-            replacement.es_principal = True
-            uow.session.add(replacement)
+    try:
+        if was_principal:
+            replacement = await repo.get_replacement_default(usuario_id, exclude_id=direccion_id)
+            address.es_principal = False
+            uow.session.add(address)
             await uow.session.flush()
-    await repo.hard_delete(address)
+            if replacement is not None:
+                replacement.es_principal = True
+                uow.session.add(replacement)
+                await uow.session.flush()
+        await repo.hard_delete(address)
+    except IntegrityError as exc:
+        raise ConflictError("Address could not be deleted due to a constraint conflict.") from exc
 
 
 async def set_principal_address(uow: UnitOfWork, *, usuario_id: int, direccion_id: int) -> dict:
-    repo = _repo(uow)
+    repo = uow.direcciones
+    await repo.lock_user_addresses(usuario_id)
     address = await _get_owned_or_404(repo, direccion_id=direccion_id, usuario_id=usuario_id)
     if not address.es_principal:
-        await repo.clear_principal_for_user(usuario_id, exclude_id=address.id)
-        address.es_principal = True
-        uow.session.add(address)
-        await uow.session.flush()
-        await uow.session.refresh(address)
+        try:
+            await repo.clear_principal_for_user(usuario_id, exclude_id=address.id)
+            address.es_principal = True
+            uow.session.add(address)
+            await uow.session.flush()
+            await uow.session.refresh(address)
+        except IntegrityError as exc:
+            raise ConflictError("Address could not be set as principal due to a constraint conflict.") from exc
     return _to_response(address)

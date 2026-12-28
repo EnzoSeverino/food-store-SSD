@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { logout as logoutRequest } from '@/shared/api'
+import { clearSessionState } from '@/shared/lib/session-cleanup'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
 export function useLogout() {
@@ -8,18 +9,16 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: async () => {
-      const store = useAuthStore.getState()
-      const refreshToken = store.refreshToken
+      const { accessToken } = useAuthStore.getState()
 
       try {
-        if (refreshToken) {
-          await logoutRequest({ refresh_token: refreshToken })
+        if (accessToken) {
+          await logoutRequest()
         }
       } finally {
-        // The local session and cached server data are cleared even if the
-        // request fails, so the next account never inherits them.
-        store.logout()
-        queryClient.clear()
+        // The local session, cached server data, checkout confirmation and
+        // drawers are cleared even if the request fails.
+        clearSessionState({ queryClient })
       }
     },
   })

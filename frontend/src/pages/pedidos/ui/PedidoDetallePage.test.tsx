@@ -1,15 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ApiError,
+  avanzarEstado,
   getPedido,
   type HistorialEstadoPedido,
   type PedidoDetailResponse,
 } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
+import { useAuthStore } from '@/shared/stores/auth-store'
 
 import { PedidoDetallePage } from './PedidoDetallePage'
 
@@ -18,6 +21,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
   return {
     ...actual,
     getPedido: vi.fn(),
+    avanzarEstado: vi.fn(),
   }
 })
 
@@ -26,6 +30,7 @@ function price(value: number): string {
 }
 
 const mockedGetPedido = vi.mocked(getPedido)
+const mockedAvanzarEstado = vi.mocked(avanzarEstado)
 
 const pendingEntry: HistorialEstadoPedido = {
   id: 1,
@@ -149,7 +154,7 @@ describe('PedidoDetallePage', () => {
     expect(screen.getByText(price(2550))).toBeInTheDocument()
     expect(screen.getByText('Notas: Tocar timbre')).toBeInTheDocument()
     expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument()
-    expect(mockedGetPedido).toHaveBeenCalledWith(15)
+    expect(mockedGetPedido).toHaveBeenCalledWith(15, { signal: expect.any(AbortSignal) })
 
     const timeline = screen.getByRole('list', { name: 'Historial de estados' })
     const entries = within(timeline).getAllByRole('listitem')
@@ -187,27 +192,28 @@ describe('PedidoDetallePage', () => {
   it.each([
     { status: 403, message: 'No tenés permisos para esta acción' },
     { status: 404, message: 'Recurso no encontrado' },
-  ])('shows an error alert with no order content for a $status response', async ({ status, message }) => {
-    mockedGetPedido.mockRejectedValue(
-      new ApiError({
-        status,
-        type: `urn:foodstore:error:${status}`,
-        title: 'Error',
-      }),
-    )
-    renderAt()
+  ])(
+    'shows an error alert with no order content for a $status response',
+    async ({ status, message }) => {
+      mockedGetPedido.mockRejectedValue(
+        new ApiError({
+          status,
+          type: `urn:foodstore:error:${status}`,
+          title: 'Error',
+        }),
+      )
+      renderAt()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message)
-    expect(screen.queryByRole('heading', { name: 'Pedido #15' })).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('list', { name: 'Historial de estados' }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText('Milanesa')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Volver a mis pedidos/ })).toHaveAttribute(
-      'href',
-      '/pedidos',
-    )
-  })
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(screen.queryByRole('heading', { name: 'Pedido #15' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Historial de estados' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Milanesa')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Volver a mis pedidos/ })).toHaveAttribute(
+        'href',
+        '/pedidos',
+      )
+    },
+  )
 
   it.each(['abc', '0', '-5', '1.5'])(
     'rejects the invalid order id %s without calling the API',
@@ -216,9 +222,7 @@ describe('PedidoDetallePage', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('El número de pedido no es válido.')
       expect(screen.queryByRole('heading', { name: /Pedido #/ })).not.toBeInTheDocument()
-      expect(
-        screen.queryByRole('list', { name: 'Historial de estados' }),
-      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Historial de estados' })).not.toBeInTheDocument()
       expect(screen.getByRole('link', { name: /Volver a mis pedidos/ })).toHaveAttribute(
         'href',
         '/pedidos',
@@ -293,5 +297,94 @@ describe('PedidoDetallePage', () => {
     await screen.findByRole('heading', { name: 'Pedido #15' })
     const section = screen.getByRole('region', { name: 'Estado del pago' })
     expect(within(section).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('allows the owning CLIENT to cancel a PENDIENTE order with a motive', async () => {
+    useAuthStore
+      .getState()
+      .login(
+        { accessToken: 'tok-1' },
+        { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['CLIENT'] },
+      )
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    mockedAvanzarEstado.mockResolvedValue({
+      id: 15,
+      estado_codigo: 'CANCELADO',
+      total: 2550,
+      created_at: detail.created_at,
+      updated_at: '2026-12-21T12:10:00Z',
+    })
+    const user = userEvent.setup()
+    renderAt()
+
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    await user.click(screen.getByRole('button', { name: 'Cancelar pedido' }))
+    await user.type(screen.getByLabelText('Motivo de cancelación'), 'Pedí por error')
+    await user.click(screen.getByRole('button', { name: 'Confirmar cancelación' }))
+
+    await waitFor(() =>
+      expect(mockedAvanzarEstado).toHaveBeenCalledWith(15, {
+        nuevo_estado: 'CANCELADO',
+        motivo: 'Pedí por error',
+      }),
+    )
+    useAuthStore.getState().logout()
+  })
+
+  it('hides cancel action for non-owners or non-PENDIENTE orders', async () => {
+    useAuthStore
+      .getState()
+      .login(
+        { accessToken: 'tok-2' },
+        { id: 99, nombre: 'Other', email: 'other@example.com', roles: ['CLIENT'] },
+      )
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'PENDIENTE',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    const { unmount } = renderAt()
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument()
+    unmount()
+
+    useAuthStore
+      .getState()
+      .login(
+        { accessToken: 'tok-1' },
+        { id: 7, nombre: 'Ada', email: 'ada@example.com', roles: ['CLIENT'] },
+      )
+    mockedGetPedido.mockResolvedValue({
+      ...detail,
+      estado_codigo: 'CONFIRMADO',
+      forma_pago_codigo: 'EFECTIVO',
+      pago: null,
+    })
+    renderAt()
+    await screen.findByRole('heading', { name: 'Pedido #15' })
+    expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument()
+    useAuthStore.getState().logout()
+  })
+
+  it('renders a visual progress bar for active orders and a cancelled alert for CANCELADO', async () => {
+    const { unmount } = renderAt()
+
+    expect(await screen.findByRole('heading', { name: 'Pedido #15' })).toBeInTheDocument()
+    const progress = screen.getByRole('list', { name: 'Progreso del pedido' })
+    expect(within(progress).getAllByRole('listitem')).toHaveLength(5)
+    expect(progress.querySelector('[aria-current="step"]')).not.toBeNull()
+    unmount()
+
+    mockedGetPedido.mockResolvedValue({ ...detail, estado_codigo: 'CANCELADO' })
+    renderAt()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este pedido fue cancelado.')
+    expect(screen.queryByRole('list', { name: 'Progreso del pedido' })).not.toBeInTheDocument()
   })
 })

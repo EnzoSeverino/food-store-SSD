@@ -13,7 +13,7 @@ export {
   normalizeAdminFieldName,
 } from './model/errors'
 export type { AdminUserErrorView } from './model/errors'
-export { ROLE_LABELS, ROLE_OPTIONS, formatRegistrationDate } from './model/format'
+export { ROLE_LABELS, ROLE_OPTIONS, formatRegistrationDate, sortRoles } from './model/format'
 export { RoleBadges } from './ui/RoleBadges'
 export type { RoleBadgesProps } from './ui/RoleBadges'
 export { UserStatusBadge } from './ui/UserStatusBadge'

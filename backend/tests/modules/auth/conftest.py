@@ -8,7 +8,6 @@ from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.main import create_app
 
-
 AUTH_BASE = "/api/v1/auth"
 
 

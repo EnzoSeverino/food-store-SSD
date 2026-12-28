@@ -48,11 +48,19 @@ The system SHALL allow an authenticated user with role `STOCK` or `ADMIN` to upd
 - **THEN** the system responds `404` with the standard error envelope
 
 ### Requirement: Ingredient soft delete
-The system SHALL soft-delete ingredients. Soft-deleted ingredients MUST be excluded from default list/get reads and MUST NOT be available for new product associations. Existing historical product associations MUST remain intact.
+The system SHALL soft-delete ingredients and MUST block deletion with `409 Conflict` (`type_slug = ingredient-in-use`) when the ingredient is associated with at least one active (non-deleted) product. Soft-deleted products MUST NOT block ingredient deletion. Soft-deleted ingredients MUST be excluded from default list/get reads, from product ingredient reads, and MUST NOT be available for new product associations. Existing historical order exclusion snapshots MUST remain resolvable.
 
-#### Scenario: Soft delete ingredient
-- **WHEN** an authorized user deletes an active ingredient
-- **THEN** the system marks it as deleted, responds with no content (or success), and it no longer appears in default ingredient listings
+#### Scenario: Soft delete unused ingredient
+- **WHEN** an authorized user deletes an active ingredient that is not associated with any active product
+- **THEN** the system marks it as deleted, responds `204`, and it no longer appears in default ingredient listings
+
+#### Scenario: Delete blocked by active associated products
+- **WHEN** an authorized user attempts to delete an active ingredient associated with at least one active product
+- **THEN** the system responds `409` with `type = urn:foodstore:error:ingredient-in-use` and leaves the ingredient active
+
+#### Scenario: Delete allowed when only soft-deleted products reference it
+- **WHEN** an authorized user deletes an active ingredient referenced only by soft-deleted products
+- **THEN** the system marks it as deleted and responds `204`
 
 #### Scenario: Delete missing ingredient
 - **WHEN** an authorized user attempts to delete an ingredient that does not exist or is already deleted

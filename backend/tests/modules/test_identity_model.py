@@ -1,6 +1,6 @@
-﻿import pytest
-from datetime import datetime, timedelta, timezone
+﻿from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -102,7 +102,7 @@ async def test_deleting_user_cascades_roles_and_refresh_tokens(db_session):
         RefreshToken(
             usuario_id=user_id,
             token_hash="h" * 64,
-            expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+            expires_at=datetime.now(UTC) + timedelta(days=1),
         )
     )
     await db_session.flush()

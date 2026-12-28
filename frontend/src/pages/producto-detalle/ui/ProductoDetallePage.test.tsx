@@ -51,10 +51,12 @@ function renderPage(path: string) {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 function normalizedText(element: HTMLElement): string {
@@ -75,6 +77,7 @@ describe('ProductoDetallePage', () => {
     expect(screen.getByText('Pizzas · Principal')).toBeInTheDocument()
     expect(screen.getByText('Mozzarella')).toBeInTheDocument()
     expect(screen.getByText('(alérgeno)')).toBeInTheDocument()
+    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
     expect(screen.getByText('Disponible')).toBeInTheDocument()
     expect(screen.queryByText(/stock_cantidad/i)).not.toBeInTheDocument()
     expect(
@@ -103,7 +106,7 @@ describe('ProductoDetallePage', () => {
     expect(items[0]).toMatchObject({
       productoId: 1,
       cantidad: 2,
-      personalizacion: { exclusiones: [11] },
+      personalizacion: { exclusiones: [11], exclusionesNombres: { 11: 'Tomate' } },
     })
   })
 
@@ -112,9 +115,7 @@ describe('ProductoDetallePage', () => {
     signInWith(['CLIENT'])
     renderPage('/productos/1')
 
-    expect(
-      await screen.findByRole('button', { name: 'Agregar al carrito' }),
-    ).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Agregar al carrito' })).toBeDisabled()
   })
 
   it('does not offer add to cart to anonymous users', async () => {
@@ -138,13 +139,17 @@ describe('ProductoDetallePage', () => {
     mockedGetProduct.mockRejectedValue(new Error('not found'))
     renderPage('/productos/1')
 
-    expect(await screen.findByRole('heading', { name: 'Producto no encontrado' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Producto no encontrado' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver al catálogo' })).toBeInTheDocument()
   })
 
   it('renders not found state for invalid id', async () => {
     renderPage('/productos/abc')
-    expect(await screen.findByRole('heading', { name: 'Producto no encontrado' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Producto no encontrado' }),
+    ).toBeInTheDocument()
     expect(mockedGetProduct).not.toHaveBeenCalled()
   })
 })

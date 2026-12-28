@@ -6,11 +6,9 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.usuarios.model import Usuario, UsuarioRol
+from app.shared.sql import escape_like_term
 
-
-def _escape_like_term(term: str) -> str:
-    """Escape LIKE wildcard characters so the search term is matched literally."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+_ADMIN_GUARD_ADVISORY_LOCK_KEY = 4_815_162_342
 
 
 class AdminUsuarioRepository:
@@ -33,7 +31,7 @@ class AdminUsuarioRepository:
             )
 
         if busqueda and busqueda.strip():
-            pattern = f"%{_escape_like_term(busqueda.strip())}%"
+            pattern = f"%{escape_like_term(busqueda.strip())}%"
             conditions.append(
                 or_(
                     Usuario.nombre.ilike(pattern, escape="\\"),
@@ -109,6 +107,9 @@ class AdminUsuarioRepository:
         await self.session.flush()
 
     async def get_active_admin_ids_for_update(self) -> list[int]:
+        await self.session.execute(
+            select(func.pg_advisory_xact_lock(_ADMIN_GUARD_ADVISORY_LOCK_KEY))
+        )
         stmt = (
             select(Usuario.id)
             .join(UsuarioRol, UsuarioRol.usuario_id == Usuario.id)
@@ -118,7 +119,7 @@ class AdminUsuarioRepository:
                 Usuario.deleted_at.is_(None),
             )
             .order_by(Usuario.id)
-            .with_for_update(of=Usuario)
+            .with_for_update()
         )
         result = await self.session.execute(stmt)
         return [row[0] for row in result.all()]

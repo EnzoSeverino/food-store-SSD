@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
   return {
@@ -14,14 +16,13 @@ vi.mock('@/shared/api', async (importOriginal) => {
   }
 })
 
-import { defaultDateRange } from '@/features/metrics-dashboard'
+import { defaultDateRange, metricDatePresetRange } from '@/features/metrics-dashboard'
 import {
   ApiError,
   getMetricasPedidosPorEstado,
   getMetricasProductosTop,
   getMetricasResumen,
   getMetricasVentas,
-  type MetricPedidosPorEstadoResponse,
   type MetricProductosTopResponse,
   type MetricResumen,
   type MetricVentasResponse,
@@ -44,7 +45,10 @@ const resumen: MetricResumen = {
   cantidad_pedidos: 2,
   usuarios_registrados: 3,
   pedidos_por_estado: [
-    { estado_codigo: 'PENDIENTE', cantidad: 1 },
+    { estado_codigo: 'PENDIENTE', cantidad: 2 },
+    { estado_codigo: 'CONFIRMADO', cantidad: 0 },
+    { estado_codigo: 'EN_PREP', cantidad: 0 },
+    { estado_codigo: 'EN_CAMINO', cantidad: 0 },
     { estado_codigo: 'ENTREGADO', cantidad: 1 },
   ],
   productos_top: [],
@@ -71,19 +75,6 @@ const ranking: MetricProductosTopResponse = {
   ],
 }
 
-const distribucion: MetricPedidosPorEstadoResponse = {
-  desde: '2026-01-01',
-  hasta: '2026-01-31',
-  total: 3,
-  items: [
-    { estado_codigo: 'PENDIENTE', cantidad: 2 },
-    { estado_codigo: 'CONFIRMADO', cantidad: 0 },
-    { estado_codigo: 'EN_PREP', cantidad: 0 },
-    { estado_codigo: 'EN_CAMINO', cantidad: 0 },
-    { estado_codigo: 'ENTREGADO', cantidad: 1 },
-  ],
-}
-
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: 0 } },
@@ -100,7 +91,7 @@ beforeEach(() => {
   mockedResumen.mockReset().mockResolvedValue(resumen)
   mockedVentas.mockReset().mockResolvedValue(ventas)
   mockedRanking.mockReset().mockResolvedValue(ranking)
-  mockedDistribucion.mockReset().mockResolvedValue(distribucion)
+  mockedDistribucion.mockReset()
 })
 
 describe('AdminMetricasPage', () => {
@@ -111,21 +102,27 @@ describe('AdminMetricasPage', () => {
     expect(screen.getByRole('heading', { name: 'Métricas' })).toBeInTheDocument()
     expect(screen.getByLabelText('Desde')).toHaveValue(expectedRange.desde)
     expect(screen.getByLabelText('Hasta')).toHaveValue(expectedRange.hasta)
-    expect(screen.getByLabelText('Granularidad')).toHaveValue('dia')
+    expect(screen.getByLabelText('Granularidad')).toHaveAttribute('data-value', 'dia')
 
-    await waitFor(() => expect(mockedResumen).toHaveBeenCalledWith(expectedRange))
-    expect(mockedVentas).toHaveBeenCalledWith({ ...expectedRange, granularidad: 'dia' })
-    expect(mockedRanking).toHaveBeenCalledWith({ ...expectedRange, top: 10 })
-    expect(mockedDistribucion).toHaveBeenCalledWith(expectedRange)
+    await waitFor(() =>
+      expect(mockedResumen).toHaveBeenCalledWith(expectedRange, {
+        signal: expect.any(AbortSignal),
+      }),
+    )
+    expect(mockedVentas).toHaveBeenCalledWith(
+      { ...expectedRange, granularidad: 'dia' },
+      { signal: expect.any(AbortSignal) },
+    )
+    expect(mockedRanking).toHaveBeenCalledWith(
+      { ...expectedRange, top: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
+    expect(mockedDistribucion).not.toHaveBeenCalled()
 
-    expect(
-      await screen.findByText(normalizeSpaces(formatPrice(599.5))),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(normalizeSpaces(formatPrice(599.5)))).toBeInTheDocument()
 
     const salesTable = screen.getByRole('table', { name: 'Ventas por período' })
-    const salesRow = within(salesTable)
-      .getByText('05/01/2026')
-      .closest('tr') as HTMLElement
+    const salesRow = within(salesTable).getByText('05/01/2026').closest('tr') as HTMLElement
     expect(within(salesRow).getByText(normalizeSpaces(formatPrice(150)))).toBeInTheDocument()
     expect(within(salesRow).getByText('2')).toBeInTheDocument()
 
@@ -135,13 +132,9 @@ describe('AdminMetricasPage', () => {
     expect(within(productRow).getByText(normalizeSpaces(formatPrice(450)))).toBeInTheDocument()
 
     const statusList = screen.getByRole('list', { name: 'Pedidos por estado' })
-    const pendienteItem = within(statusList)
-      .getByText('Pendiente')
-      .closest('li') as HTMLElement
+    const pendienteItem = within(statusList).getByText('Pendiente').closest('li') as HTMLElement
     expect(within(pendienteItem).getByText('2')).toBeInTheDocument()
-    const entregadoItem = within(statusList)
-      .getByText('Entregado')
-      .closest('li') as HTMLElement
+    const entregadoItem = within(statusList).getByText('Entregado').closest('li') as HTMLElement
     expect(within(entregadoItem).getByText('1')).toBeInTheDocument()
   })
 
@@ -161,34 +154,43 @@ describe('AdminMetricasPage', () => {
     })
 
     await waitFor(() =>
-      expect(mockedResumen).toHaveBeenLastCalledWith({
+      expect(mockedResumen).toHaveBeenLastCalledWith(
+        {
+          desde: '2026-01-01',
+          hasta: expectedRange.hasta,
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+    expect(mockedVentas).toHaveBeenLastCalledWith(
+      {
         desde: '2026-01-01',
         hasta: expectedRange.hasta,
-      }),
+        granularidad: 'dia',
+      },
+      { signal: expect.any(AbortSignal) },
     )
-    expect(mockedVentas).toHaveBeenLastCalledWith({
-      desde: '2026-01-01',
-      hasta: expectedRange.hasta,
-      granularidad: 'dia',
-    })
-    expect(mockedRanking).toHaveBeenLastCalledWith({
-      desde: '2026-01-01',
-      hasta: expectedRange.hasta,
-      top: 10,
-    })
-    expect(mockedDistribucion).toHaveBeenLastCalledWith({
-      desde: '2026-01-01',
-      hasta: expectedRange.hasta,
-    })
+    expect(mockedRanking).toHaveBeenLastCalledWith(
+      {
+        desde: '2026-01-01',
+        hasta: expectedRange.hasta,
+        top: 10,
+      },
+      { signal: expect.any(AbortSignal) },
+    )
+    expect(mockedDistribucion).not.toHaveBeenCalled()
 
-    await user.selectOptions(screen.getByLabelText('Granularidad'), 'semana')
+    await chooseSelectOption(user, screen.getByLabelText('Granularidad'), 'Semana')
 
     await waitFor(() =>
-      expect(mockedVentas).toHaveBeenLastCalledWith({
-        desde: '2026-01-01',
-        hasta: expectedRange.hasta,
-        granularidad: 'semana',
-      }),
+      expect(mockedVentas).toHaveBeenLastCalledWith(
+        {
+          desde: '2026-01-01',
+          hasta: expectedRange.hasta,
+          granularidad: 'semana',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
@@ -199,7 +201,7 @@ describe('AdminMetricasPage', () => {
     expect(mockedResumen).toHaveBeenCalledTimes(1)
     expect(mockedVentas).toHaveBeenCalledTimes(1)
     expect(mockedRanking).toHaveBeenCalledTimes(1)
-    expect(mockedDistribucion).toHaveBeenCalledTimes(1)
+    expect(mockedDistribucion).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText('Desde'), {
       target: { value: '2999-12-31' },
@@ -207,24 +209,19 @@ describe('AdminMetricasPage', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(INVALID_RANGE_MESSAGE)
-    expect(
-      screen.queryByText(normalizeSpaces(formatPrice(599.5))),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByText(normalizeSpaces(formatPrice(599.5)))).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
     expect(mockedResumen).toHaveBeenCalledTimes(1)
     expect(mockedVentas).toHaveBeenCalledTimes(1)
     expect(mockedRanking).toHaveBeenCalledTimes(1)
-    expect(mockedDistribucion).toHaveBeenCalledTimes(1)
+    expect(mockedDistribucion).not.toHaveBeenCalled()
   })
 
   it('shows a loading status while metric queries are pending', () => {
     mockedResumen.mockImplementation(() => new Promise<MetricResumen>(() => {}))
     mockedVentas.mockImplementation(() => new Promise<MetricVentasResponse>(() => {}))
     mockedRanking.mockImplementation(() => new Promise<MetricProductosTopResponse>(() => {}))
-    mockedDistribucion.mockImplementation(
-      () => new Promise<MetricPedidosPorEstadoResponse>(() => {}),
-    )
     renderPage()
 
     expect(screen.getByRole('status')).toHaveTextContent('Cargando métricas...')
@@ -253,14 +250,10 @@ describe('AdminMetricasPage', () => {
       total_ventas: 0,
       cantidad_pedidos: 0,
       usuarios_registrados: 0,
+      pedidos_por_estado: resumen.pedidos_por_estado.map((item) => ({ ...item, cantidad: 0 })),
     })
     mockedVentas.mockResolvedValue({ ...ventas, puntos: [] })
     mockedRanking.mockResolvedValue({ ...ranking, items: [] })
-    mockedDistribucion.mockResolvedValue({
-      ...distribucion,
-      total: 0,
-      items: distribucion.items.map((item) => ({ ...item, cantidad: 0 })),
-    })
     renderPage()
 
     expect(
@@ -269,10 +262,57 @@ describe('AdminMetricasPage', () => {
     expect(
       screen.getByText('No hay productos vendidos en el período seleccionado.'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('No hay pedidos para el período seleccionado.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No hay pedidos para el período seleccionado.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Pedidos por estado' })).not.toBeInTheDocument()
+  })
+
+  it('renders pending orders KPI card when resumen includes pending fields', async () => {
+    mockedResumen.mockResolvedValue({
+      ...resumen,
+      pendientes_cantidad: 4,
+      pendientes_monto: 750.25,
+    })
+    renderPage()
+
+    expect(await screen.findByText('Pedidos pendientes')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+    expect(screen.getByText(normalizeSpaces(formatPrice(750.25)))).toBeInTheDocument()
+  })
+
+  it('highlights the default 30d preset and switches ranges via preset buttons', async () => {
+    const expected7d = metricDatePresetRange('7d')
+    const expectedMonth = metricDatePresetRange('month')
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByText(normalizeSpaces(formatPrice(599.5)))
+    const btn7d = screen.getByRole('button', { name: 'Últimos 7 días' })
+    const btn30d = screen.getByRole('button', { name: 'Últimos 30 días' })
+    const btnMonth = screen.getByRole('button', { name: 'Mes actual' })
+
+    expect(btn30d).toHaveAttribute('aria-pressed', 'true')
+    expect(btn7d).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(btn7d)
+    expect(btn7d).toHaveAttribute('aria-pressed', 'true')
+    expect(btn30d).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('Desde')).toHaveValue(expected7d.desde)
+    expect(screen.getByLabelText('Hasta')).toHaveValue(expected7d.hasta)
+    await waitFor(() =>
+      expect(mockedResumen).toHaveBeenLastCalledWith(expected7d, {
+        signal: expect.any(AbortSignal),
+      }),
+    )
+
+    await user.click(btnMonth)
+    expect(btnMonth).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Desde')).toHaveValue(expectedMonth.desde)
+    expect(screen.getByLabelText('Hasta')).toHaveValue(expectedMonth.hasta)
+    await waitFor(() =>
+      expect(mockedResumen).toHaveBeenLastCalledWith(expectedMonth, {
+        signal: expect.any(AbortSignal),
+      }),
+    )
   })
 })

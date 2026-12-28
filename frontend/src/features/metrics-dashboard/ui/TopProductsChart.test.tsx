@@ -16,9 +16,7 @@ describe('TopProductsChart', () => {
   it('exposes product names, quantities and revenues in an accessible table', () => {
     render(<TopProductsChart items={items} />)
 
-    expect(
-      screen.getByRole('heading', { name: 'Productos más vendidos' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Productos más vendidos' })).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Ranking de productos' })
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(3)

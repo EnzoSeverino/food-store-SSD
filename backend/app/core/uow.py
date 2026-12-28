@@ -6,21 +6,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session_factory
 from app.modules.admin.repository import AdminUsuarioRepository
-from app.modules.categorias.model import Categoria
+from app.modules.categorias.repository import CategoriaRepository
 from app.modules.configuracion.repository import ConfiguracionRepository
-from app.modules.direcciones.model import DireccionEntrega
 from app.modules.direcciones.repository import DireccionRepository
-from app.modules.ingredientes.model import Ingrediente
+from app.modules.ingredientes.repository import IngredienteRepository
 from app.modules.metricas.repository import MetricasRepository
 from app.modules.pagos.model import FormaPago
-from app.modules.pagos.repository import PagoRepository
+from app.modules.pagos.repository import PagoRepository, WebhookEventRepository
 from app.modules.pedidos.model import EstadoPedido
 from app.modules.pedidos.repository import (
     DetallePedidoRepository,
     HistorialEstadoPedidoRepository,
     PedidoRepository,
 )
-from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente
+from app.modules.productos.model import ProductoCategoria, ProductoIngrediente
 from app.modules.productos.repository import ProductoRepository
 from app.modules.refreshtokens.model import RefreshToken
 from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
@@ -28,8 +27,9 @@ from app.shared.repositories.base import BaseRepository
 
 
 class UnitOfWork:
-    def __init__(self, session_factory=None):
+    def __init__(self, session_factory=None, *, readonly: bool = False):
         self._session_factory = session_factory or get_async_session_factory()
+        self._readonly = readonly
         self.session: AsyncSession | None = None
         self.usuarios: BaseRepository[Usuario]
         self.admin_usuarios: AdminUsuarioRepository
@@ -38,8 +38,8 @@ class UnitOfWork:
         self.refresh_tokens: BaseRepository[RefreshToken]
         self.estados_pedido: BaseRepository[EstadoPedido]
         self.formas_pago: BaseRepository[FormaPago]
-        self.categorias: BaseRepository[Categoria]
-        self.ingredientes: BaseRepository[Ingrediente]
+        self.categorias: CategoriaRepository
+        self.ingredientes: IngredienteRepository
         self.productos: ProductoRepository
         self.producto_categorias: BaseRepository[ProductoCategoria]
         self.producto_ingredientes: BaseRepository[ProductoIngrediente]
@@ -48,6 +48,7 @@ class UnitOfWork:
         self.detalles_pedido: DetallePedidoRepository
         self.historial_estados_pedido: HistorialEstadoPedidoRepository
         self.pagos: PagoRepository
+        self.webhook_events: WebhookEventRepository
         self.metricas: MetricasRepository
         self.configuracion: ConfiguracionRepository
 
@@ -60,8 +61,8 @@ class UnitOfWork:
         self.refresh_tokens = BaseRepository(self.session, RefreshToken)
         self.estados_pedido = BaseRepository(self.session, EstadoPedido)
         self.formas_pago = BaseRepository(self.session, FormaPago)
-        self.categorias = BaseRepository(self.session, Categoria)
-        self.ingredientes = BaseRepository(self.session, Ingrediente)
+        self.categorias = CategoriaRepository(self.session)
+        self.ingredientes = IngredienteRepository(self.session)
         self.productos = ProductoRepository(self.session)
         self.producto_categorias = BaseRepository(self.session, ProductoCategoria)
         self.producto_ingredientes = BaseRepository(self.session, ProductoIngrediente)
@@ -70,6 +71,7 @@ class UnitOfWork:
         self.detalles_pedido = DetallePedidoRepository(self.session)
         self.historial_estados_pedido = HistorialEstadoPedidoRepository(self.session)
         self.pagos = PagoRepository(self.session)
+        self.webhook_events = WebhookEventRepository(self.session)
         self.metricas = MetricasRepository(self.session)
         self.configuracion = ConfiguracionRepository(self.session)
         return self
@@ -77,9 +79,13 @@ class UnitOfWork:
     async def __aexit__(self, exc_type, exc, tb) -> None:
         assert self.session is not None
         try:
-            if exc_type is None:
+            if exc_type is None and not self._readonly:
                 await self.session.commit()
             else:
+                if exc_type is None and self._readonly:
+                    # Detach read-only objects before rollback so attributes loaded
+                    # during the query remain readable after the session closes.
+                    self.session.expunge_all()
                 await self.session.rollback()
         finally:
             await self.session.close()
@@ -88,6 +94,8 @@ class UnitOfWork:
     async def commit(self) -> None:
         if self.session is None:
             raise RuntimeError("UnitOfWork session is not active")
+        if self._readonly:
+            raise RuntimeError("Cannot commit a read-only UnitOfWork")
         await self.session.commit()
 
     async def rollback(self) -> None:

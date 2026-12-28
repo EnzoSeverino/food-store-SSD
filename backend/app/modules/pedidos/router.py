@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from app.core.uow import UnitOfWork
 from app.modules.pedidos.schemas import (
@@ -27,6 +27,7 @@ from app.modules.pedidos.service import (
 )
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import require_role
+from app.shared.schemas import INT64_MAX
 
 router = APIRouter(prefix="/pedidos", tags=["pedidos"])
 
@@ -39,9 +40,10 @@ async def get_pedidos(
     desde: date | None = Query(default=None),
     hasta: date | None = Query(default=None),
     busqueda: str | None = Query(default=None, max_length=100),
+    solo_propios: bool = Query(default=False),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> PedidoListResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await listar_pedidos(
             uow,
             actor=current_user,
@@ -51,6 +53,7 @@ async def get_pedidos(
             desde=desde,
             hasta=hasta,
             busqueda=busqueda,
+            solo_propios=solo_propios,
         )
 
 
@@ -68,32 +71,32 @@ async def post_validar_pedido(
     body: ValidarPedidoRequest,
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "ADMIN"])),
 ) -> ValidacionPedidoResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await validar_pedido(uow, body.items)
 
 
 @router.get("/{pedido_id}", response_model=PedidoDetailResponse)
 async def get_pedido(
-    pedido_id: int,
+    pedido_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> PedidoDetailResponse:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_pedido(uow, pedido_id, current_user)
 
 
 @router.get("/{pedido_id}/historial", response_model=list[HistorialRead])
 async def get_pedido_historial(
-    pedido_id: int,
+    pedido_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> list[HistorialRead]:
-    async with UnitOfWork() as uow:
+    async with UnitOfWork(readonly=True) as uow:
         return await obtener_historial(uow, pedido_id, current_user)
 
 
 @router.patch("/{pedido_id}/estado", response_model=PedidoEstadoResponse)
 async def patch_pedido_estado(
-    pedido_id: int,
     body: AvanzarEstadoRequest,
+    pedido_id: int = Path(gt=0, le=INT64_MAX),
     current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
 ) -> PedidoEstadoResponse:
     async with UnitOfWork() as uow:

@@ -1,4 +1,9 @@
-export { CONFIG_CATALOG, configDescription, configInputAttributes, configLabel } from './model/config-catalog'
+export {
+  CONFIG_CATALOG,
+  configDescription,
+  configInputAttributes,
+  configLabel,
+} from './model/config-catalog'
 export type { ConfigCatalogEntry, ConfigInputAttributes } from './model/config-catalog'
 export {
   DECIMAL_ERROR_MESSAGE,
@@ -17,6 +22,12 @@ export {
   formatAuditTimestamp,
   formatConfigAudit,
 } from './model/format'
-export { CONFIGURACION_QUERY_KEY, useConfiguracion, useUpdateConfiguracion } from './model/use-configuracion'
+export {
+  CONFIGURACION_QUERY_KEY,
+  PUBLIC_CONFIGURACION_QUERY_KEY,
+  useConfiguracion,
+  usePublicConfiguracion,
+  useUpdateConfiguracion,
+} from './model/use-configuracion'
 export { ConfigField } from './ui/ConfigField'
 export type { ConfigFieldProps } from './ui/ConfigField'

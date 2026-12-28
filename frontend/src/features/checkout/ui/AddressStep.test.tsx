@@ -1,15 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { AddressStep } from './AddressStep'
-
-const useAddressesMock = vi.fn()
-
-vi.mock('@/features/addresses', () => ({
-  useAddresses: () => useAddressesMock(),
-}))
 
 const addresses = [
   {
@@ -35,15 +29,16 @@ const addresses = [
 function renderStep(props: Partial<React.ComponentProps<typeof AddressStep>> = {}) {
   return render(
     <MemoryRouter>
-      <AddressStep selectedId={null} onSelect={vi.fn()} onContinue={vi.fn()} {...props} />
+      <AddressStep
+        addresses={addresses}
+        selectedId={null}
+        onSelect={vi.fn()}
+        onContinue={vi.fn()}
+        {...props}
+      />
     </MemoryRouter>,
   )
 }
-
-beforeEach(() => {
-  vi.clearAllMocks()
-  useAddressesMock.mockReturnValue({ data: addresses, isLoading: false, isError: false })
-})
 
 describe('AddressStep', () => {
   it('renders the user addresses and preselects the default one', async () => {
@@ -54,7 +49,12 @@ describe('AddressStep', () => {
 
     rerender(
       <MemoryRouter>
-        <AddressStep selectedId={2} onSelect={onSelect} onContinue={vi.fn()} />
+        <AddressStep
+          addresses={addresses}
+          selectedId={2}
+          onSelect={onSelect}
+          onContinue={vi.fn()}
+        />
       </MemoryRouter>,
     )
 
@@ -80,8 +80,7 @@ describe('AddressStep', () => {
   })
 
   it('blocks continuing when there are no saved addresses and links to manage them', () => {
-    useAddressesMock.mockReturnValue({ data: [], isLoading: false, isError: false })
-    renderStep()
+    renderStep({ addresses: [] })
 
     expect(screen.getByText('No tenés direcciones guardadas.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ir a mis direcciones' })).toHaveAttribute(
@@ -92,14 +91,19 @@ describe('AddressStep', () => {
   })
 
   it('shows loading and error states', () => {
-    useAddressesMock.mockReturnValue({ data: undefined, isLoading: true, isError: false })
-    const { rerender } = renderStep()
+    const { rerender } = renderStep({ addresses: [], isLoading: true })
     expect(screen.getByText('Cargando direcciones...')).toBeInTheDocument()
 
-    useAddressesMock.mockReturnValue({ data: undefined, isLoading: false, isError: true })
     rerender(
       <MemoryRouter>
-        <AddressStep selectedId={null} onSelect={vi.fn()} onContinue={vi.fn()} />
+        <AddressStep
+          addresses={[]}
+          isLoading={false}
+          isError
+          selectedId={null}
+          onSelect={vi.fn()}
+          onContinue={vi.fn()}
+        />
       </MemoryRouter>,
     )
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar las direcciones')

@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { formatOrderDate } from '@/features/order-visibility'
 import { ApiError, getPedidos, type PedidoListResponse } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
@@ -81,9 +83,7 @@ describe('PedidosPage', () => {
       within(row as HTMLTableRowElement).getByText(formatOrderDate('2026-12-21T12:00:00Z')),
     ).toBeInTheDocument()
     expect(within(row as HTMLTableRowElement).getByText('2')).toBeInTheDocument()
-    expect(
-      within(row as HTMLTableRowElement).getByText(price(2550)),
-    ).toBeInTheDocument()
+    expect(within(row as HTMLTableRowElement).getByText(price(2550))).toBeInTheDocument()
     expect(screen.getByText('Total: 12 pedidos')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Pedido #16' })).toHaveAttribute('href', '/pedidos/16')
   })
@@ -94,30 +94,86 @@ describe('PedidosPage', () => {
     renderPage()
 
     await screen.findByRole('link', { name: 'Pedido #15' })
-    expect(mockedGetPedidos).toHaveBeenCalledWith({ skip: 0, limit: 10 })
+    expect(mockedGetPedidos).toHaveBeenCalledWith(
+      { skip: 0, limit: 10, solo_propios: true },
+      { signal: expect.any(AbortSignal) },
+    )
 
     const select = screen.getByLabelText('Estado')
-    expect(select).toHaveValue('')
-    expect(screen.getByRole('option', { name: 'Todos' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'En preparación' })).toBeInTheDocument()
+    expect(select).toHaveAttribute('data-value', '')
+    await actor.click(select)
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'Todos' })).toBeInTheDocument()
+    expect(within(listbox).getByRole('option', { name: 'En preparación' })).toBeInTheDocument()
+    await actor.keyboard('{Escape}')
 
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10, solo_propios: true },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
-    await actor.selectOptions(select, 'CONFIRMADO')
+    await chooseSelectOption(actor, select, 'Confirmado')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({
-        skip: 0,
-        limit: 10,
-        estado: 'CONFIRMADO',
-      }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          solo_propios: true,
+          estado: 'CONFIRMADO',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
 
-    await actor.selectOptions(select, '')
+    await chooseSelectOption(actor, select, 'Todos')
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10, solo_propios: true },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+  })
+
+  it('syncs underline state tabs with the estado select', async () => {
+    const actor = userEvent.setup()
+    renderPage()
+
+    await screen.findByRole('link', { name: 'Pedido #15' })
+
+    const todosTab = screen.getByRole('tab', { name: 'Todos' })
+    const confirmadoTab = screen.getByRole('tab', { name: 'Confirmado' })
+    const select = screen.getByLabelText('Estado')
+
+    expect(todosTab).toHaveAttribute('aria-selected', 'true')
+    expect(confirmadoTab).toHaveAttribute('aria-selected', 'false')
+
+    await actor.click(confirmadoTab)
+
+    expect(confirmadoTab).toHaveAttribute('aria-selected', 'true')
+    expect(select).toHaveAttribute('data-value', 'CONFIRMADO')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        {
+          skip: 0,
+          limit: 10,
+          solo_propios: true,
+          estado: 'CONFIRMADO',
+        },
+        { signal: expect.any(AbortSignal) },
+      ),
+    )
+
+    await actor.click(todosTab)
+    expect(todosTab).toHaveAttribute('aria-selected', 'true')
+    expect(select).toHaveAttribute('data-value', '')
+    await waitFor(() =>
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10, solo_propios: true },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
   })
 
@@ -133,14 +189,20 @@ describe('PedidosPage', () => {
 
     await actor.click(siguiente)
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 10, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 10, limit: 10, solo_propios: true },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     await waitFor(() => expect(screen.getByRole('button', { name: 'Anterior' })).toBeEnabled())
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
 
     await actor.click(screen.getByRole('button', { name: 'Anterior' }))
     await waitFor(() =>
-      expect(mockedGetPedidos).toHaveBeenLastCalledWith({ skip: 0, limit: 10 }),
+      expect(mockedGetPedidos).toHaveBeenLastCalledWith(
+        { skip: 0, limit: 10, solo_propios: true },
+        { signal: expect.any(AbortSignal) },
+      ),
     )
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
   })

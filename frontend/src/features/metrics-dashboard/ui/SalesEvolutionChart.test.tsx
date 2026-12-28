@@ -16,9 +16,7 @@ describe('SalesEvolutionChart', () => {
   it('exposes every period amount and order count in an accessible table', () => {
     render(<SalesEvolutionChart puntos={puntos} />)
 
-    expect(
-      screen.getByRole('heading', { name: 'Evolución de ventas' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Evolución de ventas' })).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Ventas por período' })
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(3)
@@ -43,9 +41,7 @@ describe('SalesEvolutionChart', () => {
   it('shows an explicit empty state when there are no sales periods', () => {
     const { container } = render(<SalesEvolutionChart puntos={[]} />)
 
-    expect(
-      screen.getByText('No hay ventas para el período seleccionado.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No hay ventas para el período seleccionado.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(container.querySelector('svg')).not.toBeInTheDocument()
   })

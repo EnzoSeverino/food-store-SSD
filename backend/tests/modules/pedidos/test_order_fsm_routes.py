@@ -235,15 +235,12 @@ async def test_patch_estado_invalid_or_terminal_transition_returns_409(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("role", ["PEDIDOS", "ADMIN", "CLIENT"])
-async def test_patch_estado_manual_confirmation_returns_409(client, role):
+@pytest.mark.parametrize("role", ["PEDIDOS", "ADMIN"])
+async def test_patch_estado_manual_confirmation_mercadopago_returns_409(client, role):
     await seed_catalogs()
-    owner_email, owner_id = await _seed_user("CLIENT", prefix="owner")
-    if role == "CLIENT":
-        email, user_id = owner_email, owner_id
-    else:
-        email, user_id = await _seed_user(role, prefix="actor")
-    pedido = await create_order(owner_id)
+    _, owner_id = await _seed_user("CLIENT", prefix="owner")
+    email, user_id = await _seed_user(role, prefix="actor")
+    pedido = await create_order(owner_id, forma_pago_codigo="MERCADOPAGO")
     before = await _state_snapshot(pedido.id)
 
     response = await client.patch(
@@ -254,6 +251,76 @@ async def test_patch_estado_manual_confirmation_returns_409(client, role):
 
     assert response.status_code == 409
     assert response.json()["type"] == "urn:foodstore:error:conflict"
+    assert await _state_snapshot(pedido.id) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("forma_pago", ["EFECTIVO", "TRANSFERENCIA"])
+@pytest.mark.parametrize("role", ["PEDIDOS", "ADMIN"])
+async def test_patch_estado_manual_confirmation_non_mercadopago_allowed_for_managers(
+    client, forma_pago, role
+):
+    await seed_catalogs()
+    _, owner_id = await _seed_user("CLIENT", prefix="owner")
+    email, user_id = await _seed_user(role, prefix="actor")
+    product = await create_product("Milanesa", precio="100.00", stock=10)
+    pedido = await create_order(owner_id, items=((product.id, 3),), forma_pago_codigo=forma_pago)
+
+    response = await client.patch(
+        _estado_url(pedido.id),
+        headers=auth_headers(user_id, email, roles=(role,)),
+        json={"nuevo_estado": "CONFIRMADO"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["estado_codigo"] == "CONFIRMADO"
+    async with UnitOfWork() as uow:
+        stored_product = await uow.productos.get_by_id(product.id)
+        history = await uow.historial_estados_pedido.list_by_pedido(pedido.id)
+    assert stored_product.stock_cantidad == 7
+    assert history[-1].estado_nuevo == "CONFIRMADO"
+    assert history[-1].usuario_id == user_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("forma_pago", ["EFECTIVO", "TRANSFERENCIA", "MERCADOPAGO"])
+async def test_patch_estado_client_cannot_confirm_own_order(client, forma_pago):
+    await seed_catalogs()
+    owner_email, owner_id = await _seed_user("CLIENT", prefix="owner")
+    pedido = await create_order(owner_id, forma_pago_codigo=forma_pago)
+    before = await _state_snapshot(pedido.id)
+
+    response = await client.patch(
+        _estado_url(pedido.id),
+        headers=auth_headers(owner_id, owner_email, roles=("CLIENT",)),
+        json={"nuevo_estado": "CONFIRMADO"},
+    )
+
+    expected = 409 if forma_pago == "MERCADOPAGO" else 403
+    assert response.status_code == expected
+    assert await _state_snapshot(pedido.id) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("estado_actual", ["PENDIENTE", "CONFIRMADO", "EN_PREP", "ENTREGADO", "CANCELADO"])
+async def test_patch_estado_foreign_client_always_gets_403_without_state_oracle(client, estado_actual):
+    await seed_catalogs()
+    _, owner_id = await _seed_user("CLIENT", prefix="owner")
+    other_email, other_id = await _seed_user("CLIENT", prefix="other")
+    pedido = await create_order(owner_id, estado=estado_actual)
+    before = await _state_snapshot(pedido.id)
+
+    response = await client.patch(
+        _estado_url(pedido.id),
+        headers=auth_headers(other_id, other_email, roles=("CLIENT",)),
+        json={"nuevo_estado": "ENTREGADO"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["type"] == "urn:foodstore:error:forbidden"
+    detail = response.json()["detail"]
+    for state_name in ("PENDIENTE", "CONFIRMADO", "EN_PREP", "EN_CAMINO", "ENTREGADO", "CANCELADO"):
+        assert state_name not in detail
     assert await _state_snapshot(pedido.id) == before
 
 

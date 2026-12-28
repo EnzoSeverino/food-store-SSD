@@ -20,6 +20,12 @@ Las rutas `/`, `/login`, `/register` y la página 404 SHALL renderizarse sin ses
 - **WHEN** un visitante sin sesión abre `/login` o `/register`
 - **THEN** la página correspondiente se renderiza y no se redirige
 
+#### Scenario: Usuario autenticado redirigido desde login o registro
+
+- **GIVEN** un usuario ya autenticado
+- **WHEN** navega manualmente a `/login` o `/register`
+- **THEN** es redirigido automáticamente al home correspondiente a sus roles (o al destino interno válido en `location.state.from`) sin mostrar los formularios de autenticación
+
 #### Scenario: Ruta inexistente anónima
 
 - **WHEN** un visitante sin sesión abre una ruta inexistente

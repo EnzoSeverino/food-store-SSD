@@ -121,4 +121,24 @@ describe('Modal', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('constrains height with scroll and supports size="lg"', () => {
+    const { rerender } = render(
+      <Modal isOpen onClose={vi.fn()} title="Modal largo">
+        <p>Contenido</p>
+      </Modal>,
+    )
+
+    const defaultDialog = screen.getByRole('dialog', { name: 'Modal largo' })
+    expect(defaultDialog.className).toContain('max-h-[90vh]')
+    expect(defaultDialog.className).toContain('overflow-y-auto')
+    expect(defaultDialog.className).toContain('max-w-md')
+
+    rerender(
+      <Modal isOpen onClose={vi.fn()} title="Modal largo" size="lg">
+        <p>Contenido</p>
+      </Modal>,
+    )
+    expect(screen.getByRole('dialog', { name: 'Modal largo' }).className).toContain('max-w-2xl')
+  })
 })

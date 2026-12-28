@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { PagoResponse, PagoStatus } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
@@ -32,16 +33,10 @@ const payablePedido = {
   forma_pago_codigo: 'MERCADOPAGO',
 }
 
-function renderSection(
-  props: Partial<React.ComponentProps<typeof PaymentStatusSection>> = {},
-) {
+function renderSection(props: Partial<React.ComponentProps<typeof PaymentStatusSection>> = {}) {
   return render(
     <MemoryRouter>
-      <PaymentStatusSection
-        pedido={payablePedido}
-        pago={null}
-        {...props}
-      />
+      <PaymentStatusSection pedido={payablePedido} pago={null} {...props} />
     </MemoryRouter>,
   )
 }
@@ -51,10 +46,7 @@ describe('PaymentStatusSection', () => {
     renderSection()
 
     expect(screen.getByText('Todavía no hay intentos de pago.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Pagar ahora' })).toHaveAttribute(
-      'href',
-      '/pagar/15',
-    )
+    expect(screen.getByRole('link', { name: 'Pagar ahora' })).toHaveAttribute('href', '/pagar/15')
   })
 
   it.each(['rejected', 'cancelled'] as const)(
@@ -64,7 +56,9 @@ describe('PaymentStatusSection', () => {
         pago: buildPago(status, { mp_status_detail: 'cc_rejected_detail' }),
       })
 
-      expect(screen.getByText(status === 'rejected' ? 'Rechazado' : 'Cancelado')).toBeInTheDocument()
+      expect(
+        screen.getByText(status === 'rejected' ? 'Rechazado' : 'Cancelado'),
+      ).toBeInTheDocument()
       expect(screen.getByText('cc_rejected_detail')).toBeInTheDocument()
       expect(screen.getByText(price(2550))).toBeInTheDocument()
       const time = document.querySelector('time')
@@ -90,7 +84,9 @@ describe('PaymentStatusSection', () => {
     (status) => {
       renderSection({ pago: buildPago(status) })
 
-      expect(screen.getByText(status === 'pending' ? 'Pendiente' : 'En proceso')).toBeInTheDocument()
+      expect(
+        screen.getByText(status === 'pending' ? 'Pendiente' : 'En proceso'),
+      ).toBeInTheDocument()
       expect(screen.queryByRole('link')).not.toBeInTheDocument()
     },
   )
@@ -114,5 +110,38 @@ describe('PaymentStatusSection', () => {
     renderSection({ showAction: false, pago: null })
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('shows "Actualizar estado" for active pending payments when onSync is provided', async () => {
+    const actor = userEvent.setup()
+    const onSync = vi.fn()
+    renderSection({
+      pago: buildPago('pending', { mp_payment_id: null, mp_status_detail: 'checkout_pro_pending' }),
+      onSync,
+    })
+
+    const button = screen.getByRole('button', { name: 'Actualizar estado' })
+    await actor.click(button)
+    expect(onSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows "Actualizar estado" even when showAction is false (management view)', () => {
+    renderSection({
+      showAction: false,
+      pago: buildPago('pending', { mp_payment_id: null, mp_status_detail: 'checkout_pro_pending' }),
+      onSync: vi.fn(),
+    })
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actualizar estado' })).toBeInTheDocument()
+  })
+
+  it('hides "Actualizar estado" for terminal payment statuses', () => {
+    renderSection({
+      pago: buildPago('approved', { mp_status_detail: 'accredited' }),
+      onSync: vi.fn(),
+    })
+
+    expect(screen.queryByRole('button', { name: 'Actualizar estado' })).not.toBeInTheDocument()
   })
 })

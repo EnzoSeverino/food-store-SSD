@@ -1,18 +1,23 @@
+import type { QueryClient } from '@tanstack/react-query'
+
+import { queryClient as defaultQueryClient } from '@/app/providers/query-client'
 import {
   refresh as refreshSession,
   setErrorHandler,
   setUnauthorizedHandler,
   toastError,
-  type RefreshPayload,
   type TokenResponse,
   type UnauthorizedHandler,
 } from '@/shared/api'
 import { createSessionRefreshHandler } from '@/shared/api/session-refresh'
+import { clearSessionState } from '@/shared/lib/session-cleanup'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
 export interface SessionHandlerOptions {
-  /** Injectable for tests; defaults to the real `/auth/refresh` call. */
-  refresh?: (payload: RefreshPayload) => Promise<TokenResponse>
+  /** Injectable for tests; defaults to the real cookie-based `/auth/refresh` call. */
+  refresh?: () => Promise<TokenResponse>
+  /** Injectable for tests; defaults to the application query client. */
+  queryClient?: QueryClient
   /** Runs after the local session is cleared. Defaults to a hard redirect. */
   onSessionExpired?: () => void
 }
@@ -27,7 +32,8 @@ function redirectToLogin(): void {
  * not matter: any request made by the app already has the handler installed.
  */
 export function installSessionHandlers(options: SessionHandlerOptions = {}): UnauthorizedHandler {
-  const refresh = options.refresh ?? refreshSession
+  const refresh = options.refresh ?? (() => refreshSession())
+  const queryClient = options.queryClient ?? defaultQueryClient
   const onSessionExpired = options.onSessionExpired ?? redirectToLogin
 
   const handler = createSessionRefreshHandler({
@@ -35,16 +41,19 @@ export function installSessionHandlers(options: SessionHandlerOptions = {}): Una
     getSession: () => {
       const state = useAuthStore.getState()
 
-      return { accessToken: state.accessToken, refreshToken: state.refreshToken }
+      return {
+        accessToken: state.accessToken,
+        sessionGeneration: state.sessionGeneration,
+      }
     },
-    updateTokens: (tokens) => useAuthStore.getState().updateTokens(tokens),
+    updateAccessToken: (accessToken) => useAuthStore.getState().updateTokens({ accessToken }),
     expire: () => {
-      useAuthStore.getState().logout()
+      clearSessionState({ queryClient })
       onSessionExpired()
     },
   })
 
-  setUnauthorizedHandler(handler)
+  setUnauthorizedHandler(handler, handler.onRetryUnauthorized)
   setErrorHandler(toastError)
 
   return handler

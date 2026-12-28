@@ -1,35 +1,67 @@
-import type { AuthTokens } from '@/shared/stores/auth-store'
+import axios from 'axios'
 
-import type { UnauthorizedHandler } from './client'
+import type { RetryableConfig, UnauthorizedHandler } from './client'
+import { isApiError, type ApiError } from './problems'
 
 export interface SessionSnapshot {
   accessToken: string | null
-  refreshToken: string | null
+  sessionGeneration: number
 }
 
 export interface SessionRefreshDeps {
-  refresh: (payload: { refresh_token: string }) => Promise<{
-    access_token: string
-    refresh_token: string
-  }>
+  refresh: () => Promise<{ access_token: string }>
   getSession: () => SessionSnapshot
-  updateTokens: (tokens: AuthTokens) => void
+  updateAccessToken: (accessToken: string) => void
   expire: () => void | Promise<void>
+}
+
+export type SessionRefreshHandler = UnauthorizedHandler & {
+  onRetryUnauthorized: (error: ApiError, config: RetryableConfig) => Promise<void>
+}
+
+function bearerTokenFrom(config: RetryableConfig): string | null {
+  const raw =
+    typeof config.headers?.get === 'function'
+      ? config.headers.get('Authorization')
+      : (config.headers as Record<string, unknown> | undefined)?.Authorization
+
+  if (typeof raw !== 'string') {
+    return null
+  }
+
+  return raw.startsWith('Bearer ') ? raw.slice('Bearer '.length) : null
+}
+
+function errorStatusOf(error: unknown): number | null {
+  if (isApiError(error)) {
+    return error.status
+  }
+
+  if (axios.isAxiosError(error)) {
+    return error.response?.status ?? 0
+  }
+
+  return null
+}
+
+function isAuthRejection(error: unknown): boolean {
+  const status = errorStatusOf(error)
+  return status === 401 || status === 403
 }
 
 /**
  * Builds the `setUnauthorizedHandler` coordinator: a single refresh per burst,
- * every concurrent request waits for it, and only the refresh starter can end
- * the session. Tokens are stored only when the refresh token that started the
- * renewal is still the current one (logout or account switch wins).
+ * never replays across sessions or after logout, skips redundant refreshes when
+ * another request already rotated the token, and only expires the session on
+ * explicit 401/403 refresh rejections (preserving the session on network/5xx).
  */
 export function createSessionRefreshHandler({
   refresh,
   getSession,
-  updateTokens,
+  updateAccessToken,
   expire,
-}: SessionRefreshDeps): UnauthorizedHandler {
-  let pending: Promise<boolean> | null = null
+}: SessionRefreshDeps): SessionRefreshHandler {
+  let pending: { generation: number; promise: Promise<boolean> } | null = null
   let expiring: Promise<boolean> | null = null
 
   function expireOnce(): Promise<boolean> {
@@ -48,40 +80,85 @@ export function createSessionRefreshHandler({
     return expiring
   }
 
-  function renew(refreshToken: string): Promise<boolean> {
-    if (pending) {
-      return pending
+  function renew(startedGeneration: number): Promise<boolean> {
+    if (pending && pending.generation === startedGeneration) {
+      return pending.promise
     }
 
-    pending = (async () => {
+    let promise!: Promise<boolean>
+    promise = (async () => {
       try {
-        const tokens = await refresh({ refresh_token: refreshToken })
+        const tokens = await refresh()
+        const current = getSession()
 
-        if (getSession().refreshToken === refreshToken) {
-          updateTokens({
-            accessToken: tokens.access_token,
-            refreshToken: tokens.refresh_token,
-          })
+        if (current.sessionGeneration !== startedGeneration || current.accessToken === null) {
+          return false
         }
 
+        updateAccessToken(tokens.access_token)
         return true
-      } catch {
-        return expireOnce()
+      } catch (error) {
+        const current = getSession()
+
+        if (current.sessionGeneration !== startedGeneration) {
+          return false
+        }
+
+        if (isAuthRejection(error)) {
+          return expireOnce()
+        }
+
+        return false
       } finally {
-        pending = null
+        if (pending?.promise === promise) {
+          pending = null
+        }
       }
     })()
 
-    return pending
+    pending = { generation: startedGeneration, promise }
+
+    return promise
   }
 
-  return async () => {
-    const { refreshToken } = getSession()
+  const handler = (async (_error: ApiError, config: RetryableConfig) => {
+    const current = getSession()
 
-    if (!refreshToken) {
+    if (
+      config._sessionGeneration !== undefined &&
+      config._sessionGeneration !== current.sessionGeneration
+    ) {
+      return false
+    }
+
+    const failedToken = bearerTokenFrom(config)
+
+    if (!current.accessToken) {
+      if (failedToken) {
+        return false
+      }
       return expireOnce()
     }
 
-    return renew(refreshToken)
+    if (failedToken && current.accessToken !== failedToken) {
+      return true
+    }
+
+    return renew(current.sessionGeneration)
+  }) as SessionRefreshHandler
+
+  handler.onRetryUnauthorized = async (_error: ApiError, config: RetryableConfig) => {
+    const current = getSession()
+
+    if (
+      config._sessionGeneration !== undefined &&
+      config._sessionGeneration !== current.sessionGeneration
+    ) {
+      return
+    }
+
+    await expireOnce()
   }
+
+  return handler
 }

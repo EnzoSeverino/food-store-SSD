@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from sqlalchemy import select
+
 from app.core.uow import UnitOfWork
 from app.modules.configuracion.catalog import (
     CONFIG_CATALOG,
@@ -13,8 +15,10 @@ from app.modules.configuracion.schemas import (
     ActualizarConfiguracionRequest,
     ConfiguracionItemRead,
     ConfiguracionListResponse,
+    ConfiguracionPublicaResponse,
 )
 from app.modules.pedidos.schemas import money
+from app.modules.usuarios.model import Usuario
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import InputValidationError
 
@@ -31,13 +35,6 @@ def _effective_value(clave: str, row: Configuracion | None) -> str:
         return default
 
 
-async def _resolve_actor_name(uow: UnitOfWork, usuario_id: int) -> str:
-    user = await uow.usuarios.get_by_id(usuario_id, incluir_eliminados=True)
-    if user is None:
-        return f"Usuario {usuario_id}"
-    return f"{user.nombre} {user.apellido}".strip() or user.email
-
-
 async def _build_items(
     uow: UnitOfWork,
     rows_by_clave: dict[str, Configuracion],
@@ -50,8 +47,15 @@ async def _build_items(
         }
     )
     actor_names: dict[int, str] = {}
-    for actor_id in actor_ids:
-        actor_names[actor_id] = await _resolve_actor_name(uow, actor_id)
+    if actor_ids:
+        result = await uow.session.execute(select(Usuario).where(Usuario.id.in_(actor_ids)))
+        users_by_id = {user.id: user for user in result.scalars().all()}
+        for actor_id in actor_ids:
+            user = users_by_id.get(actor_id)
+            if user is None:
+                actor_names[actor_id] = f"Usuario {actor_id}"
+            else:
+                actor_names[actor_id] = f"{user.nombre} {user.apellido}".strip() or user.email
 
     items: list[ConfiguracionItemRead] = []
     for clave, entry in CONFIG_CATALOG.items():
@@ -87,9 +91,29 @@ def _rows_by_clave(rows: list[Configuracion]) -> dict[str, Configuracion]:
     return {row.clave: row for row in rows if row.clave in CONFIG_CATALOG}
 
 
+def _current_stored_or_default(clave: str, row: Configuracion | None) -> str:
+    if row is None:
+        return CONFIG_CATALOG[clave].default
+    return row.valor
+
+
 async def listar_configuracion(uow: UnitOfWork) -> ConfiguracionListResponse:
     rows = await uow.configuracion.list_all()
     return ConfiguracionListResponse(items=await _build_items(uow, _rows_by_clave(rows)))
+
+
+async def obtener_configuracion_publica(uow: UnitOfWork) -> ConfiguracionPublicaResponse:
+    rows_by_clave = _rows_by_clave(await uow.configuracion.list_all())
+    values = {
+        clave: _effective_value(clave, rows_by_clave.get(clave))
+        for clave in CONFIG_CATALOG
+    }
+    return ConfiguracionPublicaResponse(
+        costo_envio=money(Decimal(values["costo_envio"])),
+        horario_atencion=values["horario_atencion"],
+        mensaje_sistema=values["mensaje_sistema"],
+        zona_entrega=values["zona_entrega"],
+    )
 
 
 async def actualizar_configuracion(
@@ -133,12 +157,12 @@ async def actualizar_configuracion(
     cambios = {
         clave: valor
         for clave, valor in validos.items()
-        if valor != _effective_value(clave, existing.get(clave))
+        if valor != _current_stored_or_default(clave, existing.get(clave))
     }
 
     if cambios:
-        await uow.configuracion.apply_changes(cambios, actor_id=actor.id)
-        existing = _rows_by_clave(await uow.configuracion.list_all())
+        updated_rows = await uow.configuracion.apply_changes(cambios, actor_id=actor.id)
+        existing.update(updated_rows)
 
     return ConfiguracionListResponse(items=await _build_items(uow, existing))
 

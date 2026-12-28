@@ -9,7 +9,6 @@ from app.core.rate_limit import limiter
 from app.core.security import create_access_token
 from app.main import create_app
 
-
 ADMIN_BASE = "/api/v1/admin/usuarios"
 
 

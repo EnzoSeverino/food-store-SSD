@@ -56,3 +56,50 @@ async def test_retry_after_falls_back_to_a_positive_integer():
 
     assert response.status_code == 429
     assert int(response.headers["Retry-After"]) > 0
+
+
+def _fake_request(peer: str, xff: str | None = None):
+    headers = {"x-forwarded-for": xff} if xff is not None else {}
+    return SimpleNamespace(
+        client=SimpleNamespace(host=peer),
+        headers=headers,
+        url=SimpleNamespace(path="/api/v1/auth/login"),
+    )
+
+
+def test_get_client_ip_ignores_xff_when_no_trusted_proxies(monkeypatch):
+    from app.core.config import get_settings
+    from app.core.rate_limit import get_client_ip
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/db")
+    monkeypatch.setenv("SECRET_KEY", "x" * 64)
+    monkeypatch.setenv("TRUSTED_PROXIES", "")
+    get_settings.cache_clear()
+
+    assert get_client_ip(_fake_request("10.0.0.2", "1.2.3.4")) == "10.0.0.2"
+
+
+def test_get_client_ip_ignores_xff_from_untrusted_peer(monkeypatch):
+    from app.core.config import get_settings
+    from app.core.rate_limit import get_client_ip
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/db")
+    monkeypatch.setenv("SECRET_KEY", "x" * 64)
+    monkeypatch.setenv("TRUSTED_PROXIES", "10.0.0.0/8")
+    get_settings.cache_clear()
+
+    assert get_client_ip(_fake_request("203.0.113.5", "1.2.3.4")) == "203.0.113.5"
+
+
+def test_get_client_ip_walks_xff_right_to_left_from_trusted_proxy(monkeypatch):
+    from app.core.config import get_settings
+    from app.core.rate_limit import get_client_ip
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5432/db")
+    monkeypatch.setenv("SECRET_KEY", "x" * 64)
+    monkeypatch.setenv("TRUSTED_PROXIES", "10.0.0.0/8")
+    get_settings.cache_clear()
+
+    # Client spoofed 9.9.9.9, real client is 198.51.100.7, inner proxy is 10.0.0.5
+    req = _fake_request("10.0.0.2", "9.9.9.9, 198.51.100.7, 10.0.0.5")
+    assert get_client_ip(req) == "198.51.100.7"

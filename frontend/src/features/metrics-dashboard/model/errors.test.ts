@@ -4,7 +4,10 @@ import { ApiError, NETWORK_ERROR_TYPE } from '@/shared/api'
 
 import { UNEXPECTED_METRIC_ERROR, mapMetricError } from './errors'
 
-function apiError(status: number, overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {}) {
+function apiError(
+  status: number,
+  overrides: Partial<ConstructorParameters<typeof ApiError>[0]> = {},
+) {
   return new ApiError({
     status,
     type: `urn:foodstore:error:test-${status}`,

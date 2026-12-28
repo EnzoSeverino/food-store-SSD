@@ -1,16 +1,14 @@
 import { useForm } from '@tanstack/react-form'
 import { useEffect, useState } from 'react'
 
-import { Button, Input } from '@/shared/ui'
+import { firstError, validateEmail, validatePassword } from '@/shared/lib'
+import { Alert, Button, Input } from '@/shared/ui'
 
 import { mapAuthError } from '../model/errors'
-import { validateEmail, validatePassword } from '../model/validation'
-import { firstError } from './field-error'
+import type { LoginValues } from '../model/types'
+import { PasswordInput } from './PasswordInput'
 
-export interface LoginValues {
-  email: string
-  password: string
-}
+export type { LoginValues }
 
 export interface LoginFormProps {
   onSubmit: (values: LoginValues) => void | Promise<void>
@@ -50,14 +48,7 @@ export function LoginForm({ onSubmit, error, isSubmitting = false }: LoginFormPr
         void form.handleSubmit()
       }}
     >
-      {formError ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <Alert variant="error">{formError}</Alert> : null}
 
       <form.Field
         name="email"
@@ -71,6 +62,8 @@ export function LoginForm({ onSubmit, error, isSubmitting = false }: LoginFormPr
             type="email"
             name={field.name}
             autoComplete="email"
+            placeholder="nombre@ejemplo.com"
+            className="h-11"
             value={field.state.value}
             onChange={(event) => field.handleChange(event.target.value)}
             onBlur={field.handleBlur}
@@ -86,11 +79,12 @@ export function LoginForm({ onSubmit, error, isSubmitting = false }: LoginFormPr
         }}
       >
         {(field) => (
-          <Input
+          <PasswordInput
             label="Contraseña"
-            type="password"
             name={field.name}
             autoComplete="current-password"
+            placeholder="Ingresá tu contraseña"
+            className="h-11"
             value={field.state.value}
             onChange={(event) => field.handleChange(event.target.value)}
             onBlur={field.handleBlur}
@@ -101,7 +95,12 @@ export function LoginForm({ onSubmit, error, isSubmitting = false }: LoginFormPr
 
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(submitting) => (
-          <Button type="submit" loading={isSubmitting || submitting}>
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-2 w-full"
+            loading={isSubmitting || submitting}
+          >
             Iniciar sesión
           </Button>
         )}

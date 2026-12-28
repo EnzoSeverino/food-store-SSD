@@ -1,36 +1,47 @@
-﻿import { createBrowserRouter, type RouteObject } from 'react-router-dom'
+﻿import { lazy } from 'react'
+import { createBrowserRouter, type RouteObject } from 'react-router-dom'
 
 import { RequireAuth } from '@/app/guards/require-auth'
 import { RequireRole } from '@/app/guards/require-role'
+import { AuthRouteLayout } from '@/app/layouts/auth-layout'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
+import { RouteErrorFallback } from '@/app/providers/error-boundary'
 import { AdminConfiguracionPage } from '@/pages/admin-configuracion'
-import { AdminMetricasPage } from '@/pages/admin-metricas'
 import { AdminUsuariosPage } from '@/pages/admin-usuarios'
 import { CarritoPage } from '@/pages/carrito'
 import { CategoriasPage } from '@/pages/categorias'
-import { CheckoutPage } from '@/pages/checkout'
 import { DireccionesPage } from '@/pages/direcciones'
 import { GestionPedidosPage } from '@/pages/gestion-pedidos'
 import { GestionProductosPage } from '@/pages/gestion-productos'
 import { GestionStockPage } from '@/pages/gestion-stock'
-import { IngredientesPage } from '@/pages/ingredientes'
 import { HomePage } from '@/pages/home'
+import { IngredientesPage } from '@/pages/ingredientes'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
-import { PagoResultadoPage, PagarPage } from '@/pages/pagar'
 import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
 import { PerfilPage } from '@/pages/perfil'
-import { PlaceholderPage } from '@/pages/placeholder'
 import { ProductoDetallePage } from '@/pages/producto-detalle'
 import { RegisterPage } from '@/pages/register'
 import { NAV_GROUPS, type NavItem } from '@/shared/config/navigation'
 
+const CheckoutPage = lazy(() =>
+  import('@/pages/checkout').then((m) => ({ default: m.CheckoutPage })),
+)
+const PagarPage = lazy(() => import('@/pages/pagar').then((m) => ({ default: m.PagarPage })))
+const PagoResultadoPage = lazy(() =>
+  import('@/pages/pagar').then((m) => ({ default: m.PagoResultadoPage })),
+)
+const AdminMetricasPage = lazy(() =>
+  import('@/pages/admin-metricas').then((m) => ({ default: m.AdminMetricasPage })),
+)
+
 /**
- * `/perfil` and `/direcciones` are reachable by any authenticated user. The menu
- * shows them for CLIENT/ADMIN, but the route stays auth-only to avoid blocking a
- * legitimate authenticated user and to match the ownership model.
+ * `/perfil` and `/direcciones` are reachable by any authenticated user. `/perfil`
+ * is exposed uniformly via UserMenu for all roles; `/direcciones` stays in the
+ * CLIENT/ADMIN navigation group.
  */
 const AUTHENTICATED_ONLY_PATHS = new Set(['/perfil', '/direcciones'])
+const PUBLIC_NAV_PATHS = new Set(['/'])
 
 function routeElement(item: NavItem): RouteObject['element'] {
   if (item.path === '/carrito') {
@@ -64,12 +75,7 @@ function routeElement(item: NavItem): RouteObject['element'] {
     return <AdminConfiguracionPage />
   }
 
-  return (
-    <PlaceholderPage
-      title={item.label}
-      description={`La sección ${item.label} llega con su feature.`}
-    />
-  )
+  throw new Error(`Unhandled navigation route path: ${item.path}`)
 }
 
 function managedRoute(item: NavItem): RouteObject {
@@ -83,7 +89,7 @@ function roleRouteGroups(): RouteObject[] {
   const groups = new Map<string, { roles: NavItem['roles']; routes: RouteObject[] }>()
 
   for (const item of NAV_GROUPS.flatMap((group) => group.items)) {
-    if (AUTHENTICATED_ONLY_PATHS.has(item.path)) {
+    if (AUTHENTICATED_ONLY_PATHS.has(item.path) || PUBLIC_NAV_PATHS.has(item.path)) {
       continue
     }
 
@@ -102,12 +108,19 @@ function roleRouteGroups(): RouteObject[] {
 
 export const routes: RouteObject[] = [
   {
+    element: <AuthRouteLayout />,
+    errorElement: <RouteErrorFallback />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+    ],
+  },
+  {
     element: <AppShellLayout />,
+    errorElement: <RouteErrorFallback />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/productos/:id', element: <ProductoDetallePage /> },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
       {
         element: <RequireAuth />,
         children: [

@@ -1,4 +1,5 @@
-﻿import { isApiError } from '@/shared/api'
+﻿import { errorMessageFor, isApiError } from '@/shared/api'
+import { normalizeFieldName } from '@/shared/lib'
 
 export interface IngredientErrorView {
   form: string | null
@@ -7,24 +8,57 @@ export interface IngredientErrorView {
 
 export const UNEXPECTED_INGREDIENT_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
 
-const LOCATION_PREFIXES = ['body.', 'query.', 'path.', 'header.', 'cookie.'] as const
+const INGREDIENT_ERROR_BY_TYPE: Record<string, IngredientErrorView> = {
+  'urn:foodstore:error:ingredient-in-use': {
+    form: 'No se puede eliminar el ingrediente porque está asociado a productos activos. Quitalo de esos productos primero.',
+    field: null,
+  },
+  'urn:foodstore:error:duplicate-ingredient': {
+    form: 'Ya existe un ingrediente con ese nombre.',
+    field: null,
+  },
+  'urn:foodstore:error:ingredient-not-found': {
+    form: 'El ingrediente no existe o ya fue eliminado.',
+    field: null,
+  },
+  'urn:foodstore:error:ingredient-name-required': {
+    form: null,
+    field: 'El nombre del ingrediente es obligatorio.',
+  },
+  'urn:foodstore:error:ingredient-name-too-long': {
+    form: null,
+    field: 'El nombre del ingrediente no puede superar los 100 caracteres.',
+  },
+}
 
-function normalizeFieldName(field: string): string {
-  for (const prefix of LOCATION_PREFIXES) {
-    if (field.startsWith(prefix)) return field.slice(prefix.length)
-  }
-  return field
+const INGREDIENT_ERROR_BY_DETAIL: Record<string, IngredientErrorView> = {
+  'An ingredient with this name already exists.':
+    INGREDIENT_ERROR_BY_TYPE['urn:foodstore:error:duplicate-ingredient'],
+  'Ingredient has active associated products; remove it from those products first.':
+    INGREDIENT_ERROR_BY_TYPE['urn:foodstore:error:ingredient-in-use'],
 }
 
 export function mapIngredientError(error: unknown): IngredientErrorView {
   if (!error) return { form: null, field: null }
   if (!isApiError(error)) return { form: UNEXPECTED_INGREDIENT_MESSAGE, field: null }
 
+  const byType = INGREDIENT_ERROR_BY_TYPE[error.type]
+  if (byType) return byType
+
+  if (error.detail) {
+    const byDetail = INGREDIENT_ERROR_BY_DETAIL[error.detail]
+    if (byDetail) return byDetail
+  }
+
   const nombreError = error.errors.find((e) => normalizeFieldName(e.field) === 'nombre')
   if (nombreError) return { form: null, field: nombreError.message }
 
   if (error.status === 409) {
     return { form: error.detail ?? 'Ya existe un ingrediente con ese nombre.', field: null }
+  }
+
+  if (error.status === 403 || error.status === 404 || error.status >= 500 || error.status === 0) {
+    return { form: errorMessageFor(error).message, field: null }
   }
 
   return { form: error.detail ?? error.title ?? UNEXPECTED_INGREDIENT_MESSAGE, field: null }

@@ -1,8 +1,5 @@
-import {
-  errorMessageFor,
-  toApiError,
-  type ActualizarConfiguracionPayload,
-} from '@/shared/api'
+import { errorMessageFor, toApiError, type ActualizarConfiguracionPayload } from '@/shared/api'
+import { normalizeFieldName } from '@/shared/lib'
 
 export interface ConfigErrorView {
   form: string | null
@@ -30,7 +27,7 @@ export function mapConfigError(
   const formMessages: string[] = []
 
   for (const fieldError of apiError.errors) {
-    const match = ITEM_FIELD_PATTERN.exec(fieldError.field)
+    const match = ITEM_FIELD_PATTERN.exec(normalizeFieldName(fieldError.field))
 
     if (!match) {
       continue

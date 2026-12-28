@@ -17,6 +17,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+
 from app.core.config import Settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -25,8 +26,9 @@ CHECK_DATABASE = "foodstore_migration_check"
 MAINTENANCE_DATABASE = "postgres"
 
 # Mirrors the table set cleaned by tests/conftest.py (DELETE_ORDER): the full
-# schema created by the eight Alembic revisions, head being `configuracion`.
+# schema created by the Alembic revisions, head being `e1f2a3b4c5d6`.
 EXPECTED_TABLES = {
+    "webhook_events",
     "historial_estados_pedido",
     "detalles_pedido",
     "pagos",
@@ -50,7 +52,24 @@ SEED_ADMIN_EMAIL = "admin-check@foodstore.local"
 SEED_ADMIN_PASSWORD = "Admin1234!"
 SEED_ADMIN_NOMBRE = "Admin Check"
 
-EXPECTED_REFERENCE_COUNTS = (4, 6, 3, 1)
+EXPECTED_REFERENCE_COUNTS = (4, 6, 4, 1)
+
+EXPECTED_FORMAS_PAGO_BEFORE_SEED = {
+    "TARJETA": True,
+}
+
+EXPECTED_FORMAS_PAGO_HEAD = {
+    "MERCADOPAGO": True,
+    "TARJETA": True,
+    "EFECTIVO": True,
+    "TRANSFERENCIA": False,
+}
+
+EXPECTED_FORMAS_PAGO_PREVIOUS = {
+    "MERCADOPAGO": True,
+    "EFECTIVO": True,
+    "TRANSFERENCIA": True,
+}
 
 
 def _plain_dsn(url: str) -> str:
@@ -142,6 +161,54 @@ async def _reference_counts(check_dsn: str) -> tuple[int, int, int, int]:
     return (row[0], row[1], row[2], row[3])
 
 
+async def _formas_pago_flags(check_dsn: str) -> dict[str, bool]:
+    async with await psycopg.AsyncConnection.connect(check_dsn, autocommit=True) as conn:
+        async with conn.cursor() as cursor:
+            await cursor.execute("SELECT codigo, habilitado FROM formas_pago")
+            rows = await cursor.fetchall()
+    return {row[0]: bool(row[1]) for row in rows}
+
+
+async def _schema_snapshot(check_dsn: str) -> tuple[int, str, str, bool, bool]:
+    async with await psycopg.AsyncConnection.connect(check_dsn, autocommit=True) as conn:
+        async with conn.cursor() as cursor:
+            await cursor.execute(
+                """
+                SELECT character_maximum_length, is_nullable
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'usuarios' AND column_name = 'password_hash'
+                """
+            )
+            pw_len, pw_nullable = await cursor.fetchone()
+            await cursor.execute(
+                """
+                SELECT udt_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'detalles_pedido' AND column_name = 'personalizacion'
+                """
+            )
+            pers_type = (await cursor.fetchone())[0]
+            await cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_indexes
+                    WHERE schemaname = 'public' AND indexname = 'ix_pedidos_direccion_id'
+                )
+                """
+            )
+            has_idx = bool((await cursor.fetchone())[0])
+            await cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_indexes
+                    WHERE schemaname = 'public' AND indexname = 'ix_usuarios_google_sub'
+                )
+                """
+            )
+            has_google_sub_idx = bool((await cursor.fetchone())[0])
+    return (pw_len, pw_nullable, pers_type, has_idx, has_google_sub_idx)
+
+
 async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Settings) -> None:
     if not settings.TEST_DATABASE_URL:
         pytest.skip("TEST_DATABASE_URL is not configured")
@@ -162,25 +229,48 @@ async def test_clean_database_upgrade_seed_downgrade_roundtrip(settings: Setting
         _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
         tables = await _public_tables(check_dsn)
         assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (255, "YES", "_int8", True, True)
+        assert await _formas_pago_flags(check_dsn) == EXPECTED_FORMAS_PAGO_BEFORE_SEED
+
+        # 1b. Models and schema have zero drift (alembic check).
+        _run_subprocess([sys.executable, "-m", "alembic", "check"], env)
 
         # 2. The seed populates reference data on the clean base (CE-05)...
         _run_subprocess([sys.executable, "-m", "app.db.seed"], env)
         first_counts = await _reference_counts(check_dsn)
         assert first_counts == EXPECTED_REFERENCE_COUNTS
+        assert await _formas_pago_flags(check_dsn) == EXPECTED_FORMAS_PAGO_HEAD
 
         # ...and running it again changes nothing (idempotency).
         _run_subprocess([sys.executable, "-m", "app.db.seed"], env)
         second_counts = await _reference_counts(check_dsn)
         assert second_counts == first_counts
 
-        # 3. The latest migration reverses (downgrade -1) and re-applies.
+        # 3. The latest migration (`e1f2a3b4c5d6`) reverses (downgrade -1) and re-applies.
         _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "-1"], env)
         tables = await _public_tables(check_dsn)
-        assert tables - {"alembic_version"} == EXPECTED_TABLES - {"configuracion"}
+        assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (255, "YES", "_int8", True, True)
+        assert await _formas_pago_flags(check_dsn) == EXPECTED_FORMAS_PAGO_PREVIOUS
 
         _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
         tables = await _public_tables(check_dsn)
         assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (255, "YES", "_int8", True, True)
+        assert await _formas_pago_flags(check_dsn) == EXPECTED_FORMAS_PAGO_HEAD
+        _run_subprocess([sys.executable, "-m", "alembic", "check"], env)
+
+        # 4. Full downgrade base -> upgrade head roundtrip (P2-11).
+        _run_subprocess([sys.executable, "-m", "alembic", "downgrade", "base"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == set()
+
+        _run_subprocess([sys.executable, "-m", "alembic", "upgrade", "head"], env)
+        tables = await _public_tables(check_dsn)
+        assert tables - {"alembic_version"} == EXPECTED_TABLES
+        assert await _schema_snapshot(check_dsn) == (255, "YES", "_int8", True, True)
+        assert await _formas_pago_flags(check_dsn) == EXPECTED_FORMAS_PAGO_BEFORE_SEED
+        _run_subprocess([sys.executable, "-m", "alembic", "check"], env)
     finally:
         try:
             await _drop_check_database(maintenance_dsn)

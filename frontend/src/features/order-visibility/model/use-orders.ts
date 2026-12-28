@@ -1,26 +1,32 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query'
 
 import {
   getPedido,
   getPedidos,
+  queryKeys,
   type PedidoDetailResponse,
   type PedidoListParams,
   type PedidoListResponse,
 } from '@/shared/api'
 
+export interface PedidosQueryOptions {
+  enabled?: boolean
+}
+
 export function pedidosListQueryKey(params: PedidoListParams) {
-  return ['pedidos', 'list', params] as const
+  return queryKeys.pedidos.list(params)
 }
 
 export function pedidoDetailQueryKey(id: number) {
-  return ['pedidos', 'detail', id] as const
+  return queryKeys.pedidos.detail(id)
 }
 
-export function usePedidos(params: PedidoListParams = {}) {
+export function usePedidos(params: PedidoListParams = {}, options: PedidosQueryOptions = {}) {
   return useQuery<PedidoListResponse>({
     queryKey: pedidosListQueryKey(params),
-    queryFn: () => getPedidos(params),
+    queryFn: ({ signal }) => getPedidos(params, { signal }),
     placeholderData: keepPreviousData,
+    enabled: options.enabled ?? true,
   })
 }
 
@@ -29,7 +35,6 @@ export function usePedidoDetail(id: number | null) {
 
   return useQuery<PedidoDetailResponse>({
     queryKey: pedidoDetailQueryKey(id ?? 0),
-    queryFn: () => getPedido(id as number),
-    enabled: isValidId,
+    queryFn: isValidId ? ({ signal }) => getPedido(id, { signal }) : skipToken,
   })
 }

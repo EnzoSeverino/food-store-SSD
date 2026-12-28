@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 
-from pydantic import Field
+from pydantic import Field, field_serializer
 
 from app.modules.configuracion.catalog import ConfigTipo
+from app.modules.pedidos.schemas import serialize_money
 from app.shared.schemas import BaseSchema
 
 
@@ -28,3 +30,14 @@ class ConfiguracionItemRead(BaseSchema):
 
 class ConfiguracionListResponse(BaseSchema):
     items: list[ConfiguracionItemRead]
+
+
+class ConfiguracionPublicaResponse(BaseSchema):
+    costo_envio: Decimal
+    horario_atencion: str
+    mensaje_sistema: str
+    zona_entrega: str
+
+    @field_serializer("costo_envio")
+    def serialize_costo_envio(self, value: Decimal) -> float:
+        return serialize_money(value)

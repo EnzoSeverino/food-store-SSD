@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from decimal import Decimal
 
-from sqlalchemy import delete, func, literal, select, update
+from sqlalchemy import any_, delete, func, literal, not_, select, update
+from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -12,11 +13,7 @@ from app.modules.ingredientes.model import Ingrediente
 from app.modules.productos.model import Producto, ProductoCategoria, ProductoIngrediente
 from app.shared.pagination import Page
 from app.shared.repositories.base import BaseRepository
-
-
-def escape_like_term(term: str) -> str:
-    """Escape LIKE wildcard characters so the search term is matched literally."""
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+from app.shared.sql import escape_like_term
 
 
 class ProductoRepository(BaseRepository[Producto]):
@@ -27,17 +24,24 @@ class ProductoRepository(BaseRepository[Producto]):
         return await self.get_by_id(producto_id, incluir_eliminados=False)
 
     def _category_subtree(self, categoria_id: int):
-        """Recursive CTE over active categories rooted at categoria_id."""
+        """Recursive CTE over active categories rooted at categoria_id with cycle guard."""
         subtree = (
-            select(Categoria.id.label("id"))
+            select(
+                Categoria.id.label("id"),
+                array([Categoria.id]).label("path"),
+            )
             .where(Categoria.id == categoria_id, Categoria.deleted_at.is_(None))
             .cte(name="categoria_subtree", recursive=True)
         )
         child = aliased(Categoria)
         return subtree.union_all(
-            select(child.id).where(
+            select(
+                child.id,
+                func.array_append(subtree.c.path, child.id),
+            ).where(
                 child.padre_id == subtree.c.id,
                 child.deleted_at.is_(None),
+                not_(child.id == any_(subtree.c.path)),
             )
         )
 
@@ -122,13 +126,22 @@ class ProductoRepository(BaseRepository[Producto]):
             incluir_eliminados=incluir_eliminados,
             excluir_alergeno_ids=excluir_alergeno_ids,
         )
-        total = await self.count(incluir_eliminados=True, filters=filters)
-        stmt = self._base_select(incluir_eliminados=True)
+        total_col = func.count().over().label("total_count")
+        stmt = select(Producto, total_col)
         for condition in filters:
             stmt = stmt.where(condition)
         stmt = stmt.order_by(Producto.nombre.asc(), Producto.id.asc()).offset(skip).limit(limit)
-        result = await self.session.execute(stmt)
-        items = list(result.scalars().all())
+        rows = (await self.session.execute(stmt)).all()
+        if rows:
+            items = [row[0] for row in rows]
+            total = int(rows[0][1])
+        elif skip > 0:
+            # Out-of-range page returns no rows from the window query; compute the real filtered total.
+            items = []
+            total = await self.count(incluir_eliminados=True, filters=filters)
+        else:
+            items = []
+            total = 0
         return Page[Producto](items=items, total=total, skip=skip, limit=limit)
 
     async def list_product_categories(self, producto_id: int) -> list[dict]:
@@ -154,7 +167,10 @@ class ProductoRepository(BaseRepository[Producto]):
                 ProductoIngrediente.es_removible.label("es_removible"),
             )
             .join(ProductoIngrediente, ProductoIngrediente.ingrediente_id == Ingrediente.id)
-            .where(ProductoIngrediente.producto_id == producto_id)
+            .where(
+                ProductoIngrediente.producto_id == producto_id,
+                Ingrediente.deleted_at.is_(None),
+            )
             .order_by(Ingrediente.nombre.asc(), Ingrediente.id.asc())
         )
         result = await self.session.execute(stmt)
@@ -249,9 +265,14 @@ class ProductoRepository(BaseRepository[Producto]):
         ids = sorted({int(producto_id) for producto_id in producto_ids})
         if not ids:
             return {}
-        stmt = select(ProductoIngrediente.producto_id, ProductoIngrediente.ingrediente_id).where(
-            ProductoIngrediente.producto_id.in_(ids),
-            ProductoIngrediente.es_removible.is_(True),
+        stmt = (
+            select(ProductoIngrediente.producto_id, ProductoIngrediente.ingrediente_id)
+            .join(Ingrediente, Ingrediente.id == ProductoIngrediente.ingrediente_id)
+            .where(
+                ProductoIngrediente.producto_id.in_(ids),
+                ProductoIngrediente.es_removible.is_(True),
+                Ingrediente.deleted_at.is_(None),
+            )
         )
         result = await self.session.execute(stmt)
         mapping: dict[int, set[int]] = {}

@@ -176,3 +176,46 @@ def test_management_detail_includes_stock_and_deleted_at():
     assert detail.stock_cantidad == 4
     assert detail.hay_stock is True
     assert detail.deleted_at is None
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    ["javascript:alert(1)", "data:image/svg+xml,<svg/>", "/relative/img.png"],
+)
+def test_product_create_rejects_unsafe_imagen_url(bad_url):
+    with pytest.raises(ValidationError):
+        ProductCreateRequest.model_validate(
+            {
+                "nombre": "Agua",
+                "descripcion": "Sin gas",
+                "imagen_url": bad_url,
+                "precio_base": Decimal("10.00"),
+            }
+        )
+
+
+def test_product_create_preserves_ampersand_in_text_and_url():
+    req = ProductCreateRequest.model_validate(
+        {
+            "nombre": "Mac & Cheese",
+            "descripcion": "<b>Queso</b> & pasta",
+            "imagen_url": "https://cdn.example.com/mac.jpg?w=800&q=80",
+            "precio_base": Decimal("15.00"),
+        }
+    )
+    assert req.nombre == "Mac & Cheese"
+    assert req.descripcion == "Queso & pasta"
+    assert req.imagen_url == "https://cdn.example.com/mac.jpg?w=800&q=80"
+
+
+def test_product_create_rejects_stock_over_int32():
+    with pytest.raises(ValidationError):
+        ProductCreateRequest.model_validate(
+            {
+                "nombre": "Agua",
+                "descripcion": "Sin gas",
+                "imagen_url": "https://example.com/agua.png",
+                "precio_base": Decimal("10.00"),
+                "stock_cantidad": 2_147_483_648,
+            }
+        )

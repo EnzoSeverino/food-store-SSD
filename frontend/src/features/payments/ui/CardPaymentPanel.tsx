@@ -1,10 +1,15 @@
-import { CardPayment, initMercadoPago } from '@mercadopago/sdk-react'
-import { useMemo, useState } from 'react'
+import { CardPayment } from '@mercadopago/sdk-react'
+import { CreditCard, Lock } from 'lucide-react'
 
-import { errorMessageFor, toApiError, type PagoResponse } from '@/shared/api'
-import { getMpPublicKey } from '@/shared/config/env'
+import type { PagoResponse } from '@/shared/api'
+import { Alert, Card } from '@/shared/ui'
 
-import { useCrearPago } from '../model/use-payments'
+import {
+  resetMercadoPagoSdkInitForTests,
+  useCardPaymentController,
+} from '../model/use-card-payment-controller'
+
+export { resetMercadoPagoSdkInitForTests }
 
 export interface CardPaymentPanelProps {
   pedidoId: number
@@ -12,95 +17,70 @@ export interface CardPaymentPanelProps {
   onSuccess?: (pago: PagoResponse) => void
 }
 
-interface BrickFormData {
-  token: string
-  payment_method_id: string
-  installments: number
-  issuer_id?: string
-}
-
 export function CardPaymentPanel({ pedidoId, monto, onSuccess }: CardPaymentPanelProps) {
-  const publicKey = useMemo(() => getMpPublicKey(), [])
-  const [brickReady, setBrickReady] = useState(false)
-  const [brickError, setBrickError] = useState<string | null>(null)
-  const [apiError, setApiError] = useState<string | null>(null)
-  const mutation = useCrearPago()
+  const controller = useCardPaymentController({ pedidoId, monto, onSuccess })
 
-  const sdkInitialized = useMemo(() => {
-    if (!publicKey) {
-      return false
-    }
-    initMercadoPago(publicKey, { locale: 'es-AR' })
-    return true
-  }, [publicKey])
-
-  if (!publicKey || !sdkInitialized) {
+  if (!controller.publicKey) {
     return (
-      <p
-        role="alert"
-        className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-      >
-        El pago con tarjeta no está disponible: falta configurar la clave pública de
-        MercadoPago (VITE_MERCADOPAGO_PUBLIC_KEY).
-      </p>
+      <Alert variant="warning">
+        El pago con tarjeta no está disponible: falta configurar la clave pública de MercadoPago
+        (VITE_MERCADOPAGO_PUBLIC_KEY).
+      </Alert>
     )
   }
 
-  async function handleSubmit(formData: BrickFormData) {
-    setApiError(null)
-    try {
-      const pago = await mutation.mutateAsync({
-        pedido_id: pedidoId,
-        card_token: formData.token,
-        payment_method_id: formData.payment_method_id,
-        installments: formData.installments,
-        ...(formData.issuer_id ? { issuer_id: formData.issuer_id } : {}),
-      })
-      onSuccess?.(pago)
-    } catch (error) {
-      const mapped = errorMessageFor(toApiError(error))
-      setApiError(mapped.fields[0]?.message ?? mapped.message)
-    }
-  }
-
   return (
-    <div className="space-y-3">
-      {!brickReady ? (
-        <p role="status" className="text-sm text-slate-600">
+    <Card padding="lg" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex items-center gap-2 text-ink">
+          <CreditCard className="size-4 text-brand-600" aria-hidden="true" />
+          <h2 className="font-display text-base font-semibold">Datos de tu tarjeta</h2>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs text-ink-subtle">
+          <Lock className="size-3.5" aria-hidden="true" />
+          Pago cifrado con MercadoPago
+        </span>
+      </div>
+
+      {!controller.brickReady ? (
+        <p role="status" className="text-sm text-ink-muted">
           Cargando formulario de pago...
         </p>
       ) : null}
 
-      {mutation.isPending ? (
-        <p role="status" className="text-sm text-slate-700">
+      {controller.isPending ? (
+        <p role="status" className="text-sm font-medium text-ink">
           Procesando pago...
         </p>
       ) : null}
 
-      {apiError ? (
-        <p role="alert" className="text-sm text-red-700">
-          {apiError}
+      {controller.apiError ? <Alert variant="error">{controller.apiError}</Alert> : null}
+
+      {controller.brickError ? <Alert variant="error">{controller.brickError}</Alert> : null}
+
+      {controller.isSandbox ? (
+        <p className="rounded-lg border border-info-200 bg-info-50 px-3 py-2 text-xs text-info-800">
+          Modo Sandbox: en tarjetas de prueba de MercadoPago, el resultado se define por el nombre
+          del titular (por ejemplo, <span className="font-mono font-semibold">APRO</span> aprobado,{' '}
+          <span className="font-mono font-semibold">CONT</span> pendiente o{' '}
+          <span className="font-mono font-semibold">OTHE</span> rechazado).
         </p>
       ) : null}
 
-      {brickError ? (
-        <p role="alert" className="text-sm text-red-700">
-          {brickError}
-        </p>
+      {controller.sdkReady ? (
+        <div
+          aria-busy={controller.isPending || undefined}
+          className={controller.isPending ? 'pointer-events-none opacity-60' : undefined}
+        >
+          <CardPayment
+            initialization={controller.initialization}
+            locale="es-AR"
+            onReady={controller.handleReady}
+            onError={controller.handleError}
+            onSubmit={controller.handleSubmit}
+          />
+        </div>
       ) : null}
-
-      <div
-        aria-busy={mutation.isPending || undefined}
-        className={mutation.isPending ? 'pointer-events-none opacity-60' : undefined}
-      >
-        <CardPayment
-          initialization={{ amount: monto }}
-          locale="es-AR"
-          onReady={() => setBrickReady(true)}
-          onError={() => setBrickError('No se pudo cargar el formulario de pago de MercadoPago.')}
-          onSubmit={handleSubmit}
-        />
-      </div>
-    </div>
+    </Card>
   )
 }

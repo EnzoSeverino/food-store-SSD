@@ -1,17 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.configuracion.model import Configuracion
-
-
-def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+from app.shared.models import utc_now
 
 
 class ConfiguracionRepository:
@@ -47,7 +44,7 @@ class ConfiguracionRepository:
         actor_id: int | None,
         actualizado_en: datetime | None = None,
     ) -> None:
-        timestamp = actualizado_en or _utc_now()
+        timestamp = actualizado_en or utc_now()
         stmt = pg_insert(Configuracion).values(
             clave=clave,
             valor=valor,
@@ -70,24 +67,41 @@ class ConfiguracionRepository:
         *,
         actor_id: int | None,
         actualizado_en: datetime | None = None,
-    ) -> None:
+    ) -> dict[str, Configuracion]:
         if not cambios:
-            return
-        timestamp = actualizado_en or _utc_now()
+            return {}
+        timestamp = actualizado_en or utc_now()
         existentes = await self.lock_existing(list(cambios))
+        updated: dict[str, Configuracion] = {}
         for clave in sorted(cambios):
             valor = cambios[clave]
             row = existentes.get(clave)
             if row is None:
-                await self.upsert(
-                    clave,
-                    valor,
-                    actor_id=actor_id,
-                    actualizado_en=timestamp,
+                stmt = (
+                    pg_insert(Configuracion)
+                    .values(
+                        clave=clave,
+                        valor=valor,
+                        actualizado_por_id=actor_id,
+                        actualizado_en=timestamp,
+                    )
+                    .on_conflict_do_update(
+                        index_elements=[Configuracion.clave],
+                        set_={
+                            "valor": valor,
+                            "actualizado_por_id": actor_id,
+                            "actualizado_en": timestamp,
+                        },
+                    )
+                    .returning(Configuracion)
                 )
+                row = (await self.session.execute(stmt)).scalar_one()
+                updated[clave] = row
                 continue
             row.valor = valor
             row.actualizado_por_id = actor_id
             row.actualizado_en = timestamp
             self.session.add(row)
+            updated[clave] = row
         await self.session.flush()
+        return updated

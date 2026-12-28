@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
-  AUTH_STORAGE_KEY,
+  LEGACY_AUTH_STORAGE_KEY,
+  purgeLegacyAuthStorage,
   useAuthStore,
   useHasRole,
   useIsAuthenticated,
@@ -10,7 +11,7 @@ import {
   type AuthUser,
 } from '@/shared/stores/auth-store'
 
-const tokens: AuthTokens = { accessToken: 'access-1', refreshToken: 'refresh-1' }
+const tokens: AuthTokens = { accessToken: 'access-1' }
 
 const user: AuthUser = {
   id: 7,
@@ -21,100 +22,94 @@ const user: AuthUser = {
 
 const initialState = useAuthStore.getInitialState()
 
-function persistedState(): string {
-  return localStorage.getItem(AUTH_STORAGE_KEY) ?? ''
-}
-
 beforeEach(() => {
   localStorage.clear()
   useAuthStore.setState(initialState, true)
 })
 
-describe('authStore', () => {
-  it('rehydrates the session from localStorage', async () => {
-    localStorage.setItem(
-      AUTH_STORAGE_KEY,
-      JSON.stringify({ state: { ...tokens, user }, version: 1 }),
-    )
-    vi.resetModules()
-
-    const { useAuthStore: rehydratedStore } = await import('@/shared/stores/auth-store')
-    const state = rehydratedStore.getState()
-
-    expect(state.accessToken).toBe(tokens.accessToken)
-    expect(state.user).toEqual(user)
-    expect(state.isAuthenticated()).toBe(true)
-  })
-
-  it('login stores tokens and user in the state and the storage', () => {
+describe('authStore (in-memory)', () => {
+  it('never writes tokens or user data to localStorage on login', () => {
     useAuthStore.getState().login(tokens, user)
 
     expect(useAuthStore.getState().accessToken).toBe(tokens.accessToken)
     expect(useAuthStore.getState().user).toEqual(user)
-    expect(persistedState()).toContain(tokens.accessToken)
-    expect(persistedState()).toContain('ada@foodstore.test')
+    expect(useAuthStore.getState().sessionGeneration).toBe(1)
+    expect(localStorage.getItem(LEGACY_AUTH_STORAGE_KEY)).toBeNull()
+    expect(localStorage.length).toBe(0)
   })
 
-  it('keeps the loading flag out of the persisted entry', () => {
-    useAuthStore.setState({ isLoading: true })
+  it('purges legacy food-store-auth entries from localStorage', () => {
+    localStorage.setItem(
+      LEGACY_AUTH_STORAGE_KEY,
+      JSON.stringify({ state: { accessToken: 'old', refreshToken: 'old', user }, version: 1 }),
+    )
 
-    expect(persistedState()).not.toContain('isLoading')
+    purgeLegacyAuthStorage()
+
+    expect(localStorage.getItem(LEGACY_AUTH_STORAGE_KEY)).toBeNull()
   })
 
-  it('logout empties the state and the persisted entry', () => {
+  it('logout clears memory state, bumps sessionGeneration and purges legacy storage', () => {
+    localStorage.setItem(LEGACY_AUTH_STORAGE_KEY, 'legacy')
     useAuthStore.getState().login(tokens, user)
+    const beforeGen = useAuthStore.getState().sessionGeneration
 
     useAuthStore.getState().logout()
 
     const state = useAuthStore.getState()
     expect(state.accessToken).toBeNull()
-    expect(state.refreshToken).toBeNull()
     expect(state.user).toBeNull()
+    expect(state.isHydrating).toBe(false)
     expect(state.isAuthenticated()).toBe(false)
-
-    const stored = JSON.parse(persistedState()) as { state: Record<string, unknown> }
-    expect(stored.state.accessToken).toBeNull()
-    expect(stored.state.refreshToken).toBeNull()
-    expect(stored.state.user).toBeNull()
+    expect(state.sessionGeneration).toBe(beforeGen + 1)
+    expect(localStorage.getItem(LEGACY_AUTH_STORAGE_KEY)).toBeNull()
   })
 
-  it('updateTokens replaces the tokens and keeps the user', () => {
-    useAuthStore.getState().login(tokens, user)
+  it('hydrateSession restores token and user without bumping sessionGeneration', () => {
+    useAuthStore.getState().setHydrating(true)
+    const beforeGen = useAuthStore.getState().sessionGeneration
 
-    useAuthStore.getState().updateTokens({ accessToken: 'access-2', refreshToken: 'refresh-2' })
+    useAuthStore.getState().hydrateSession(tokens, user)
+
+    const state = useAuthStore.getState()
+    expect(state.accessToken).toBe('access-1')
+    expect(state.user).toEqual(user)
+    expect(state.isHydrating).toBe(false)
+    expect(state.sessionGeneration).toBe(beforeGen)
+  })
+
+  it('updateTokens replaces only the access token and keeps user and generation', () => {
+    useAuthStore.getState().login(tokens, user)
+    const gen = useAuthStore.getState().sessionGeneration
+
+    useAuthStore.getState().updateTokens({ accessToken: 'access-2' })
 
     const state = useAuthStore.getState()
     expect(state.accessToken).toBe('access-2')
-    expect(state.refreshToken).toBe('refresh-2')
     expect(state.user).toEqual(user)
+    expect(state.sessionGeneration).toBe(gen)
   })
 
-  it('setUser replaces only the user and keeps the tokens', () => {
+  it('setUser replaces only the user and strips extra fields', () => {
     useAuthStore.getState().login(tokens, user)
-    const updated: AuthUser = { ...user, nombre: 'Ada Lovelace', roles: ['ADMIN'] }
+    const updated = {
+      ...user,
+      nombre: 'Ada Lovelace',
+      roles: ['ADMIN' as const],
+      apellido: 'Extra',
+      created_at: '2026-01-01',
+    }
 
     useAuthStore.getState().setUser(updated)
 
     const state = useAuthStore.getState()
-    expect(state.user).toEqual(updated)
+    expect(state.user).toEqual({
+      id: 7,
+      nombre: 'Ada Lovelace',
+      email: 'ada@foodstore.test',
+      roles: ['ADMIN'],
+    })
     expect(state.accessToken).toBe('access-1')
-    expect(state.refreshToken).toBe('refresh-1')
-  })
-
-  it('setUser persists the refreshed user and keeps the storage version', () => {
-    useAuthStore.getState().login(tokens, user)
-    const updated: AuthUser = { ...user, roles: ['CLIENT', 'ADMIN'] }
-
-    useAuthStore.getState().setUser(updated)
-
-    const stored = JSON.parse(persistedState()) as {
-      state: Record<string, unknown>
-      version: number
-    }
-    expect(stored.version).toBe(1)
-    expect(stored.state.user).toEqual(updated)
-    expect(stored.state.accessToken).toBe('access-1')
-    expect(stored.state.refreshToken).toBe('refresh-1')
   })
 
   it('isAuthenticated requires both a token and a user', () => {

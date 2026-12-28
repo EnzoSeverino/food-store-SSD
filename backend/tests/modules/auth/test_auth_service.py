@@ -8,6 +8,7 @@ from app.modules.auth.schemas import RegisterRequest
 from app.modules.auth.service import (
     CLIENT_ROLE,
     authenticate_user,
+    build_token_response,
     build_user_response,
     issue_session_tokens,
     register_user,
@@ -179,13 +180,13 @@ async def test_unknown_email_still_runs_a_password_verification(monkeypatch, set
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
 
     calls: list[tuple[str, str]] = []
-    real_verify = auth_service.verify_password
+    real_verify = auth_service.verify_password_async
 
-    def spy(password: str, password_hash: str) -> bool:
+    async def spy(password: str, password_hash: str) -> bool:
         calls.append((password, password_hash))
-        return real_verify(password, password_hash)
+        return await real_verify(password, password_hash)
 
-    monkeypatch.setattr(auth_service, "verify_password", spy)
+    monkeypatch.setattr(auth_service, "verify_password_async", spy)
 
     async with UnitOfWork() as uow:
         with pytest.raises(UnauthorizedError):
@@ -209,15 +210,67 @@ async def test_issue_session_tokens_returns_access_and_refresh_tokens(monkeypatc
         )
 
     async with UnitOfWork() as uow:
-        tokens = await issue_session_tokens(uow, user=user, roles=[CLIENT_ROLE])
+        tokens, raw_refresh = await issue_session_tokens(uow, user=user, roles=[CLIENT_ROLE])
 
     assert tokens.token_type == "bearer"
     assert tokens.expires_in == 1800
-    assert tokens.refresh_token != ""
+    assert "refresh_token" not in tokens.model_dump()
+    assert raw_refresh != ""
     payload = decode_token(tokens.access_token)
     assert payload["sub"] == str(user.id)
     assert payload["email"] == "ada@example.com"
     assert payload["roles"] == [CLIENT_ROLE]
+
+
+@pytest.mark.asyncio
+async def test_soft_deleted_user_runs_dummy_verify_and_stays_unauthorized(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+    await _seed_role()
+
+    async with UnitOfWork() as uow:
+        user, _ = await register_user(uow, _register_request())
+    async with UnitOfWork() as uow:
+        stored = await uow.usuarios.get_by_id(user.id)
+        await uow.usuarios.soft_delete(stored)
+
+    calls: list[tuple[str, str]] = []
+    real_verify = auth_service.verify_password_async
+
+    async def spy(password: str, password_hash: str) -> bool:
+        calls.append((password, password_hash))
+        return await real_verify(password, password_hash)
+
+    monkeypatch.setattr(auth_service, "verify_password_async", spy)
+
+    async with UnitOfWork() as uow:
+        with pytest.raises(UnauthorizedError) as excinfo:
+            await authenticate_user(uow, email="ada@example.com", password="Secret123")
+
+    assert excinfo.value.status == 401
+    assert excinfo.value.detail == auth_service.INVALID_CREDENTIALS_DETAIL
+    assert calls == [("Secret123", auth_service.DUMMY_PASSWORD_HASH)]
+
+
+@pytest.mark.asyncio
+async def test_build_token_response_reuses_refresh_token_without_persisting_extra(monkeypatch, settings):
+    _set_env(monkeypatch, settings.TEST_DATABASE_URL)
+
+    async with UnitOfWork() as uow:
+        user = await uow.usuarios.create(
+            Usuario(
+                nombre="Ada",
+                apellido="Lovelace",
+                email="reuse@example.com",
+                password_hash=TEST_PASSWORD_HASH,
+            )
+        )
+
+    tokens = build_token_response(user=user, roles=[CLIENT_ROLE])
+    assert "refresh_token" not in tokens.model_dump()
+    payload = decode_token(tokens.access_token)
+    assert payload["sub"] == str(user.id)
+    assert payload["roles"] == [CLIENT_ROLE]
+    assert "iat" in payload and "jti" in payload and "iss" in payload and "aud" in payload
 
 
 @pytest.mark.asyncio

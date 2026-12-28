@@ -11,7 +11,7 @@ export function ClearCartDialog({ isOpen, onClose }: ClearCartDialogProps) {
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="¿Vaciar el carrito?">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-muted">
         Se eliminarán todos los productos del carrito. Esta acción no se puede deshacer.
       </p>
       <div className="mt-6 flex justify-end gap-3">

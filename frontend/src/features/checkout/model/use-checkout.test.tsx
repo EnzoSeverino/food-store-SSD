@@ -168,7 +168,7 @@ describe('checkout mutations', () => {
     expect(result.current.error).toBe(failure)
   })
 
-  it('exposes created order data on success', async () => {
+  it('exposes created order data and invalidates pedidos, productos and metricas on success', async () => {
     const created = {
       id: 9,
       estado_codigo: 'PENDIENTE',
@@ -189,8 +189,16 @@ describe('checkout mutations', () => {
       created_at: '2026-12-21T12:00:00Z',
     }
     mockedCrearPedido.mockResolvedValueOnce(created)
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: 0 }, queries: { retry: 0 } },
+    })
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
 
-    const { result } = renderHook(() => useCrearPedido(), { wrapper: wrapper() })
+    const { result } = renderHook(() => useCrearPedido(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
     const payload = buildCrearPedidoPayload({
       items: [plainLine],
       direccionId: 2,
@@ -203,5 +211,8 @@ describe('checkout mutations', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data).toEqual(created)
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['pedidos'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['productos'] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['admin', 'metricas'] })
   })
 })

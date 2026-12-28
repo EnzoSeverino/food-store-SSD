@@ -19,12 +19,16 @@ Todos los endpoints de negocio SHALL exponerse bajo el prefijo `/api/v1`. La doc
 - **THEN** la API responde 404 con el envelope de error estándar
 
 #### Scenario: Documentación accesible
-- **WHEN** un cliente solicita `/docs`, `/redoc` u `/openapi.json`
+- **WHEN** un cliente solicita `/docs`, `/redoc` u `/openapi.json` con documentación habilitada (`ENABLE_DOCS=true` o `ENVIRONMENT != "production"`)
 - **THEN** recibe la documentación o el esquema sin exigir autenticación
+
+#### Scenario: Documentación deshabilitada en producción
+- **WHEN** `ENVIRONMENT=production` sin `ENABLE_DOCS=true` y un cliente solicita `/docs`, `/redoc` u `/openapi.json`
+- **THEN** recibe `404`
 
 ### Requirement: CORS restringido a orígenes configurados
 
-La API SHALL permitir peticiones cross-origin únicamente desde los orígenes declarados en la configuración de entorno y MUST rechazar el resto.
+La API SHALL permitir peticiones cross-origin únicamente desde los orígenes declarados en la configuración de entorno y con métodos (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`) y cabeceras (`Authorization`, `Content-Type`, `Accept`, `Idempotency-Key`, `X-Requested-With`) explícitamente autorizados (sin wildcards `*`). MUST rechazar el resto.
 
 #### Scenario: Origen permitido
 - **WHEN** un navegador envía un preflight desde un origen incluido en `CORS_ORIGINS`
@@ -78,9 +82,13 @@ Cuando una ruta declara un límite de peticiones y la cuota se agota, la API SHA
 - **WHEN** un cliente supera el número de peticiones permitidas en la ventana configurada
 - **THEN** recibe 429 con `Retry-After` y un `detail` que indica el límite alcanzado
 
+### Requirement: Cabeceras de seguridad HTTP
+
+Toda respuesta HTTP de la aplicación SHALL incluir `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: strict-origin-when-cross-origin`. Las rutas de API (excluyendo documentación interactiva) MUST incluir `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. En `ENVIRONMENT=production` las respuestas MUST incluir `Strict-Transport-Security`.
+
 ### Requirement: Entrada validada y saneada
 
-Todo string de texto libre recibido SHALL normalizarse y MUST almacenarse sin etiquetas HTML ni caracteres de control. Todas las consultas MUST usar parámetros vinculados, nunca concatenación de valores.
+Todo string de texto libre recibido SHALL normalizarse y MUST almacenarse sin etiquetas HTML ni caracteres de control, preservando `&` literal sin HTML-entitizarlo a `&amp;` ni reconstruir entidades de etiquetas (`&lt;`, `&gt;`). Las URLs de imagen (`imagen_url`) MUST usar estrictamente esquema `http` o `https` con host válido y sin caracteres de control ni HTML escaping. Todas las consultas MUST usar parámetros vinculados, nunca concatenación de valores.
 
 #### Scenario: Texto con marcado HTML
 - **WHEN** el cliente envía un nombre que contiene etiquetas HTML
@@ -89,3 +97,21 @@ Todo string de texto libre recibido SHALL normalizarse y MUST almacenarse sin et
 #### Scenario: Valor con sintaxis SQL
 - **WHEN** el cliente envía un valor que contiene comillas o sintaxis SQL
 - **THEN** el valor se almacena literalmente y no altera la consulta ejecutada
+
+### Requirement: Endpoints de salud y disponibilidad
+
+La API SHALL exponer endpoints sin autenticación ni prefijo `/api/v1` para monitoreo de liveness y readiness:
+- `GET /health` (liveness): MUST responder `200 OK` con `{"status": "ok"}` mientras el proceso responda.
+- `GET /health/ready` (readiness): MUST verificar conectividad real a PostgreSQL (`SELECT 1`). Si la base está disponible responde `200 OK` con `{"status": "ok", "database": "ok"}`; si no está disponible responde `503 Service Unavailable` con envelope RFC 7807.
+
+#### Scenario: Servicio vivo
+- **WHEN** se consulta `GET /health`
+- **THEN** responde `200 OK` con `{"status": "ok"}`
+
+#### Scenario: Base de datos disponible
+- **WHEN** se consulta `GET /health/ready` y PostgreSQL responde a `SELECT 1`
+- **THEN** responde `200 OK` con `{"status": "ok", "database": "ok"}`
+
+#### Scenario: Base de datos no disponible
+- **WHEN** se consulta `GET /health/ready` y falla la verificación de conectividad a PostgreSQL
+- **THEN** responde `503 Service Unavailable` con `application/problem+json` y sin filtrar detalles internos

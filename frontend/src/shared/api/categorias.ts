@@ -1,4 +1,4 @@
-﻿import { api } from './client'
+﻿import { api, type RequestOptions } from './client'
 
 export interface CategoryTreeNode {
   id: number
@@ -18,8 +18,10 @@ export interface CategoryPayload {
   padre_id: number | null
 }
 
-export async function getCategories(): Promise<CategoryTreeNode[]> {
-  const { data } = await api.get<CategoryTreeNode[]>('/categorias')
+export async function getCategories(options?: RequestOptions): Promise<CategoryTreeNode[]> {
+  const { data } = options?.signal
+    ? await api.get<CategoryTreeNode[]>('/categorias', { signal: options.signal })
+    : await api.get<CategoryTreeNode[]>('/categorias')
   return data
 }
 
@@ -28,7 +30,10 @@ export async function createCategory(payload: CategoryPayload): Promise<Category
   return data
 }
 
-export async function updateCategory(id: number, payload: CategoryPayload): Promise<CategoryResponse> {
+export async function updateCategory(
+  id: number,
+  payload: CategoryPayload,
+): Promise<CategoryResponse> {
   const { data } = await api.put<CategoryResponse>(`/categorias/${id}`, payload)
   return data
 }

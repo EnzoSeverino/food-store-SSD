@@ -49,7 +49,6 @@ const targetUser: AdminUser = {
 function signInAs(id: number, roles: AdminUser['roles'] = ['ADMIN']) {
   useAuthStore.setState({
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     user: { id, nombre: 'Ada', email: 'ada@example.com', roles },
   })
 }
@@ -93,7 +92,10 @@ describe('useAdminUsers', () => {
     })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockedGetAdminUsers).toHaveBeenCalledWith({ skip: 0, limit: 10 })
+    expect(mockedGetAdminUsers).toHaveBeenCalledWith(
+      { skip: 0, limit: 10 },
+      { signal: expect.any(AbortSignal) },
+    )
     expect(result.current.data).toEqual(response)
   })
 })
@@ -128,7 +130,14 @@ describe('useUpdateAdminUser', () => {
     await waitFor(() => expect(mockedMe).toHaveBeenCalled())
     expect(useAuthStore.getState().user?.roles).toEqual(['ADMIN'])
     expect(useAuthStore.getState().user?.nombre).toBe('Updated')
+    expect(useAuthStore.getState().user).toEqual({
+      id: 8,
+      nombre: 'Updated',
+      email: 'grace@example.com',
+      roles: ['ADMIN'],
+    })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ADMIN_USERS_QUERY_KEY })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['users', 'me'] })
   })
 
   it('does not refresh the session when another user is edited', async () => {

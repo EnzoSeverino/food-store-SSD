@@ -1,11 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {
-  RouterProvider,
-  UNSAFE_createMemoryHistory,
-  UNSAFE_createRouter,
-} from 'react-router-dom'
+import { RouterProvider, UNSAFE_createMemoryHistory, UNSAFE_createRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { postAuthPath, safeRedirectPath } from '@/app/navigation'
@@ -32,10 +28,12 @@ async function createRouterAt(initialPath: string) {
 }
 
 function signInWith(roles: Role[]) {
-  useAuthStore.getState().login(
-    { accessToken: 'access-1', refreshToken: 'refresh-1' },
-    { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
-  )
+  useAuthStore
+    .getState()
+    .login(
+      { accessToken: 'access-1' },
+      { id: 7, nombre: 'Ada', email: 'ada@foodstore.test', roles },
+    )
 }
 
 beforeEach(() => {
@@ -55,11 +53,15 @@ describe('safeRedirectPath', () => {
     expect(safeRedirectPath('https://example.com')).toBeNull()
     expect(safeRedirectPath('carrito')).toBeNull()
     expect(safeRedirectPath('//externo')).toBeNull()
+    expect(safeRedirectPath('/\\evil.com')).toBeNull()
+    expect(safeRedirectPath('/carrito\n')).toBeNull()
   })
 
   it('discards the session entry points to avoid a login loop', () => {
     expect(safeRedirectPath('/login')).toBeNull()
+    expect(safeRedirectPath('/login/')).toBeNull()
     expect(safeRedirectPath('/register')).toBeNull()
+    expect(safeRedirectPath('/register/')).toBeNull()
     expect(safeRedirectPath('/login?from=/perfil')).toBeNull()
   })
 })
@@ -67,6 +69,13 @@ describe('safeRedirectPath', () => {
 describe('postAuthPath', () => {
   it('prefers a valid saved destination', () => {
     expect(postAuthPath('/carrito', ['CLIENT'])).toBe('/carrito')
+  })
+
+  it('falls back to the role home when the role cannot access the saved destination', () => {
+    expect(postAuthPath('/admin/usuarios', ['CLIENT'])).toBe('/')
+    expect(postAuthPath('/gestion/productos', ['PEDIDOS'])).toBe('/gestion/pedidos')
+    expect(postAuthPath('/admin/metricas', ['STOCK'])).toBe('/gestion/productos')
+    expect(postAuthPath('/admin/usuarios', ['ADMIN'])).toBe('/admin/usuarios')
   })
 
   it('falls back to the role home for an invalid destination', () => {
@@ -119,7 +128,7 @@ describe('client-side navigation', () => {
     await user.click(screen.getByRole('link', { name: 'Mi Carrito' }))
 
     expect(router.state.location.pathname).toBe('/carrito')
-    expect(screen.getByRole('heading', { name: 'Mi Carrito' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mi Carrito' })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBe(banner)
   })
 })

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -93,7 +93,7 @@ async def test_expired_token_does_not_issue_a_replacement(monkeypatch, settings)
     _set_env(monkeypatch, settings.TEST_DATABASE_URL)
     user_id = await _seed_user()
 
-    long_ago = datetime.now(timezone.utc) - timedelta(days=8)
+    long_ago = datetime.now(UTC) - timedelta(days=8)
     async with UnitOfWork() as uow:
         expired = await issue_refresh_token(uow, usuario_id=user_id, now=long_ago)
 

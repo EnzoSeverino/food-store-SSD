@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -11,7 +11,7 @@ ITEM_FIELDS = {"id", "nombre", "apellido", "email", "roles", "activo", "created_
 
 
 def _dt(day: int, hour: int = 12) -> datetime:
-    return datetime(2026, 1, day, hour, 0, 0, tzinfo=timezone.utc)
+    return datetime(2026, 1, day, hour, 0, 0, tzinfo=UTC)
 
 
 @pytest.mark.asyncio

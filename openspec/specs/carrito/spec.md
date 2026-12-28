@@ -28,7 +28,7 @@ The catalog UI SHALL let a client add an available, in-stock product to the cart
 
 ### Requirement: Restrict ingredient exclusions to the product's own ingredients
 
-The product customization UI SHALL offer only the ingredients associated with that product (and marked removable) as exclusions. Selected exclusions MUST be stored on the cart line as an array of ingredient identifiers and MUST be visible on the cart summary.
+The product customization UI SHALL offer only the ingredients associated with that product (and marked removable) as exclusions. Selected exclusions MUST be stored on the cart line as an array of ingredient identifiers (optionally accompanied by their display names) and MUST be displayed in the cart and checkout summaries using readable ingredient names, falling back to the identifier for legacy persisted lines without stored names.
 
 #### Scenario: Store selected exclusions
 - **WHEN** a client excludes one or more of the product's ingredients before adding it to the cart
@@ -76,7 +76,7 @@ The cart UI SHALL let a client empty the whole cart only after confirming in a d
 
 ### Requirement: Cart summary and empty state
 
-The cart summary SHALL display for each line the product name, quantity, unit price, exclusions and line subtotal, plus the general total, with all monetary values shown to two decimals. When the cart is empty it MUST show an empty-state message with a link to the catalog.
+The cart summary SHALL display for each line the product name, quantity, unit price, readable exclusion names (with identifier fallback for legacy lines) and line subtotal, plus the general total, with all monetary values shown to two decimals. When the cart is empty it MUST show an empty-state message with a link to the catalog.
 
 #### Scenario: Review a non-empty cart
 - **WHEN** a client opens the cart summary with lines in the cart
@@ -97,3 +97,15 @@ The authenticated app shell SHALL expose a cart control showing the current item
 #### Scenario: Navigate to the cart page
 - **WHEN** a client navigating as client opens "Mi Carrito"
 - **THEN** the cart page renders the cart summary for the same cart state
+
+### Requirement: Cart isolation across sessions
+
+The persisted shopping cart (`food-store-cart`) MUST be cleared whenever `clearSessionState()` runs — on logout, session expiry, and login/registration — so that no user inherits cart lines from a previous user or session in the same browser tab.
+
+#### Scenario: Logging out clears the cart
+- **WHEN** User A adds items to the cart and logs out (or their session expires)
+- **THEN** `useCartStore` becomes empty and `localStorage.getItem('food-store-cart')` is removed
+
+#### Scenario: Switching accounts does not leak cart items
+- **WHEN** User A adds items to the cart, logs out, and User B logs in in the same browser tab
+- **THEN** User B sees an empty cart

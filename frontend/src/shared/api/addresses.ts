@@ -1,4 +1,4 @@
-﻿import { api } from './client'
+﻿import { api, type RequestOptions } from './client'
 
 export interface Address {
   id: number
@@ -18,8 +18,10 @@ export interface AddressPayload {
   codigo_postal: string
 }
 
-export async function getMyAddresses(): Promise<Address[]> {
-  const { data } = await api.get<Address[]>('/direcciones')
+export async function getMyAddresses(options?: RequestOptions): Promise<Address[]> {
+  const { data } = options?.signal
+    ? await api.get<Address[]>('/direcciones', { signal: options.signal })
+    : await api.get<Address[]>('/direcciones')
   return data
 }
 

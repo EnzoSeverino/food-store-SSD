@@ -1,147 +1,86 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { Save } from 'lucide-react'
+
+import { ConfigField } from '@/features/system-config'
+import { Alert, Button, PageContainer, Skeleton } from '@/shared/ui'
 
 import {
-  ConfigField,
-  buildConfigUpdatePayload,
-  mapConfigError,
-  useConfiguracion,
-  useUpdateConfiguracion,
-  validateConfigValue,
-  type ConfigErrorView,
-} from '@/features/system-config'
-import { Button, Skeleton } from '@/shared/ui'
+  CONFIG_SAVED_MESSAGE,
+  useAdminConfiguracionController,
+} from '../model/use-admin-configuracion-controller'
 
-const EMPTY_ERRORS: ConfigErrorView = { form: null, fields: {} }
-export const CONFIG_SAVED_MESSAGE = 'Configuración guardada.'
-
-function draftsFrom(items: Array<{ clave: string; valor: string }>): Record<string, string> {
-  return Object.fromEntries(items.map((item) => [item.clave, item.valor]))
-}
+export { CONFIG_SAVED_MESSAGE }
 
 export function AdminConfiguracionPage() {
-  const { data, isLoading, isError, error } = useConfiguracion()
-  const updateMutation = useUpdateConfiguracion()
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [saveError, setSaveError] = useState<ConfigErrorView>(EMPTY_ERRORS)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
-
-  const items = data?.items ?? []
-
-  useEffect(() => {
-    if (data) {
-      setDrafts(draftsFrom(data.items))
-    }
-  }, [data])
-
-  const clientErrors: Record<string, string> = {}
-  for (const item of items) {
-    const draft = drafts[item.clave] ?? item.valor
-    const message = validateConfigValue(item.tipo, draft)
-
-    if (message) {
-      clientErrors[item.clave] = message
-    }
-  }
-
-  const hasInvalidDraft = Object.keys(clientErrors).length > 0
-  const payload = hasInvalidDraft ? null : buildConfigUpdatePayload(items, drafts)
-  const saveDisabled = updateMutation.isPending || payload === null
-  const loadError = mapConfigError(error).form
-
-  function handleChange(clave: string, value: string) {
-    setDrafts((current) => ({ ...current, [clave]: value }))
-    setSuccessMessage(null)
-    setSaveError(EMPTY_ERRORS)
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    if (saveDisabled || payload === null) {
-      return
-    }
-
-    setSuccessMessage(null)
-    setSaveError(EMPTY_ERRORS)
-
-    try {
-      await updateMutation.mutateAsync(payload)
-      setSuccessMessage(CONFIG_SAVED_MESSAGE)
-    } catch (submitError) {
-      setSaveError(mapConfigError(submitError, payload))
-    }
-  }
+  const controller = useAdminConfiguracionController()
 
   return (
-    <section className="mx-auto max-w-4xl px-4 py-10">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Configuración</h1>
-        <p className="mt-2 text-sm text-slate-600">
+    <PageContainer size="lg">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Configuración
+        </h1>
+        <p className="text-sm text-ink-muted">
           Ajustá los parámetros operativos del sistema. Los cambios se aplican al instante.
         </p>
       </div>
 
       <div className="mt-6 space-y-4">
-        {isLoading ? (
+        {controller.isLoading ? (
           <div aria-busy="true" className="space-y-3">
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-ink-muted">
               Cargando configuración...
             </p>
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
           </div>
         ) : null}
 
-        {!isLoading && isError ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {loadError ?? 'Ocurrió un error inesperado.'}
-          </p>
+        {!controller.isLoading && controller.isError ? (
+          <Alert variant="error">{controller.loadError ?? 'Ocurrió un error inesperado.'}</Alert>
         ) : null}
 
-        {!isLoading && !isError && data ? (
-          <form noValidate className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+        {!controller.isLoading && !controller.isError && controller.hasData ? (
+          <form
+            noValidate
+            className="space-y-5"
+            onSubmit={(event) => void controller.handleSubmit(event)}
+          >
             <div className="grid gap-4 md:grid-cols-2">
-              {items.map((item) => (
+              {controller.items.map((item) => (
                 <ConfigField
                   key={item.clave}
                   item={item}
-                  value={drafts[item.clave] ?? item.valor}
-                  error={saveError.fields[item.clave] ?? clientErrors[item.clave]}
-                  disabled={updateMutation.isPending}
-                  onChange={(value) => handleChange(item.clave, value)}
+                  value={controller.drafts[item.clave] ?? item.valor}
+                  error={
+                    controller.saveError.fields[item.clave] ?? controller.clientErrors[item.clave]
+                  }
+                  disabled={controller.isPending}
+                  onChange={(value) => controller.handleChange(item.clave, value)}
                 />
               ))}
             </div>
 
-            {saveError.form ? (
-              <p
-                role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-              >
-                {saveError.form}
-              </p>
+            {controller.saveError.form ? (
+              <Alert variant="error">{controller.saveError.form}</Alert>
             ) : null}
 
-            {successMessage ? (
-              <p
-                role="status"
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700"
-              >
-                {successMessage}
-              </p>
+            {controller.successMessage ? (
+              <Alert variant="success">{controller.successMessage}</Alert>
             ) : null}
 
-            <div>
-              <Button type="submit" loading={updateMutation.isPending} disabled={saveDisabled}>
+            <div className="flex justify-end border-t border-border pt-4">
+              <Button
+                type="submit"
+                loading={controller.isPending}
+                disabled={controller.saveDisabled}
+              >
+                <Save className="size-4" aria-hidden="true" />
                 Guardar cambios
               </Button>
             </div>
           </form>
         ) : null}
       </div>
-    </section>
+    </PageContainer>
   )
 }

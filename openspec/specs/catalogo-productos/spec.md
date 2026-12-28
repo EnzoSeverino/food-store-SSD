@@ -79,16 +79,26 @@ The system SHALL expose a public `GET /api/v1/productos/alergenos` endpoint retu
 ### Requirement: Management catalog visibility
 The listing and detail endpoints SHALL allow authenticated users with role `STOCK` or `ADMIN` to include unavailable products through `disponible` and soft-deleted products through `incluir_eliminados=true`. Management read responses MUST include `stock_cantidad`, while public responses MUST NOT expose it.
 
+In addition, the system SHALL expose dedicated management read endpoints `GET /api/v1/gestion/productos` and `GET /api/v1/gestion/productos/{id}` requiring `STOCK` or `ADMIN` role (`401` when unauthenticated/expired, `403` for other roles) and always returning the management response schema. Management frontend views MUST consume these dedicated endpoints under separate query keys from public catalog reads. On `GET /api/v1/productos` and `GET /api/v1/productos/{id}`, requests **without** an `Authorization` header remain anonymous, while any request that includes an `Authorization` header with an invalid, expired, or deactivated user token MUST respond `401` with `WWW-Authenticate: Bearer` instead of silently downgrading to the public view.
+
 #### Scenario: Manager lists unavailable and deleted products
 - **WHEN** a `STOCK` or `ADMIN` user requests the catalog with `incluir_eliminados=true`
 - **THEN** the response includes soft-deleted products with their management fields, including `stock_cantidad`
+
+#### Scenario: Dedicated management endpoints return stock and reject non-managers
+- **WHEN** a `STOCK` or `ADMIN` user requests `GET /api/v1/gestion/productos` or `GET /api/v1/gestion/productos/{id}`
+- **THEN** the system responds `200` with management fields including `stock_cantidad`, while anonymous/expired requests receive `401` and `CLIENT`/`PEDIDOS` receive `403`
+
+#### Scenario: Expired or invalid Authorization header on public catalog returns 401
+- **WHEN** a request to `GET /api/v1/productos` or `GET /api/v1/productos/{id}` sends an invalid, expired, or deactivated user Bearer token
+- **THEN** the system responds `401` with `WWW-Authenticate: Bearer` instead of returning a downgraded public `200` response
 
 #### Scenario: Non-management user cannot broaden visibility
 - **WHEN** an anonymous or `CLIENT` request includes `disponible=false` or `incluir_eliminados=true`
 - **THEN** unavailable and soft-deleted products remain excluded and no stock quantity is exposed
 
 ### Requirement: Public product detail
-The system SHALL expose a public `GET /api/v1/productos/{id}` endpoint returning `nombre`, `descripcion`, `precio_base`, `imagen_url`, `disponible`, a boolean `hay_stock` derived from `stock_cantidad > 0`, its categories and its ingredients with `es_alergeno` and `es_removible`. The response MUST NOT include the exact stock quantity.
+The system SHALL expose a public `GET /api/v1/productos/{id}` endpoint returning `nombre`, `descripcion`, `precio_base`, `imagen_url`, `disponible`, a boolean `hay_stock` derived from `stock_cantidad > 0`, its categories and its active (non-deleted) ingredients with `es_alergeno` and `es_removible`. The response MUST NOT include the exact stock quantity. Editing an associated ingredient's name or `es_alergeno` MUST be reflected immediately in product detail responses, and soft-deleted ingredients MUST be excluded from product ingredient reads and removable exclusions as defense in depth.
 
 #### Scenario: Detail of a public product
 - **WHEN** a client requests the detail of an available non-deleted product with ingredients and categories
@@ -155,19 +165,19 @@ The system SHALL allow `STOCK` or `ADMIN` to replace a product's categories thro
 - **THEN** the system responds with a validation/not-found error and leaves existing associations unchanged
 
 ### Requirement: Ingredient association replacement
-The system SHALL allow `STOCK` or `ADMIN` to replace a product's ingredients through `PUT /api/v1/productos/{id}/ingredientes` using a list of `{ingrediente_id, es_removible}` entries. New references MUST be active; a soft-deleted ingredient MAY only remain if it was already associated with that product. Duplicate identifiers MUST be rejected.
+The system SHALL allow `STOCK` or `ADMIN` to replace a product's ingredients through `PUT /api/v1/productos/{id}/ingredientes` using a list of `{ingrediente_id, es_removible}` entries. Referenced ingredients MUST be active (non-deleted); duplicate identifiers MUST be rejected. Product ingredient queries and removable exclusion checks MUST exclude ingredients with `deleted_at IS NOT NULL` as defense in depth.
 
 #### Scenario: Replace ingredients
 - **WHEN** an authorized user submits a valid list of active ingredients for an active product
 - **THEN** the previous associations are replaced atomically and the product detail exposes the new ingredients with their allergen and removable flags
 
-#### Scenario: Soft-deleted ingredient rejected for new association
-- **WHEN** an authorized user includes a soft-deleted ingredient that is not currently associated with the product
+#### Scenario: Soft-deleted ingredient rejected for association
+- **WHEN** an authorized user includes a soft-deleted ingredient
 - **THEN** the system rejects the request without changing the product's existing associations
 
-#### Scenario: Keep historical association
-- **WHEN** an authorized user replaces associations and keeps an ingredient that is soft-deleted but already associated with that product, alongside valid active ingredients
-- **THEN** the historical association is preserved while new soft-deleted references remain rejected
+#### Scenario: Ingredient updates reflect on associated products
+- **WHEN** an authorized user updates the name or `es_alergeno` flag of an ingredient associated with a product
+- **THEN** subsequent product detail reads expose the updated name and `es_alergeno` flag
 
 ### Requirement: Catalog management authorization
 All product mutations and association endpoints SHALL require authentication and MUST be restricted to users with role `STOCK` or `ADMIN`. Public listing and public detail SHALL remain accessible without authentication.
