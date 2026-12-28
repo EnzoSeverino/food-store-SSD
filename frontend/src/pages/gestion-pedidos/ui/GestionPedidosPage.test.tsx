@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import {
   ApiError,
   avanzarEstado,
@@ -237,7 +239,7 @@ describe('GestionPedidosPage', () => {
     renderPage()
     await screen.findByText('Ada Lovelace')
 
-    await actor.selectOptions(screen.getByLabelText('Estado'), 'CONFIRMADO')
+    await chooseSelectOption(actor, screen.getByLabelText('Estado'), 'Confirmado')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         {
@@ -335,7 +337,7 @@ describe('GestionPedidosPage', () => {
         { signal: expect.any(AbortSignal) },
       ),
     )
-    await actor.selectOptions(screen.getByLabelText('Estado'), 'PENDIENTE')
+    await chooseSelectOption(actor, screen.getByLabelText('Estado'), 'Pendiente')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         {
@@ -680,7 +682,7 @@ describe('GestionPedidosPage', () => {
     await actor.click(tab)
 
     expect(tab).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByLabelText('Estado')).toHaveValue('EN_PREP')
+    expect(screen.getByLabelText('Estado')).toHaveAttribute('data-value', 'EN_PREP')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         {
@@ -730,7 +732,7 @@ describe('GestionPedidosPage', () => {
     )
 
     await actor.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
-    expect(screen.getByLabelText('Estado')).toHaveValue('')
+    expect(screen.getByLabelText('Estado')).toHaveAttribute('data-value', '')
     expect(screen.getByLabelText('Desde')).toHaveValue('')
     expect(screen.getByRole('tab', { name: 'Todos' })).toHaveAttribute('aria-selected', 'true')
     await waitFor(() =>

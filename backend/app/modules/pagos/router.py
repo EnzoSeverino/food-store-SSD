@@ -25,6 +25,7 @@ from app.modules.pagos.service import (
     obtener_pago,
     procesar_evento_webhook,
     registrar_evento_webhook,
+    sincronizar_pago,
 )
 from app.modules.pagos.webhook import DEFAULT_TOLERANCE_SECONDS, validate_webhook_signature
 from app.shared.auth import AuthenticatedUser
@@ -154,6 +155,19 @@ async def post_webhook(request: Request, background_tasks: BackgroundTasks) -> d
             background_tasks.add_task(_process_webhook_event_in_background, event_id, gateway)
 
     return {"status": "ok"}
+
+
+@router.post("/{pedido_id}/sincronizar", response_model=PagoRead)
+@limiter.limit("20/minute")
+async def post_sincronizar_pago(
+    request: Request,
+    pedido_id: int = Path(gt=0, le=INT64_MAX),
+    current_user: AuthenticatedUser = Depends(require_role(["CLIENT", "PEDIDOS", "ADMIN"])),
+    gateway: MercadoPagoGateway = Depends(get_mercadopago_gateway),
+) -> PagoRead:
+    return await sincronizar_pago(
+        UnitOfWork, gateway, pedido_id=pedido_id, actor=current_user
+    )
 
 
 @router.get("/{pedido_id}", response_model=PagoRead)

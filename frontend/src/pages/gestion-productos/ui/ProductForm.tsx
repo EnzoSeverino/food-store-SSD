@@ -185,7 +185,10 @@ export function ProductForm({
           {categoryOptions.map((category) => {
             const selected = form.categorias.find((c) => c.categoria_id === category.id)
             return (
-              <div key={category.id} className="flex items-center justify-between gap-3 text-sm">
+              <div
+                key={category.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm sm:gap-3"
+              >
                 <label className="flex cursor-pointer items-center gap-2 text-ink">
                   <input
                     type="checkbox"
@@ -248,7 +251,10 @@ export function ProductForm({
           {filteredIngredients.map((ingredient) => {
             const selected = form.ingredientes.find((i) => i.ingrediente_id === ingredient.id)
             return (
-              <div key={ingredient.id} className="flex items-center justify-between gap-3 text-sm">
+              <div
+                key={ingredient.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm sm:gap-3"
+              >
                 <label className="flex cursor-pointer items-center gap-2 text-ink">
                   <input
                     type="checkbox"

@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 vi.mock('@/shared/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shared/api')>()
   return {
@@ -100,7 +102,7 @@ describe('AdminMetricasPage', () => {
     expect(screen.getByRole('heading', { name: 'Métricas' })).toBeInTheDocument()
     expect(screen.getByLabelText('Desde')).toHaveValue(expectedRange.desde)
     expect(screen.getByLabelText('Hasta')).toHaveValue(expectedRange.hasta)
-    expect(screen.getByLabelText('Granularidad')).toHaveValue('dia')
+    expect(screen.getByLabelText('Granularidad')).toHaveAttribute('data-value', 'dia')
 
     await waitFor(() =>
       expect(mockedResumen).toHaveBeenCalledWith(expectedRange, {
@@ -178,7 +180,7 @@ describe('AdminMetricasPage', () => {
     )
     expect(mockedDistribucion).not.toHaveBeenCalled()
 
-    await user.selectOptions(screen.getByLabelText('Granularidad'), 'semana')
+    await chooseSelectOption(user, screen.getByLabelText('Granularidad'), 'Semana')
 
     await waitFor(() =>
       expect(mockedVentas).toHaveBeenLastCalledWith(

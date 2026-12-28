@@ -51,3 +51,8 @@ export async function getPago(pedidoId: number, options?: RequestOptions): Promi
     : await api.get<PagoResponse>(`/pagos/${pedidoId}`)
   return data
 }
+
+export async function sincronizarPago(pedidoId: number): Promise<PagoResponse> {
+  const { data } = await api.post<PagoResponse>(`/pagos/${pedidoId}/sincronizar`)
+  return data
+}

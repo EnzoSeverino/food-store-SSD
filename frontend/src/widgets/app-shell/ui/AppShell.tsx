@@ -77,14 +77,14 @@ export function AppShell({
       aria-expanded={sidebarOpen}
       aria-controls="app-shell-nav"
       onClick={onToggleSidebar}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface p-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-2.5 sm:py-1.5 md:hidden"
     >
       {sidebarOpen ? (
         <X className="size-4 shrink-0" aria-hidden="true" />
       ) : (
         <Menu className="size-4 shrink-0" aria-hidden="true" />
       )}
-      <span>Menú</span>
+      <span className="sr-only sm:not-sr-only">Menú</span>
     </button>
   ) : null
 
@@ -102,21 +102,21 @@ export function AppShell({
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-8">
-            <div className="flex items-center gap-3">
+          <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 sm:gap-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               {mobileMenuButton}
-              <span className="font-display text-base font-semibold tracking-tight text-ink md:hidden">
+              <span className="truncate font-display text-base font-semibold tracking-tight text-ink md:hidden">
                 Food Store
               </span>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
               {cartButton}
               <UserMenu user={user} onLogout={onLogout} onNavigate={() => onCloseSidebar?.()} />
             </div>
           </header>
 
-          <main className="flex flex-1 flex-col">{children}</main>
+          <main className="flex min-w-0 flex-1 flex-col">{children}</main>
         </div>
 
         {showCart ? cartDrawer : null}
@@ -127,22 +127,22 @@ export function AppShell({
   return (
     <div data-shell-variant="topbar" className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="sticky top-0 z-30 border-b border-border bg-surface">
-        <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8">
+        <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-6 md:py-0 lg:gap-x-6 lg:px-8">
           <Link
             to={homePath}
-            className="inline-flex items-center gap-2.5 rounded-lg py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:py-0"
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:gap-2.5 md:py-0"
           >
             <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand-600 text-white">
               <Store className="size-4" aria-hidden="true" />
             </span>
-            <span className="font-display text-lg font-semibold tracking-tight text-ink">
+            <span className="font-display text-base font-semibold tracking-tight text-ink sm:text-lg">
               Food Store
             </span>
           </Link>
 
           {showSession ? (
             <>
-              <div className="flex items-center gap-2 sm:gap-3 md:order-3">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 md:order-3">
                 {cartButton}
                 <UserMenu user={user} onLogout={onLogout} onNavigate={() => onCloseSidebar?.()} />
                 {mobileMenuButton}
@@ -158,14 +158,14 @@ export function AppShell({
           ) : (
             <nav
               aria-label="Navegación principal"
-              className="flex items-center gap-3 sm:gap-6 text-sm"
+              className="flex flex-wrap items-center gap-1.5 text-xs sm:gap-5 sm:text-sm"
             >
               <NavLink
                 to="/"
                 end
                 className={({ isActive }) =>
                   cn(
-                    'rounded-lg px-2 py-1.5 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:rounded-none md:border-b-2 md:bg-transparent md:px-0 md:py-5',
+                    'rounded-lg px-2 py-1.5 font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:rounded-none md:border-b-2 md:bg-transparent md:px-0 md:py-5',
                     isActive
                       ? 'bg-brand-50 text-brand-700 md:border-brand-600 md:text-brand-600'
                       : 'text-ink-muted hover:text-ink md:border-transparent',
@@ -176,11 +176,17 @@ export function AppShell({
               </NavLink>
               <Link
                 to="/login"
-                className="rounded-lg px-2 py-1.5 font-medium text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="rounded-lg px-2 py-1.5 font-medium whitespace-nowrap text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 Iniciar sesión
               </Link>
-              <Link to="/register" className={buttonVariants('primary', 'sm')}>
+              <Link
+                to="/register"
+                className={cn(
+                  buttonVariants('primary', 'sm'),
+                  'h-8 px-2.5 text-xs whitespace-nowrap sm:h-9 sm:px-3 sm:text-sm',
+                )}
+              >
                 Crear cuenta
               </Link>
             </nav>
@@ -188,7 +194,7 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col">{children}</main>
 
       {showCart ? cartDrawer : null}
     </div>

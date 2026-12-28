@@ -2,7 +2,7 @@ import { initMercadoPago } from '@mercadopago/sdk-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { errorMessageFor, toApiError, type PagoResponse, type PaymentTypeId } from '@/shared/api'
-import { getMpPublicKey } from '@/shared/config/env'
+import { getMpPublicKey, isMpSandbox } from '@/shared/config/env'
 
 import { useCrearPago } from './use-payments'
 
@@ -75,7 +75,7 @@ export function useCardPaymentController({
   onSuccess,
 }: UseCardPaymentControllerOptions) {
   const publicKey = useMemo(() => getMpPublicKey(), [])
-  const isSandbox = Boolean(publicKey?.startsWith('TEST-'))
+  const isSandbox = isMpSandbox(publicKey)
   const [sdkReady, setSdkReady] = useState(() =>
     Boolean(publicKey && initializedPublicKey === publicKey),
   )

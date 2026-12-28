@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 
 export function Table({ className, ...rest }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+    <div className="relative overflow-x-auto rounded-xl border border-border bg-surface">
       <table {...rest} className={cn('min-w-full divide-y divide-border text-sm', className)} />
     </div>
   )

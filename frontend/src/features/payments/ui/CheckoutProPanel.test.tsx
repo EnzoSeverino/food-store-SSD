@@ -82,6 +82,34 @@ describe('CheckoutProPanel', () => {
     )
   })
 
+  it('prefers sandbox_init_point for APP_USR- keys when VITE_MERCADOPAGO_SANDBOX=true', async () => {
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'APP_USR-sandbox-test-account')
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', 'true')
+    const actor = userEvent.setup()
+    const onRedirect = vi.fn()
+    mockedCrearPreferencia.mockResolvedValue(preferenceResponse)
+    renderPanel(onRedirect)
+
+    await actor.click(screen.getByRole('button', { name: 'Ir a MercadoPago' }))
+
+    await waitFor(() =>
+      expect(onRedirect).toHaveBeenCalledWith(preferenceResponse.sandbox_init_point),
+    )
+  })
+
+  it('uses init_point for TEST- keys when VITE_MERCADOPAGO_SANDBOX=false', async () => {
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'TEST-key')
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', 'false')
+    const actor = userEvent.setup()
+    const onRedirect = vi.fn()
+    mockedCrearPreferencia.mockResolvedValue(preferenceResponse)
+    renderPanel(onRedirect)
+
+    await actor.click(screen.getByRole('button', { name: 'Ir a MercadoPago' }))
+
+    await waitFor(() => expect(onRedirect).toHaveBeenCalledWith(preferenceResponse.init_point))
+  })
+
   it('shows inline error alert when preference creation fails', async () => {
     const actor = userEvent.setup()
     const onRedirect = vi.fn()

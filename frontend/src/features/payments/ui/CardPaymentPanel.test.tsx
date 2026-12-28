@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sdkMocks = vi.hoisted(() => ({
   initMercadoPago: vi.fn(),
@@ -112,6 +112,8 @@ function renderPanel(overrides: { onSuccess?: (pago: PagoResponse) => void } = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8000/api/v1')
+  vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', '')
   resetMercadoPagoSdkInitForTests()
   sdkMocks.initializationRefs = []
   envMocks.getMpPublicKey.mockReturnValue('TEST-public-key')
@@ -122,6 +124,10 @@ beforeEach(() => {
     issuer_id: 'issuer-9',
   }
   mockedCrearPago.mockReset()
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe('CardPaymentPanel', () => {
@@ -302,6 +308,20 @@ describe('CardPaymentPanel', () => {
   it('shows sandbox test-card hint when public key starts with TEST-', () => {
     renderPanel()
     expect(screen.getByText(/Modo Sandbox:/)).toBeInTheDocument()
+  })
+
+  it('shows sandbox hint for APP_USR- key when VITE_MERCADOPAGO_SANDBOX=true', () => {
+    envMocks.getMpPublicKey.mockReturnValue('APP_USR-test-account-key')
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', 'true')
+    renderPanel()
+    expect(screen.getByText(/Modo Sandbox:/)).toBeInTheDocument()
+  })
+
+  it('hides sandbox hint when VITE_MERCADOPAGO_SANDBOX=false even with TEST- key', () => {
+    envMocks.getMpPublicKey.mockReturnValue('TEST-public-key')
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', 'false')
+    renderPanel()
+    expect(screen.queryByText(/Modo Sandbox:/)).not.toBeInTheDocument()
   })
 
   it('blocks submit client-side when token or document format is invalid', async () => {

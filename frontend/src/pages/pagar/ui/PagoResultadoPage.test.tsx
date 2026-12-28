@@ -11,6 +11,7 @@ vi.mock('@/shared/api', async (importOriginal) => {
     getPago: vi.fn(),
     getPedido: vi.fn(),
     crearPago: vi.fn(),
+    sincronizarPago: vi.fn(),
   }
 })
 
@@ -19,6 +20,7 @@ import {
   crearPago,
   getPago,
   getPedido,
+  sincronizarPago,
   type PedidoDetailResponse,
   type PagoResponse,
   type PagoStatus,
@@ -30,6 +32,7 @@ import { PagoResultadoPage } from './PagoResultadoPage'
 const mockedGetPago = vi.mocked(getPago)
 const mockedGetPedido = vi.mocked(getPedido)
 const mockedCrearPago = vi.mocked(crearPago)
+const mockedSincronizarPago = vi.mocked(sincronizarPago)
 
 function price(value: number): string {
   return formatPrice(value).replace(/[\u00a0\u202f]/g, ' ')
@@ -102,8 +105,10 @@ beforeEach(() => {
   mockedGetPago.mockReset()
   mockedGetPedido.mockReset()
   mockedCrearPago.mockReset()
+  mockedSincronizarPago.mockReset()
   mockedGetPago.mockResolvedValue(buildPago('approved', { mp_status_detail: 'accredited' }))
   mockedGetPedido.mockResolvedValue(buildDetail())
+  mockedSincronizarPago.mockResolvedValue(buildPago('pending'))
 })
 
 afterEach(() => {
@@ -369,5 +374,35 @@ describe('PagoResultadoPage', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Cargando estado del pago...')
     resolvePago(buildPago('approved'))
+  })
+
+  it('auto-synchronizes once for checkout_pro_pending and promotes approved status', async () => {
+    mockedGetPago.mockResolvedValue(
+      buildPago('pending', { mp_payment_id: null, mp_status_detail: 'checkout_pro_pending' }),
+    )
+    mockedGetPedido.mockResolvedValue(buildDetail({ estado_codigo: 'PENDIENTE' }))
+    mockedSincronizarPago.mockResolvedValue(
+      buildPago('approved', { mp_payment_id: '196608698989', mp_status_detail: 'accredited' }),
+    )
+
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Pago aprobado' })).toBeInTheDocument()
+    expect(mockedSincronizarPago).toHaveBeenCalledTimes(1)
+    expect(mockedSincronizarPago).toHaveBeenCalledWith(15)
+  })
+
+  it('auto-synchronizes when returning with payment_id query param and supports manual refresh', async () => {
+    mockedGetPago.mockResolvedValue(buildPago('pending'))
+    mockedGetPedido.mockResolvedValue(buildDetail({ estado_codigo: 'PENDIENTE' }))
+    mockedSincronizarPago.mockResolvedValue(buildPago('pending'))
+
+    renderPage('/pagar/15/resultado?payment_id=12345&status=approved')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Pago pendiente de confirmación' }),
+    ).toBeInTheDocument()
+    expect(mockedSincronizarPago).toHaveBeenCalledTimes(1)
+    expect(mockedSincronizarPago).toHaveBeenCalledWith(15)
   })
 })

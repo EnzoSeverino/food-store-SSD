@@ -187,6 +187,19 @@ class E2EMercadoPagoGateway:
     async def obtener_pago(self, payment_id: str):
         return self._payments.get(payment_id)
 
+    async def buscar_ultimo_pago_por_referencia(self, external_reference: str):
+        matches = [
+            payment
+            for payment in self._payments.values()
+            if payment.external_reference == external_reference
+        ]
+        if not matches:
+            return None
+        for payment in reversed(matches):
+            if payment.status == "approved":
+                return payment
+        return matches[-1]
+
 
 async def _reset_and_seed_database() -> dict[str, Any]:
     from app.core.security import hash_password

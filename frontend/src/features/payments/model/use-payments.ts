@@ -7,6 +7,7 @@ import {
   getPago,
   isApiError,
   queryKeys,
+  sincronizarPago,
   toApiError,
   type CrearPagoPayload,
   type PagoResponse,
@@ -176,6 +177,23 @@ export function useCrearPreferenciaPago() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: pagoQueryKey(pedidoId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.detail(pedidoId) }),
+      ])
+    },
+  })
+}
+
+export function useSincronizarPago() {
+  const queryClient = useQueryClient()
+
+  return useMutation<PagoResponse, Error, number>({
+    mutationFn: (pedidoId) => sincronizarPago(pedidoId),
+    onSuccess: async (data, pedidoId) => {
+      queryClient.setQueryData(pagoQueryKey(pedidoId), data)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.detail(pedidoId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.pedidos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.productos.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.metricas.all }),
       ])
     },
   })

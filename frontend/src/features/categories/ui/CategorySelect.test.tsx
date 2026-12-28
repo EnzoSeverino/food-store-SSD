@@ -1,6 +1,9 @@
-﻿import { render, screen } from '@testing-library/react'
+﻿import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+
+import { chooseSelectOption } from '@/test/select-option'
 
 import { CategorySelect } from './CategorySelect'
 
@@ -27,21 +30,35 @@ describe('CategorySelect', () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
 
-    render(
-      <CategorySelect label="Categoría padre" value={null} onChange={onChange} categories={tree} />,
-    )
+    function ControlledSelect() {
+      const [value, setValue] = useState<number | null>(null)
+      return (
+        <CategorySelect
+          label="Categoría padre"
+          value={value}
+          onChange={(next) => {
+            setValue(next)
+            onChange(next)
+          }}
+          categories={tree}
+        />
+      )
+    }
+
+    render(<ControlledSelect />)
 
     const select = screen.getByLabelText('Categoría padre')
     expect(select).toBeInTheDocument()
-    // nested options exist (indented label contains the name)
-    expect(screen.getByRole('option', { name: 'Bebidas' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Gaseosas/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Con gas/ })).toBeInTheDocument()
-
-    await user.selectOptions(select, '2')
+    // open listbox to verify nested options exist (indented label contains the name)
+    await user.click(select)
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'Bebidas' })).toBeInTheDocument()
+    expect(within(listbox).getByRole('option', { name: /Gaseosas/ })).toBeInTheDocument()
+    expect(within(listbox).getByRole('option', { name: /Con gas/ })).toBeInTheDocument()
+    await user.click(within(listbox).getByRole('option', { name: /Gaseosas/ }))
     expect(onChange).toHaveBeenCalledWith(2)
 
-    await user.selectOptions(select, '')
+    await chooseSelectOption(user, select, 'Sin categoría padre (raíz)')
     expect(onChange).toHaveBeenCalledWith(null)
   })
 })

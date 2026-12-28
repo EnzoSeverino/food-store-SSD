@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { LAST_ADMIN_MESSAGE, formatRegistrationDate } from '@/features/users-admin'
 import {
   ApiError,
@@ -149,7 +151,7 @@ describe('AdminUsuariosPage', () => {
       ),
     )
 
-    await actor.selectOptions(screen.getByLabelText('Rol'), 'STOCK')
+    await chooseSelectOption(actor, screen.getByLabelText('Rol'), 'Stock')
     await waitFor(() =>
       expect(mockedGetAdminUsers).toHaveBeenLastCalledWith(
         {

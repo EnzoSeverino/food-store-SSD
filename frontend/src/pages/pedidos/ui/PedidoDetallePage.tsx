@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import { PedidoDetailView, usePedidoDetail } from '@/features/order-visibility'
-import { PaymentStatusSection } from '@/features/payments'
+import { PaymentStatusSection, useSincronizarPago } from '@/features/payments'
 import { errorMessageFor, toApiError, type EstadoPedidoCodigo } from '@/shared/api'
 import { cn, parsePositiveIntId } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
@@ -33,7 +33,7 @@ function OrderProgressBar({ estado }: { estado: EstadoPedidoCodigo }) {
 
   return (
     <Card padding="md" className="mt-6">
-      <ol aria-label="Progreso del pedido" className="grid grid-cols-5 gap-2">
+      <ol aria-label="Progreso del pedido" className="grid grid-cols-5 gap-1 sm:gap-2">
         {PROGRESS_STEPS.map((step, index) => {
           const isCompleted = index < currentIndex
           const isCurrent = index === currentIndex
@@ -68,7 +68,7 @@ function OrderProgressBar({ estado }: { estado: EstadoPedidoCodigo }) {
               </div>
               <span
                 className={cn(
-                  'text-xs',
+                  'text-[10px] leading-tight sm:text-xs',
                   isCurrent
                     ? 'font-semibold text-ink'
                     : isCompleted
@@ -103,6 +103,7 @@ export function PedidoDetallePage() {
   const parsedId = parsePositiveIntId(pedidoId)
   const user = useAuthStore((state) => state.user)
   const { data, isLoading, isError, error } = usePedidoDetail(parsedId)
+  const syncPago = useSincronizarPago()
 
   if (parsedId === null) {
     return (
@@ -171,7 +172,12 @@ export function PedidoDetallePage() {
         <PedidoDetailView detail={data} />
       </div>
       <div className="mt-6">
-        <PaymentStatusSection pedido={data} pago={data.pago} />
+        <PaymentStatusSection
+          pedido={data}
+          pago={data.pago}
+          onSync={() => syncPago.mutate(data.id)}
+          isSyncing={syncPago.isPending}
+        />
       </div>
       {canOwnerCancelPending ? (
         <div className="mt-6">

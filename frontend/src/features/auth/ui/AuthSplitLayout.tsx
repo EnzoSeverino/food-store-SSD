@@ -24,12 +24,12 @@ export function AuthSplitLayout({ title, subtitle, children }: AuthSplitLayoutPr
 
   return (
     <div className="grid flex-1 grid-cols-1 lg:grid-cols-2">
-      <section className="flex flex-col items-center justify-center bg-surface-warm px-6 py-10 text-center sm:p-12">
-        <div className="flex w-full max-w-md flex-col items-center gap-6">
+      <section className="flex flex-col items-center justify-center bg-surface-warm px-6 py-6 text-center sm:p-10 lg:p-12">
+        <div className="flex w-full max-w-md flex-col items-center gap-4 sm:gap-6">
           <img
             src={loginChefDeliveryImg}
             alt="Ilustración de chef y repartidor en bicicleta de Food Store"
-            className="h-64 w-64 rounded-xl object-cover sm:h-80 sm:w-80"
+            className="h-36 w-36 rounded-xl object-cover sm:h-64 sm:w-64 lg:h-80 lg:w-80"
           />
           <div className="flex flex-col gap-2">
             <h2 className="font-display text-[28px] leading-[34px] font-bold tracking-[-0.25px] text-balance text-ink sm:text-[36px] sm:leading-[44px] sm:tracking-[-0.5px]">
@@ -43,7 +43,7 @@ export function AuthSplitLayout({ title, subtitle, children }: AuthSplitLayoutPr
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-surface p-6 sm:p-8 lg:p-16">
+      <section className="flex items-center justify-center bg-surface p-5 sm:p-8 lg:p-16">
         <div className="flex w-full max-w-md flex-col gap-6">
           <nav
             aria-label="Modo de autenticación"

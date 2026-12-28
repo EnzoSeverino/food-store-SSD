@@ -33,7 +33,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalPr
   return createPortal(
     <div
       data-modal-backdrop=""
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-3 sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose()
@@ -47,7 +47,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: ModalPr
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'max-h-[90vh] w-full overflow-y-auto rounded-xl border border-border bg-surface p-6 text-ink shadow-xl outline-none',
+          'animate-modal-in max-h-[90vh] w-full overflow-y-auto rounded-xl border border-border bg-surface p-4 text-ink shadow-xl outline-none sm:p-6',
           MODAL_SIZES[size],
         )}
       >

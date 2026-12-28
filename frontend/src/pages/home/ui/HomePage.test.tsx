@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { useAuthStore, type Role } from '@/shared/stores/auth-store'
 import { useCartStore } from '@/shared/stores/cart-store'
 import { useUiStore } from '@/shared/stores/ui-store'
@@ -131,7 +133,7 @@ describe('HomePage catalog', () => {
     renderPage()
     await screen.findByText('Pizza Margarita')
 
-    await user.selectOptions(screen.getByLabelText('Categoría'), '1')
+    await chooseSelectOption(user, screen.getByLabelText('Categoría'), 'Pizzas')
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ categoria: 1, skip: 0 }),
@@ -173,7 +175,7 @@ describe('HomePage catalog', () => {
     await user.click(bebidasChip)
 
     expect(bebidasChip).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByLabelText('Categoría')).toHaveValue('2')
+    expect(screen.getByLabelText('Categoría')).toHaveAttribute('data-value', '2')
     await waitFor(() => {
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ categoria: 2, skip: 0 }),
@@ -183,7 +185,7 @@ describe('HomePage catalog', () => {
 
     await user.click(todosChip)
     expect(todosChip).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByLabelText('Categoría')).toHaveValue('')
+    expect(screen.getByLabelText('Categoría')).toHaveAttribute('data-value', '')
   })
 
   it('shows empty state', async () => {

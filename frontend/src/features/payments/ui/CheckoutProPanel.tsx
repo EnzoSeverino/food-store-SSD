@@ -2,7 +2,7 @@ import { ExternalLink, ShieldCheck, Wallet } from 'lucide-react'
 import { useState } from 'react'
 
 import { errorMessageFor, toApiError } from '@/shared/api'
-import { getMpPublicKey } from '@/shared/config/env'
+import { isMpSandbox } from '@/shared/config/env'
 import { formatPrice } from '@/shared/lib'
 import { Alert, Button, Card } from '@/shared/ui'
 
@@ -25,7 +25,7 @@ export function CheckoutProPanel({
 }: CheckoutProPanelProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const mutation = useCrearPreferenciaPago()
-  const isSandbox = Boolean(getMpPublicKey()?.startsWith('TEST-'))
+  const isSandbox = isMpSandbox()
 
   async function handleCheckoutPro() {
     setErrorMessage(null)

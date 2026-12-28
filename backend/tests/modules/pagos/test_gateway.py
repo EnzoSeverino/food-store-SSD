@@ -406,3 +406,163 @@ def test_get_mercadopago_gateway_builds_sdk_gateway(monkeypatch):
     assert isinstance(gateway, MercadoPagoSdkGateway)
     assert captured["access_token"] == "TEST-token"
     assert gateway._notification_url == "https://example.com/webhook"
+
+
+@pytest.mark.parametrize(
+    ("raw_url", "expected"),
+    [
+        ("https://example.com/webhook", "https://example.com/webhook?source_news=webhooks"),
+        (
+            "https://example.com/webhook?foo=bar",
+            "https://example.com/webhook?foo=bar&source_news=webhooks",
+        ),
+        (
+            "https://example.com/webhook?source_news=ipn",
+            "https://example.com/webhook?source_news=ipn",
+        ),
+        (
+            "https://example.com/webhook?SOURCE_NEWS=webhooks&x=1",
+            "https://example.com/webhook?SOURCE_NEWS=webhooks&x=1",
+        ),
+    ],
+)
+def test_preference_payload_appends_source_news_webhooks_safely(raw_url, expected):
+    gateway = MercadoPagoSdkGateway("TEST-token", notification_url=raw_url)
+    payload = gateway._build_preference_payload(
+        pedido_id=15,
+        items=[{"nombre_snapshot": "Pizza", "cantidad": 1, "precio_snapshot": Decimal("100.00")}],
+        costo_envio=Decimal("0.00"),
+        payer_email="ada@example.com",
+        back_url="http://localhost:5173/pagar/15/resultado",
+    )
+    assert payload["notification_url"] == expected
+
+
+def test_preference_payload_omits_notification_url_when_not_configured():
+    gateway = MercadoPagoSdkGateway("TEST-token", notification_url=None)
+    payload = gateway._build_preference_payload(
+        pedido_id=15,
+        items=[{"nombre_snapshot": "Pizza", "cantidad": 1, "precio_snapshot": Decimal("100.00")}],
+        costo_envio=Decimal("0.00"),
+        payer_email="ada@example.com",
+        back_url="http://localhost:5173/pagar/15/resultado",
+    )
+    assert "notification_url" not in payload
+
+
+class _FakePaymentResource:
+    def __init__(self, search_response=None, search_error=None):
+        self.search_calls: list[dict] = []
+        self._search_response = search_response
+        self._search_error = search_error
+
+    def search(self, filters):
+        self.search_calls.append(filters)
+        if self._search_error is not None:
+            raise self._search_error
+        return self._search_response
+
+
+class _FakePaymentSdk:
+    def __init__(self, payment_resource):
+        self._payment_resource = payment_resource
+
+    def payment(self):
+        return self._payment_resource
+
+
+@pytest.mark.asyncio
+async def test_search_latest_payment_prioritizes_approved_and_orders_desc(monkeypatch):
+    payment_resource = _FakePaymentResource(
+        search_response={
+            "status": 200,
+            "response": {
+                "results": [
+                    {
+                        "id": 222,
+                        "status": "rejected",
+                        "status_detail": "cc_rejected_other_reason",
+                        "external_reference": "36",
+                        "transaction_amount": 5500,
+                    },
+                    {
+                        "id": 111,
+                        "status": "approved",
+                        "status_detail": "accredited",
+                        "external_reference": "36",
+                        "transaction_amount": 5500,
+                    },
+                ]
+            },
+        }
+    )
+    monkeypatch.setattr(gateway_module, "SDK", lambda _token: _FakePaymentSdk(payment_resource))
+    gateway = MercadoPagoSdkGateway("TEST-token")
+
+    result = await gateway.buscar_ultimo_pago_por_referencia("36")
+
+    assert payment_resource.search_calls == [
+        {"external_reference": "36", "sort": "date_created", "criteria": "desc"}
+    ]
+    assert result is not None
+    assert result.id == "111"
+    assert result.status == "approved"
+    assert result.monto == Decimal("5500")
+
+
+@pytest.mark.asyncio
+async def test_search_latest_payment_returns_most_recent_when_none_approved_or_none_when_empty(
+    monkeypatch,
+):
+    payment_resource = _FakePaymentResource(
+        search_response={
+            "status": 200,
+            "response": {
+                "results": [
+                    {
+                        "id": 333,
+                        "status": "in_process",
+                        "status_detail": "pending_review_manual",
+                        "external_reference": "36",
+                        "transaction_amount": 5500,
+                    },
+                    {
+                        "id": 222,
+                        "status": "rejected",
+                        "status_detail": "cc_rejected_other_reason",
+                        "external_reference": "36",
+                        "transaction_amount": 5500,
+                    },
+                ]
+            },
+        }
+    )
+    monkeypatch.setattr(gateway_module, "SDK", lambda _token: _FakePaymentSdk(payment_resource))
+    gateway = MercadoPagoSdkGateway("TEST-token")
+
+    result = await gateway.buscar_ultimo_pago_por_referencia("36")
+    assert result is not None
+    assert result.id == "333"
+    assert result.status == "in_process"
+
+    empty_resource = _FakePaymentResource(search_response={"status": 200, "response": {"results": []}})
+    monkeypatch.setattr(gateway_module, "SDK", lambda _token: _FakePaymentSdk(empty_resource))
+    gateway = MercadoPagoSdkGateway("TEST-token")
+    assert await gateway.buscar_ultimo_pago_por_referencia("999") is None
+
+
+@pytest.mark.asyncio
+async def test_search_latest_payment_wraps_errors_and_timeouts(monkeypatch):
+    from app.modules.pagos.gateway import MercadoPagoTimeoutError
+
+    err_resource = _FakePaymentResource(search_response={"status": 500, "response": {}})
+    monkeypatch.setattr(gateway_module, "SDK", lambda _token: _FakePaymentSdk(err_resource))
+    gateway = MercadoPagoSdkGateway("TEST-token")
+    with pytest.raises(MercadoPagoGatewayError):
+        await gateway.buscar_ultimo_pago_por_referencia("36")
+
+    timeout_resource = _FakePaymentResource(search_error=TimeoutError("boom"))
+    monkeypatch.setattr(gateway_module, "SDK", lambda _token: _FakePaymentSdk(timeout_resource))
+    gateway = MercadoPagoSdkGateway("TEST-token")
+    with pytest.raises(MercadoPagoTimeoutError):
+        await gateway.buscar_ultimo_pago_por_referencia("36")

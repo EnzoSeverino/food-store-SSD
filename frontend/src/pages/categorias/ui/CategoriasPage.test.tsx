@@ -185,7 +185,7 @@ describe('CategoriasPage', () => {
     await screen.findByText('Bebidas')
 
     await user.click(screen.getByRole('button', { name: 'Agregar subcategoría a Bebidas' }))
-    expect(screen.getByLabelText('Categoría padre')).toHaveValue('1')
+    expect(screen.getByLabelText('Categoría padre')).toHaveAttribute('data-value', '1')
     await user.type(screen.getByLabelText('Nombre'), 'Aguas')
     await user.click(screen.getByRole('button', { name: 'Crear categoría' }))
 

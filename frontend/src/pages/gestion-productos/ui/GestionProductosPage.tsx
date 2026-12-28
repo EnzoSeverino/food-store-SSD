@@ -73,8 +73,8 @@ export function GestionProductosPage() {
       </div>
 
       <Card padding="sm" className="mt-6">
-        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
-          <div className="md:col-span-4">
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-4">
             <Input
               label="Buscar"
               name="busqueda"
@@ -84,7 +84,7 @@ export function GestionProductosPage() {
               placeholder="Buscar producto..."
             />
           </div>
-          <div className="md:col-span-3">
+          <div className="lg:col-span-3">
             <CategorySelect
               id="productos-categoria-filter"
               label="Categoría"
@@ -95,7 +95,7 @@ export function GestionProductosPage() {
               emptyOptionLabel="Todas las categorías"
             />
           </div>
-          <div className="md:col-span-3">
+          <div className="lg:col-span-3">
             <Select
               id="productos-disponibilidad-filter"
               label="Estado"
@@ -107,7 +107,7 @@ export function GestionProductosPage() {
               <option value="false">No disponibles</option>
             </Select>
           </div>
-          <div className="pb-2 md:col-span-2">
+          <div className="pb-2 lg:col-span-2">
             <Checkbox
               label="Incluir eliminados"
               checked={controller.includeDeleted}
@@ -171,7 +171,7 @@ export function GestionProductosPage() {
                         <ProductThumbnail src={product.imagen_url} name={product.nombre} />
                         <div className="min-w-0">
                           <div className="truncate font-medium text-ink">{product.nombre}</div>
-                          <div className="max-w-md truncate text-xs text-ink-muted">
+                          <div className="max-w-[200px] truncate text-xs text-ink-muted sm:max-w-xs lg:max-w-md">
                             {product.descripcion}
                           </div>
                         </div>

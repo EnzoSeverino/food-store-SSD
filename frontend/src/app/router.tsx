@@ -6,9 +6,16 @@ import { RequireRole } from '@/app/guards/require-role'
 import { AuthRouteLayout } from '@/app/layouts/auth-layout'
 import { AppShellLayout } from '@/app/layouts/app-shell-layout'
 import { RouteErrorFallback } from '@/app/providers/error-boundary'
+import { AdminConfiguracionPage } from '@/pages/admin-configuracion'
+import { AdminUsuariosPage } from '@/pages/admin-usuarios'
 import { CarritoPage } from '@/pages/carrito'
+import { CategoriasPage } from '@/pages/categorias'
 import { DireccionesPage } from '@/pages/direcciones'
+import { GestionPedidosPage } from '@/pages/gestion-pedidos'
+import { GestionProductosPage } from '@/pages/gestion-productos'
+import { GestionStockPage } from '@/pages/gestion-stock'
 import { HomePage } from '@/pages/home'
+import { IngredientesPage } from '@/pages/ingredientes'
 import { LoginPage } from '@/pages/login'
 import { NotFoundPage } from '@/pages/not-found'
 import { PedidoDetallePage, PedidosPage } from '@/pages/pedidos'
@@ -24,29 +31,8 @@ const PagarPage = lazy(() => import('@/pages/pagar').then((m) => ({ default: m.P
 const PagoResultadoPage = lazy(() =>
   import('@/pages/pagar').then((m) => ({ default: m.PagoResultadoPage })),
 )
-const CategoriasPage = lazy(() =>
-  import('@/pages/categorias').then((m) => ({ default: m.CategoriasPage })),
-)
-const IngredientesPage = lazy(() =>
-  import('@/pages/ingredientes').then((m) => ({ default: m.IngredientesPage })),
-)
-const GestionProductosPage = lazy(() =>
-  import('@/pages/gestion-productos').then((m) => ({ default: m.GestionProductosPage })),
-)
-const GestionStockPage = lazy(() =>
-  import('@/pages/gestion-stock').then((m) => ({ default: m.GestionStockPage })),
-)
-const GestionPedidosPage = lazy(() =>
-  import('@/pages/gestion-pedidos').then((m) => ({ default: m.GestionPedidosPage })),
-)
-const AdminUsuariosPage = lazy(() =>
-  import('@/pages/admin-usuarios').then((m) => ({ default: m.AdminUsuariosPage })),
-)
 const AdminMetricasPage = lazy(() =>
   import('@/pages/admin-metricas').then((m) => ({ default: m.AdminMetricasPage })),
-)
-const AdminConfiguracionPage = lazy(() =>
-  import('@/pages/admin-configuracion').then((m) => ({ default: m.AdminConfiguracionPage })),
 )
 
 /**

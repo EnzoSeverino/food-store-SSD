@@ -28,6 +28,8 @@ class FakeMercadoPagoGateway:
         obtener_error: Exception | None = None,
         obtener_callback=None,
         obtener_pago_result: MercadoPagoOrderResult | None = None,
+        search_pago_result: MercadoPagoOrderResult | None = None,
+        search_pago_error: Exception | None = None,
         crear_delay: float = 0,
     ):
         self.status = status
@@ -38,11 +40,14 @@ class FakeMercadoPagoGateway:
         self.obtener_error = obtener_error
         self.obtener_callback = obtener_callback
         self.obtener_pago_result = obtener_pago_result
+        self.search_pago_result = search_pago_result
+        self.search_pago_error = search_pago_error
         self.crear_delay = crear_delay
         self.crear_calls: list[dict[str, Any]] = []
         self.obtener_calls: list[str] = []
         self.preferencia_calls: list[dict[str, Any]] = []
         self.obtener_pago_calls: list[str] = []
+        self.search_pago_calls: list[str] = []
 
     async def crear_orden(
         self,
@@ -152,6 +157,16 @@ class FakeMercadoPagoGateway:
                 result = replace(result, id=payment_id)
             return result
         return None
+
+    async def buscar_ultimo_pago_por_referencia(
+        self, external_reference: str
+    ) -> MercadoPagoOrderResult | None:
+        self.search_pago_calls.append(external_reference)
+        if self.search_pago_error is not None:
+            raise self.search_pago_error
+        if self.obtener_error is not None:
+            raise self.obtener_error
+        return self.search_pago_result
 
 
 @pytest.fixture

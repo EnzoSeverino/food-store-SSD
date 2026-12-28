@@ -17,6 +17,7 @@ export {
   useCrearPago,
   useCrearPreferenciaPago,
   usePago,
+  useSincronizarPago,
 } from './model/use-payments'
 export type { UsePagoOptions } from './model/use-payments'
 export {

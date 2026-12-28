@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { formatOrderDate } from '@/features/order-visibility'
 import { ApiError, getPedidos, type PedidoListResponse } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
@@ -98,9 +100,12 @@ describe('PedidosPage', () => {
     )
 
     const select = screen.getByLabelText('Estado')
-    expect(select).toHaveValue('')
-    expect(screen.getByRole('option', { name: 'Todos' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'En preparación' })).toBeInTheDocument()
+    expect(select).toHaveAttribute('data-value', '')
+    await actor.click(select)
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'Todos' })).toBeInTheDocument()
+    expect(within(listbox).getByRole('option', { name: 'En preparación' })).toBeInTheDocument()
+    await actor.keyboard('{Escape}')
 
     await actor.click(screen.getByRole('button', { name: 'Siguiente' }))
     await waitFor(() =>
@@ -110,7 +115,7 @@ describe('PedidosPage', () => {
       ),
     )
 
-    await actor.selectOptions(select, 'CONFIRMADO')
+    await chooseSelectOption(actor, select, 'Confirmado')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         {
@@ -123,7 +128,7 @@ describe('PedidosPage', () => {
       ),
     )
 
-    await actor.selectOptions(select, '')
+    await chooseSelectOption(actor, select, 'Todos')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         { skip: 0, limit: 10, solo_propios: true },
@@ -148,7 +153,7 @@ describe('PedidosPage', () => {
     await actor.click(confirmadoTab)
 
     expect(confirmadoTab).toHaveAttribute('aria-selected', 'true')
-    expect(select).toHaveValue('CONFIRMADO')
+    expect(select).toHaveAttribute('data-value', 'CONFIRMADO')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         {
@@ -163,7 +168,7 @@ describe('PedidosPage', () => {
 
     await actor.click(todosTab)
     expect(todosTab).toHaveAttribute('aria-selected', 'true')
-    expect(select).toHaveValue('')
+    expect(select).toHaveAttribute('data-value', '')
     await waitFor(() =>
       expect(mockedGetPedidos).toHaveBeenLastCalledWith(
         { skip: 0, limit: 10, solo_propios: true },

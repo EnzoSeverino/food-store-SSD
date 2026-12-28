@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { api } from './client'
-import { crearPago, getPago, type PagoResponse } from './pagos'
+import { crearPago, getPago, sincronizarPago, type PagoResponse } from './pagos'
 
 vi.mock('./client', () => ({
   api: {
@@ -66,6 +66,15 @@ describe('pagos api', () => {
     const result = await getPago(15)
 
     expect(mockedApi.get).toHaveBeenCalledWith('/pagos/15')
+    expect(result).toEqual(pago)
+  })
+
+  it('posts to /pagos/{pedidoId}/sincronizar to reconcile payment status', async () => {
+    mockedApi.post.mockResolvedValueOnce({ data: pago } as never)
+
+    const result = await sincronizarPago(15)
+
+    expect(mockedApi.post).toHaveBeenCalledWith('/pagos/15/sincronizar')
     expect(result).toEqual(pago)
   })
 })

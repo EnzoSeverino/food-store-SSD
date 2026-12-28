@@ -26,7 +26,11 @@ export function PageContainer({
   return (
     <Component
       {...rest}
-      className={cn('mx-auto w-full px-4 py-8 sm:px-6', sizeClasses[size], className)}
+      className={cn(
+        'animate-view-in mx-auto w-full px-4 py-5 sm:px-6 sm:py-8',
+        sizeClasses[size],
+        className,
+      )}
     />
   )
 }

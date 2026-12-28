@@ -416,47 +416,33 @@ async def crear_preferencia_pago(
     }
 
 
-async def _aplicar_notificacion_pago(
-    resource_id: str,
+async def _aplicar_resultado_pago(
+    result: MercadoPagoOrderResult,
     *,
-    notification_type: str | None = None,
-    gateway: MercadoPagoGateway | None = None,
     uow_factory=UnitOfWork,
 ) -> Literal["processed", "ignored"]:
-    if gateway is None:
-        gateway = get_mercadopago_gateway()
-
-    normalized_type = notification_type.strip().lower() if notification_type else None
-    if normalized_type == "payment":
-        result = await gateway.obtener_pago(resource_id)
-    elif normalized_type == "order":
-        result = await gateway.obtener_orden(resource_id)
-    else:
-        result = await gateway.obtener_orden(resource_id)
-        if result is None and hasattr(gateway, "obtener_pago"):
-            result = await gateway.obtener_pago(resource_id)
-    if result is None:
-        return "ignored"
-
     detail = result.status_detail[:255] if result.status_detail else None
     should_confirm = False
     pago_id: int | None = None
     pedido_id: int | None = None
 
     async with uow_factory() as uow:
-        pago = await uow.pagos.get_by_mp_payment_id_for_update(result.id)
-        if pago is None and result.external_reference:
+        # Lock the parent order row first so concurrent webhook + sync calls serialize cleanly.
+        ref_pedido_id: int | None = None
+        locked_pedido = None
+        if result.external_reference:
             reference = result.external_reference.strip()
             if reference.isdigit():
-                ref_pedido_id = int(reference)
-                if 0 < ref_pedido_id <= 2**63 - 1:
-                    pedido = await uow.pedidos.get_by_id_for_update(ref_pedido_id)
-                    if pedido is not None:
-                        active = await uow.pagos.get_active_for_pedido(
-                            ref_pedido_id, for_update=True
-                        )
-                        if active is not None and active.mp_payment_id in (None, result.id):
-                            pago = active
+                candidate_id = int(reference)
+                if 0 < candidate_id <= 2**63 - 1:
+                    ref_pedido_id = candidate_id
+                    locked_pedido = await uow.pedidos.get_by_id_for_update(candidate_id)
+
+        pago = await uow.pagos.get_by_mp_payment_id_for_update(result.id)
+        if pago is None and locked_pedido is not None and ref_pedido_id is not None:
+            active = await uow.pagos.get_active_for_pedido(ref_pedido_id, for_update=True)
+            if active is not None and active.mp_payment_id in (None, result.id):
+                pago = active
         if pago is None:
             return "ignored"
 
@@ -525,6 +511,31 @@ async def _aplicar_notificacion_pago(
     if result.status == "approved" and should_confirm and pedido_id is not None:
         await confirmar_pedido_por_pago(pedido_id, pago_id=pago_id, uow_factory=uow_factory)
     return "processed"
+
+
+async def _aplicar_notificacion_pago(
+    resource_id: str,
+    *,
+    notification_type: str | None = None,
+    gateway: MercadoPagoGateway | None = None,
+    uow_factory=UnitOfWork,
+) -> Literal["processed", "ignored"]:
+    if gateway is None:
+        gateway = get_mercadopago_gateway()
+
+    normalized_type = notification_type.strip().lower() if notification_type else None
+    if normalized_type == "payment":
+        result = await gateway.obtener_pago(resource_id)
+    elif normalized_type == "order":
+        result = await gateway.obtener_orden(resource_id)
+    else:
+        result = await gateway.obtener_orden(resource_id)
+        if result is None and hasattr(gateway, "obtener_pago"):
+            result = await gateway.obtener_pago(resource_id)
+    if result is None:
+        return "ignored"
+
+    return await _aplicar_resultado_pago(result, uow_factory=uow_factory)
 
 
 async def procesar_notificacion_pago(
@@ -666,3 +677,57 @@ async def obtener_pago(uow: UnitOfWork, pedido_id: int, actor: AuthenticatedUser
     if pago is None:
         raise NotFoundError(PAYMENT_NOT_FOUND)
     return serialize_pago(pago)
+
+
+async def sincronizar_pago(
+    uow_factory,
+    gateway: MercadoPagoGateway,
+    *,
+    pedido_id: int,
+    actor: AuthenticatedUser,
+) -> dict[str, Any]:
+    """Reconcile an active payment attempt directly against MercadoPago."""
+    async with uow_factory(readonly=True) as uow:
+        pedido = await uow.pedidos.get_by_id(pedido_id)
+        if pedido is None:
+            raise NotFoundError(ORDER_NOT_FOUND)
+
+        actor_roles = set(actor.roles or [])
+        if not actor_roles.intersection(MANAGEMENT_ROLES):
+            if "CLIENT" not in actor_roles or pedido.usuario_id != actor.id:
+                raise ForbiddenError("You do not have permission to sync this payment.")
+
+        pago = await uow.pagos.get_latest_by_pedido(pedido_id)
+        if pago is None:
+            raise NotFoundError(PAYMENT_NOT_FOUND)
+
+        if pago.mp_status not in ACTIVE_MP_STATUSES:
+            return serialize_pago(pago)
+
+        mp_payment_id = pago.mp_payment_id
+        mp_status_detail = pago.mp_status_detail
+
+    try:
+        if mp_payment_id is None or mp_status_detail == "checkout_pro_pending":
+            result = await gateway.buscar_ultimo_pago_por_referencia(str(pedido_id))
+        else:
+            result = await gateway.obtener_orden(mp_payment_id)
+            if result is None:
+                result = await gateway.obtener_pago(mp_payment_id)
+    except MercadoPagoTimeoutError:
+        raise BadGatewayError(
+            "The payment provider timed out while synchronizing the payment status."
+        ) from None
+    except MercadoPagoGatewayError:
+        raise BadGatewayError(
+            "The payment provider could not synchronize the payment status."
+        ) from None
+
+    if result is not None:
+        await _aplicar_resultado_pago(result, uow_factory=uow_factory)
+
+    async with uow_factory(readonly=True) as uow:
+        refreshed = await uow.pagos.get_latest_by_pedido(pedido_id)
+        if refreshed is None:
+            raise NotFoundError(PAYMENT_NOT_FOUND)
+        return serialize_pago(refreshed)

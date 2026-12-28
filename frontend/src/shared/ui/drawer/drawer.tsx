@@ -43,7 +43,7 @@ export function Drawer({
       <div
         data-drawer-backdrop=""
         aria-hidden="true"
-        className="absolute inset-0 bg-ink/50"
+        className="animate-fade-in absolute inset-0 bg-ink/50"
         onClick={onClose}
       />
       <aside
@@ -55,7 +55,9 @@ export function Drawer({
         tabIndex={-1}
         className={cn(
           'relative z-10 flex h-full w-full max-w-md flex-col bg-surface p-4 text-ink shadow-xl outline-none',
-          side === 'right' ? 'border-l border-border' : 'border-r border-border',
+          side === 'right'
+            ? 'animate-drawer-right border-l border-border'
+            : 'animate-drawer-left border-r border-border',
         )}
       >
         <div className="flex items-center justify-between gap-3">

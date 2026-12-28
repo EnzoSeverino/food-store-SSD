@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { ApiError } from '@/shared/api'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
@@ -84,7 +86,7 @@ describe('IngredientesPage', () => {
       skip: 0,
       limit: 10,
     })
-    await user.selectOptions(screen.getByLabelText('Filtro'), 'true')
+    await chooseSelectOption(user, screen.getByLabelText('Filtro'), 'Solo alérgenos')
 
     await waitFor(() =>
       expect(mockedGetIngredients).toHaveBeenLastCalledWith(

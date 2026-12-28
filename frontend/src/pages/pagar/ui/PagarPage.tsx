@@ -130,7 +130,7 @@ export function PagarPage() {
 
       <Card
         padding="sm"
-        className="mt-4 flex items-center justify-between gap-4 bg-surface-warm/50"
+        className="mt-4 flex flex-wrap items-center justify-between gap-2 bg-surface-warm/50 sm:gap-4"
       >
         <p className="text-sm font-medium text-ink-muted">Total a pagar</p>
         <p className="font-display text-2xl font-bold tabular-nums text-ink">

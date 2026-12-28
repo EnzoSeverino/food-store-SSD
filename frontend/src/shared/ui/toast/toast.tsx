@@ -101,7 +101,7 @@ export function Toast({ toast, onDismiss, duration = DEFAULT_TOAST_DURATION }: T
         }
       }}
       className={cn(
-        'flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg',
+        'animate-toast-in flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg',
         variantClasses[toast.variant],
       )}
     >

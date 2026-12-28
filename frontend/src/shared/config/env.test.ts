@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getGoogleClientId, getMpPublicKey, parseEnv } from '@/shared/config/env'
+import { getGoogleClientId, getMpPublicKey, isMpSandbox, parseEnv } from '@/shared/config/env'
 
 const baseUrl = 'http://localhost:8000/api/v1'
 
@@ -86,6 +86,32 @@ describe('parseEnv', () => {
       expect(present.env.googleClientId).toBe('123.apps.googleusercontent.com')
     }
   })
+
+  it('parses VITE_MERCADOPAGO_SANDBOX boolean flags optionally', () => {
+    for (const truthy of ['true', 'TRUE', ' true ', '1']) {
+      const result = parseEnv({ VITE_API_BASE_URL: baseUrl, VITE_MERCADOPAGO_SANDBOX: truthy })
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.env.mpSandbox).toBe(true)
+      }
+    }
+
+    for (const falsy of ['false', 'FALSE', ' false ', '0']) {
+      const result = parseEnv({ VITE_API_BASE_URL: baseUrl, VITE_MERCADOPAGO_SANDBOX: falsy })
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.env.mpSandbox).toBe(false)
+      }
+    }
+
+    for (const unset of ['', '   ', 'maybe', undefined]) {
+      const result = parseEnv({ VITE_API_BASE_URL: baseUrl, VITE_MERCADOPAGO_SANDBOX: unset })
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.env.mpSandbox).toBeUndefined()
+      }
+    }
+  })
 })
 
 afterEach(() => {
@@ -116,6 +142,32 @@ describe('getMpPublicKey', () => {
     vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'TEST-abc')
 
     expect(getMpPublicKey()).toBeNull()
+  })
+})
+
+describe('isMpSandbox', () => {
+  it('prefers explicit VITE_MERCADOPAGO_SANDBOX over key prefix', () => {
+    vi.stubEnv('VITE_API_BASE_URL', baseUrl)
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'APP_USR-test-account-key')
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', 'true')
+    expect(isMpSandbox()).toBe(true)
+
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'TEST-key')
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', 'false')
+    expect(isMpSandbox()).toBe(false)
+    expect(isMpSandbox('TEST-override-key')).toBe(false)
+  })
+
+  it('falls back to TEST- prefix when VITE_MERCADOPAGO_SANDBOX is unset', () => {
+    vi.stubEnv('VITE_API_BASE_URL', baseUrl)
+    vi.stubEnv('VITE_MERCADOPAGO_SANDBOX', '')
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'TEST-sandbox-key')
+    expect(isMpSandbox()).toBe(true)
+
+    vi.stubEnv('VITE_MERCADOPAGO_PUBLIC_KEY', 'APP_USR-prod-key')
+    expect(isMpSandbox()).toBe(false)
+    expect(isMpSandbox('TEST-override-key')).toBe(true)
+    expect(isMpSandbox('APP_USR-override-key')).toBe(false)
   })
 })
 

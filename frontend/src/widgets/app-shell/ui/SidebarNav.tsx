@@ -70,7 +70,7 @@ export function SidebarNav({
           open ? 'block' : 'hidden',
         )}
       >
-        <ul className="flex flex-col gap-1 md:flex-row md:items-center md:gap-7">
+        <ul className="flex flex-col gap-1 md:flex-row md:items-center md:gap-3 lg:gap-6">
           {items.map((item) => {
             const Icon = NAV_ICONS[item.id]
 
@@ -82,14 +82,16 @@ export function SidebarNav({
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      'flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:rounded-none md:border-b-2 md:bg-transparent md:px-0 md:py-5',
+                      'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:rounded-none md:border-b-2 md:bg-transparent md:px-0 md:py-5',
                       isActive
-                        ? 'bg-brand-50 font-semibold text-brand-700 md:border-brand-600 md:text-brand-600'
+                        ? 'bg-brand-50 text-brand-700 md:border-brand-600 md:text-brand-600'
                         : 'text-ink-muted hover:bg-surface-muted hover:text-ink md:border-transparent md:hover:bg-transparent',
                     )
                   }
                 >
-                  {Icon ? <Icon className="size-[18px] shrink-0" aria-hidden="true" /> : null}
+                  {Icon ? (
+                    <Icon className="size-[18px] shrink-0 md:hidden lg:block" aria-hidden="true" />
+                  ) : null}
                   <span>{item.label}</span>
                 </NavLink>
               </li>
@@ -106,7 +108,7 @@ export function SidebarNav({
         <div
           aria-hidden="true"
           onClick={onClose}
-          className="fixed inset-0 z-30 bg-ink/40 md:hidden"
+          className="animate-fade-in fixed inset-0 z-30 bg-ink/40 md:hidden"
         />
       ) : null}
 
@@ -114,7 +116,7 @@ export function SidebarNav({
         className={cn(
           'w-60 shrink-0 flex-col border-r border-border bg-surface p-4',
           open
-            ? 'fixed inset-y-0 left-0 z-40 flex shadow-xl md:sticky md:top-0 md:h-screen md:shadow-none'
+            ? 'animate-drawer-left fixed inset-y-0 left-0 z-40 flex shadow-xl md:sticky md:top-0 md:h-screen md:animate-none md:shadow-none'
             : 'hidden md:sticky md:top-0 md:flex md:h-screen',
         )}
       >

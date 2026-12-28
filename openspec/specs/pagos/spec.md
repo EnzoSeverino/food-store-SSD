@@ -92,12 +92,26 @@ For an eligible order, the system SHALL revalidate sufficient stock and absence 
 
 ### Requirement: Checkout Pro preference endpoint
 
-The system SHALL expose `POST /api/v1/pagos/preferencia` (rate-limited to `10/minute`) accepting `{ pedido_id }` (`BaseSchema(extra="forbid")`) for `CLIENT` and `ADMIN` owners of a `PENDIENTE` `MERCADOPAGO` order. It MUST validate order existence (`404`), ownership (`403`), pending state (`409`), `MERCADOPAGO` method (`400`), absence of approved payment (`409`), and sufficient stock (`409`). When an active attempt exists with `mp_status_detail = "checkout_pro_pending"` and `mp_payment_id IS NULL`, it MUST reuse that attempt so the client can reopen Checkout Pro; other active attempts MUST respond `409`. It creates a MercadoPago Checkout Pro preference returning `201` with `{ pago, preference_id, init_point, sandbox_init_point }`.
+The system SHALL expose `POST /api/v1/pagos/preferencia` (rate-limited to `10/minute`) accepting `{ pedido_id }` (`BaseSchema(extra="forbid")`) for `CLIENT` and `ADMIN` owners of a `PENDIENTE` `MERCADOPAGO` order. It MUST validate order existence (`404`), ownership (`403`), pending state (`409`), `MERCADOPAGO` method (`400`), absence of approved payment (`409`), and sufficient stock (`409`). When an active attempt exists with `mp_status_detail = "checkout_pro_pending"` and `mp_payment_id IS NULL`, it MUST reuse that attempt so the client can reopen Checkout Pro; other active attempts MUST respond `409`. When `MP_NOTIFICATION_URL` is configured, the preference `notification_url` MUST ensure `source_news=webhooks` is present (preserving existing query parameters and never duplicating it). It creates a MercadoPago Checkout Pro preference returning `201` with `{ pago, preference_id, init_point, sandbox_init_point }`.
 
 #### Scenario: Create Checkout Pro preference
 - **GIVEN** an owned `PENDIENTE` `MERCADOPAGO` order with sufficient stock
 - **WHEN** the client posts `{ pedido_id }` to `/api/v1/pagos/preferencia`
 - **THEN** the system responds `201` with the pending `pago` (`checkout_pro_pending`), `preference_id`, `init_point`, and optional `sandbox_init_point`
+
+### Requirement: Payment synchronization endpoint
+
+The system SHALL expose `POST /api/v1/pagos/{pedido_id}/sincronizar` (rate-limited to `20/minute`) for owning `CLIENT` users and `PEDIDOS`/`ADMIN` roles (`403` for foreign clients and `STOCK`, `401` unauthenticated, `404` for unknown orders or orders without attempts, `503` when MercadoPago is not configured, `502` on provider timeout or error). If the latest attempt is already in a terminal state (`approved`, `rejected`, `cancelled`), it MUST return `200` with the stored payment without calling MercadoPago. If the latest attempt is active (`pending` or `in_process`), it MUST query the real status from MercadoPago—using `buscar_ultimo_pago_por_referencia(str(pedido_id))` (ordered by `date_created desc`, prioritizing `approved` over newer non-approved attempts) when `mp_payment_id` is `None` or `mp_status_detail = "checkout_pro_pending"`, or `obtener_orden` (with fallback to `obtener_pago`) otherwise—and apply the exact same locked (`FOR UPDATE` on the order row first), validated (`external_reference`, `monto`), monotonic, and idempotent confirmation path used by webhooks. When MercadoPago returns no payments for that reference, the endpoint MUST return `200` with the current stored payment unchanged.
+
+#### Scenario: Sync confirms approved Checkout Pro payment without webhook
+- **GIVEN** an owned `PENDIENTE` `MERCADOPAGO` order with a `checkout_pro_pending` attempt and an approved payment in MercadoPago matching `external_reference` and `monto`
+- **WHEN** the caller posts to `/api/v1/pagos/{pedido_id}/sincronizar`
+- **THEN** the system responds `200` with the `approved` payment, confirms the order as `SISTEMA`, and decrements stock once
+
+#### Scenario: Sync with no payments yet returns current pending state
+- **GIVEN** a `checkout_pro_pending` attempt with no matching payments in MercadoPago
+- **WHEN** the caller posts to `/api/v1/pagos/{pedido_id}/sincronizar`
+- **THEN** the system responds `200` with the unchanged `pending` attempt and leaves the order and stock untouched
 
 ### Requirement: Webhook real-status verification and status updates
 
@@ -168,8 +182,8 @@ A client MAY retry a rejected or cancelled payment by calling `POST /api/v1/pago
 ### Requirement: Payment page and dual online payment UI
 
 The `/pagar/:pedidoId` route for `CLIENT` and `ADMIN` SHALL show the order amount and render:
-- For a `PENDIENTE` `TARJETA` order without an active payment attempt: the MercadoPago CardPayment brick (`CardPaymentPanel`) with pre-submit validation and Spanish inline error feedback (plus a subtle Sandbox test-card hint when using a `TEST-` public key).
-- For a `PENDIENTE` `MERCADOPAGO` order: the `CheckoutProPanel` allowing the user to create a preference via `POST /api/v1/pagos/preferencia` and redirect to MercadoPago Checkout Pro (`sandbox_init_point` in Sandbox, `init_point` otherwise). Existing active attempts with `mp_status_detail === 'checkout_pro_pending'` MUST keep the panel accessible so the user can reopen Checkout Pro; other active attempts MUST redirect to `/pagar/:pedidoId/resultado`.
+- For a `PENDIENTE` `TARJETA` order without an active payment attempt: the MercadoPago CardPayment brick (`CardPaymentPanel`) with pre-submit validation and Spanish inline error feedback (plus a subtle Sandbox test-card hint when `VITE_MERCADOPAGO_SANDBOX` is enabled or, when unset, when using a `TEST-` public key).
+- For a `PENDIENTE` `MERCADOPAGO` order: the `CheckoutProPanel` allowing the user to create a preference via `POST /api/v1/pagos/preferencia` and redirect to MercadoPago Checkout Pro (`sandbox_init_point` when `VITE_MERCADOPAGO_SANDBOX` is enabled or, when unset, when using a `TEST-` public key; `init_point` otherwise). Existing active attempts with `mp_status_detail === 'checkout_pro_pending'` MUST keep the panel accessible so the user can reopen Checkout Pro; other active attempts MUST redirect to `/pagar/:pedidoId/resultado`.
 - Non-online (`EFECTIVO`, historical `TRANSFERENCIA`) and non-`PENDIENTE` orders MUST show explicit states without mounting any payment panel.
 
 #### Scenario: Card payment submission

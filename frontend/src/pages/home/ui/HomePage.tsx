@@ -27,7 +27,7 @@ function ProductCard({ product, canUseCart, isAdding, onQuickAdd }: ProductCardP
   const isAvailable = product.disponible && product.hay_stock
 
   return (
-    <article className="flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
+    <article className="flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
       <div>
         <Link to={`/productos/${product.id}`} className="block overflow-hidden bg-surface-muted">
           <img
@@ -130,7 +130,7 @@ export function HomePage() {
       : `${controller.cartItemCount} productos en carrito`
 
   return (
-    <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 pb-28 sm:px-8">
+    <section className="animate-view-in mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-5 pb-28 sm:px-6 sm:py-6 lg:px-8">
       {controller.mensajeSistema ? (
         <div
           role="status"
@@ -153,7 +153,7 @@ export function HomePage() {
 
       {/* Toolbar de búsqueda y pills de configuración pública */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="relative flex min-w-[260px] flex-1 items-center sm:max-w-xl">
+        <div className="relative flex w-full min-w-0 flex-1 items-center sm:min-w-[260px] sm:max-w-xl">
           <label htmlFor="catalog-search" className="sr-only">
             Buscar
           </label>
@@ -272,7 +272,12 @@ export function HomePage() {
             onChange={(event) => controller.setPrecioMax(event.target.value)}
           />
 
-          <Button variant="ghost" size="sm" onClick={controller.clearFilters} className="h-10">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={controller.clearFilters}
+            className="h-10 justify-self-start lg:justify-self-auto"
+          >
             Limpiar
           </Button>
         </div>

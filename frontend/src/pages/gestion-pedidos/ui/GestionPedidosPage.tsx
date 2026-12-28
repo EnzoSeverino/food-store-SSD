@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react'
 
 import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import { PedidoDetailView, PedidoEstadoBadge, formatOrderDate } from '@/features/order-visibility'
-import { PaymentStatusSection } from '@/features/payments'
+import { PaymentStatusSection, useSincronizarPago } from '@/features/payments'
 import { errorMessageFor, toApiError, type EstadoPedidoCodigo } from '@/shared/api'
 import { cn, ESTADO_LABELS, formatPrice } from '@/shared/lib'
 import {
@@ -40,6 +40,7 @@ export function GestionPedidosPage() {
   const estadoId = useId()
   const detailRef = useRef<HTMLElement | null>(null)
   const controller = useGestionPedidosController()
+  const syncPago = useSincronizarPago()
   const { detailQuery } = controller
 
   useEffect(() => {
@@ -297,6 +298,8 @@ export function GestionPedidosPage() {
                     pedido={detailQuery.data}
                     pago={detailQuery.data.pago}
                     showAction={false}
+                    onSync={() => syncPago.mutate(detailQuery.data.id)}
+                    isSyncing={syncPago.isPending}
                   />
 
                   <div>

@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { usePedidoDetail } from '@/features/order-visibility'
 import {
   PaymentResultView,
+  isActivePaymentStatus,
   isNonRetryablePaymentError,
   isTerminalPaymentStatus,
   usePago,
+  useSincronizarPago,
 } from '@/features/payments'
 import { errorMessageFor, isApiError, queryKeys, toApiError, type PagoStatus } from '@/shared/api'
 import { parsePositiveIntId } from '@/shared/lib'
@@ -28,18 +30,37 @@ function BackToOrdersLink() {
 
 export function PagoResultadoPage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
+  const [searchParams] = useSearchParams()
   const parsedId = parsePositiveIntId(pedidoId)
   const queryClient = useQueryClient()
   const pagoQuery = usePago(parsedId, { polling: true })
+  const syncMutation = useSincronizarPago()
   const detailQuery = usePedidoDetail(parsedId)
   const prevStatusRef = useRef<PagoStatus | undefined>(undefined)
   const lastInvalidatedKeyRef = useRef<string | null>(null)
+  const autoSyncedPedidoIdRef = useRef<number | null>(null)
   const pago = pagoQuery.data
+  const hasReturnPaymentParam = Boolean(
+    searchParams.get('payment_id') || searchParams.get('collection_id'),
+  )
 
   useEffect(() => {
     prevStatusRef.current = undefined
     lastInvalidatedKeyRef.current = null
+    autoSyncedPedidoIdRef.current = null
   }, [parsedId])
+
+  useEffect(() => {
+    if (parsedId === null || !pago || !isActivePaymentStatus(pago.mp_status)) {
+      return
+    }
+    const shouldAutoSync = pago.mp_status_detail === 'checkout_pro_pending' || hasReturnPaymentParam
+    if (!shouldAutoSync || autoSyncedPedidoIdRef.current === parsedId) {
+      return
+    }
+    autoSyncedPedidoIdRef.current = parsedId
+    syncMutation.mutate(parsedId)
+  }, [hasReturnPaymentParam, pago, parsedId, syncMutation.mutate])
 
   useEffect(() => {
     if (parsedId === null || !pago) {
@@ -183,8 +204,13 @@ export function PagoResultadoPage() {
           orderState={detailQuery.data?.estado_codigo}
           retryHref={`/pagar/${parsedId}`}
           pollingTimedOut={pagoQuery.isPollingTimedOut}
-          isRefreshing={pagoQuery.isFetching}
-          onRefresh={pagoQuery.restartPolling}
+          isRefreshing={pagoQuery.isFetching || syncMutation.isPending}
+          onRefresh={() => {
+            if (isActivePaymentStatus(pago.mp_status)) {
+              syncMutation.mutate(parsedId)
+            }
+            pagoQuery.restartPolling()
+          }}
         />
       </div>
     </PageContainer>

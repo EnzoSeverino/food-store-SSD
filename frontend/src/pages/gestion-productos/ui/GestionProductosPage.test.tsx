@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { chooseSelectOption } from '@/test/select-option'
+
 import { ApiError } from '@/shared/api'
 import { useAuthStore } from '@/shared/stores/auth-store'
 
@@ -304,7 +306,7 @@ describe('GestionProductosPage', () => {
       ),
     )
 
-    await user.selectOptions(screen.getByLabelText('Categoría'), '10')
+    await chooseSelectOption(user, screen.getByLabelText('Categoría'), 'Pizzas')
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 0, categoria: 10 }),
@@ -312,7 +314,7 @@ describe('GestionProductosPage', () => {
       ),
     )
 
-    await user.selectOptions(screen.getByLabelText('Estado'), 'false')
+    await chooseSelectOption(user, screen.getByLabelText('Estado'), 'No disponibles')
     await waitFor(() =>
       expect(mockedGetProducts).toHaveBeenLastCalledWith(
         expect.objectContaining({ skip: 0, categoria: 10, disponible: false }),

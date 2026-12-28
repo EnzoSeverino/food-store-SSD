@@ -157,7 +157,7 @@ export {
   UNEXPECTED_ERROR_TYPE,
 } from './problems'
 export type { FieldError, ProblemDetails } from './problems'
-export { crearPago, crearPreferenciaPago, getPago } from './pagos'
+export { crearPago, crearPreferenciaPago, getPago, sincronizarPago } from './pagos'
 export type {
   CrearPagoPayload,
   PagoResponse,
