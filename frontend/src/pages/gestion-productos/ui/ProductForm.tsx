@@ -1,5 +1,5 @@
 import { Search, UtensilsCrossed } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { Ingredient } from '@/features/ingredients'
 import type { CategoryOption } from '@/shared/lib'
@@ -60,11 +60,7 @@ export function ProductForm({
   onCancel,
 }: ProductFormProps) {
   const [ingredientSearch, setIngredientSearch] = useState('')
-  const [previewFailed, setPreviewFailed] = useState(false)
-
-  useEffect(() => {
-    setPreviewFailed(false)
-  }, [form.imagen_url])
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null)
 
   const filteredIngredients = useMemo(() => {
     const query = ingredientSearch.trim().toLowerCase()
@@ -72,7 +68,8 @@ export function ProductForm({
     return ingredientOptions.filter((ingredient) => ingredient.nombre.toLowerCase().includes(query))
   }, [ingredientOptions, ingredientSearch])
 
-  const showPreview = isPreviewableUrl(form.imagen_url) && !previewFailed
+  const trimmedImageUrl = form.imagen_url.trim()
+  const showPreview = isPreviewableUrl(trimmedImageUrl) && failedPreviewUrl !== trimmedImageUrl
   const totalIngredientsCount = ingredientsTotal ?? ingredientOptions.length
 
   return (
@@ -127,10 +124,10 @@ export function ProductForm({
         >
           {showPreview ? (
             <img
-              src={form.imagen_url.trim()}
+              src={trimmedImageUrl}
               alt=""
               className="size-full object-cover"
-              onError={() => setPreviewFailed(true)}
+              onError={() => setFailedPreviewUrl(trimmedImageUrl)}
             />
           ) : (
             <UtensilsCrossed className="size-4" />

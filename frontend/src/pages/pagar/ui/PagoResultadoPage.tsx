@@ -39,12 +39,17 @@ export function PagoResultadoPage() {
   const prevStatusRef = useRef<PagoStatus | undefined>(undefined)
   const lastInvalidatedKeyRef = useRef<string | null>(null)
   const autoSyncedPedidoIdRef = useRef<number | null>(null)
+  const trackedPedidoIdRef = useRef<number | null>(parsedId)
   const pago = pagoQuery.data
   const hasReturnPaymentParam = Boolean(
     searchParams.get('payment_id') || searchParams.get('collection_id'),
   )
 
   useEffect(() => {
+    if (trackedPedidoIdRef.current === parsedId) {
+      return
+    }
+    trackedPedidoIdRef.current = parsedId
     prevStatusRef.current = undefined
     lastInvalidatedKeyRef.current = null
     autoSyncedPedidoIdRef.current = null

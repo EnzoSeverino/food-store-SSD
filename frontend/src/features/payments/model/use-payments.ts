@@ -62,6 +62,7 @@ export function usePago(pedidoId: number | null, options: UsePagoOptions = {}) {
   const { polling = false, maxDurationMs = PAYMENT_POLLING_MAX_DURATION_MS } = options
   const isValidId = pedidoId !== null && Number.isInteger(pedidoId) && pedidoId > 0
   const pollStartedAtRef = useRef<number | null>(null)
+  const prevPedidoIdRef = useRef(pedidoId)
   const [isPollingTimedOut, setIsPollingTimedOut] = useState(false)
   const timeoutIdRef = useRef<number | null>(null)
 
@@ -133,6 +134,10 @@ export function usePago(pedidoId: number | null, options: UsePagoOptions = {}) {
   }, [clearPollTimeout, isErrorFatal, isPollingTimedOut, isValidId, maxDurationMs, polling, status])
 
   useEffect(() => {
+    if (prevPedidoIdRef.current === pedidoId) {
+      return
+    }
+    prevPedidoIdRef.current = pedidoId
     pollStartedAtRef.current = null
     setIsPollingTimedOut(false)
     clearPollTimeout()

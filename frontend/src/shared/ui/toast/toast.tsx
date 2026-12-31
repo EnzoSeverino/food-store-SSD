@@ -84,7 +84,7 @@ export function Toast({ toast, onDismiss, duration = DEFAULT_TOAST_DURATION }: T
     return () => {
       clearTimer()
     }
-  }, [toast.id, duration, startTimer, clearTimer])
+  }, [duration, startTimer, clearTimer])
 
   const isError = toast.variant === 'error'
 
