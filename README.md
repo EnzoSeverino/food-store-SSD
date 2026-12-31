@@ -10,12 +10,14 @@ Desarrollada de punta a punta con **Spec-Driven Development (SDD / OpenSpec)**, 
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
-![Backend Coverage](https://img.shields.io/badge/Coverage-93.29%25-success)
-![Tests](https://img.shields.io/badge/Tests-1%2C940_passed-success)
+![Backend Coverage](https://img.shields.io/badge/Coverage-93.43%25-success)
+![Tests](https://img.shields.io/badge/Tests-1%2C948_passed-success)
 ![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
-> **Live Demo:** _Pendiente de deploy — ver [docs/DEPLOY.md](docs/DEPLOY.md)_  
-> **Video Demo:** _Pendiente de grabación_
+> **Live Demo:** https://food-store-sdd-app.vercel.app  
+> **Cuenta demo (`ADMIN`):** `admin@example.com` / `Admin1234!` *(también podés crear una cuenta `CLIENT` propia desde `/register` o con Google)*  
+> *Nota: el backend corre en Render (plan gratuito), por lo que el primer request tras inactividad puede demorar ~30–50 s por cold start.*  
+> **Docs por capa:** [`frontend/README.md`](frontend/README.md) · [`backend/README.md`](backend/README.md) · [`docs/DEPLOY.md`](docs/DEPLOY.md)
 
 ---
 
@@ -87,6 +89,12 @@ flowchart LR
     FE -. "ID Token" .-> G["Google Identity Services"]
     API -. "Verificación google-auth" .-> G
 ```
+
+### Trade-offs de arquitectura (sin sobre-ingeniería)
+
+- **Backend — Modular Monolith + Clean Architecture liviana:** cada dominio vive en `app/modules/<modulo>` con flujo `Router → Service → Repository → UnitOfWork` (sin queries SQL directas en servicios). Solo los módulos grandes (`pagos`, `pedidos`, `productos`) se dividen en subpaquetes `services/`, y el patrón puerto/adaptador (`Protocol`) se reserva para integraciones externas (`pagos/gateway/`), evitando el boilerplate de entidades espejo o microservicios innecesarios para este alcance.
+- **Frontend — FSD v2.1 pragmático + Atomic Thinking:** capas reales `app / pages / widgets / features / shared` sin capa `entities/` vacía ni carpetas rígidas `atoms/molecules/organisms`. Las páginas complejas separan estado y efectos en `model/use-*-controller.ts` y descomponen la vista en subcomponentes presentacionales puros, con límites y `0` ciclos validados por `structure.test.ts`.
+- **Spec-Driven Development (OpenSpec):** los contratos HTTP y de dominio en `openspec/specs/` mantienen alineados backend, frontend y tests de regresión.
 
 ---
 
@@ -214,9 +222,9 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta en ca
 |-------|---------|-----------|
 | **Alembic** | `alembic downgrade base → upgrade head → check` (`TEST_DATABASE_URL`) | Head `e1f2a3b4c5d6`, sin drift |
 | **Backend Lint** | `ruff check app tests alembic` | `0` errores |
-| **Backend Tests** | `pytest --cov=app --cov-report=term-missing --cov-fail-under=85` | **954/954 passed** · Cobertura real **93.29%** (incl. `test_commit_hygiene.py` y `test_migrations.py`) |
-| **Frontend Checks** | `npm run typecheck`, `typecheck:e2e`, `lint`, `format:check`, `build` | `0` errores, `0` diffs de formato |
-| **Frontend Tests** | `npx vitest run` | **140/140 archivos · 981/981 tests passed** |
+| **Backend Tests** | `pytest --cov=app --cov-report=term-missing --cov-fail-under=85` | **956/956 passed** · Cobertura real **93.43%** (incl. `test_commit_hygiene.py` y `test_migrations.py`) |
+| **Frontend Checks** | `npm run typecheck`, `typecheck:e2e`, `lint`, `format:check`, `build` | `0` errores, **`0` warnings** de Biome, `0` diffs de formato (LF normalizado en `.gitattributes`) |
+| **Frontend Tests** | `npx vitest run` | **142/142 archivos · 987/987 tests passed** (incl. `structure.test.ts`) |
 | **E2E Playwright** | `npx playwright test` (`01`–`05`) | **5/5 passed** (`33.0s`) |
 
 > **Primera vez con Playwright:** ejecutar `npx playwright install chromium` en `frontend/`. El runner levanta automáticamente backend y frontend aislados contra `TEST_DATABASE_URL` en los puertos `18000` / `15173`.
@@ -237,29 +245,36 @@ El proyecto evolucionó con **Spec-Driven Development (OpenSpec)**: cada capacid
 
 ```text
 food-store-SDD/
+├── .gitattributes                # Normalización de finales de línea LF
 ├── .github/workflows/ci.yml      # Pipeline CI: backend, frontend y E2E
 ├── backend/
+│   ├── README.md                 # Arquitectura modular, UoW y comandos backend
 │   ├── alembic/                  # Migraciones (head: e1f2a3b4c5d6)
 │   ├── app/
 │   │   ├── core/                 # Config, DB async, seguridad, rate limit, UoW
 │   │   ├── db/                   # Base metadata y seed idempotente
-│   │   ├── modules/              # auth, users, admin, metricas, configuracion,
-│   │   │                         # productos, categorias, ingredientes, direcciones,
-│   │   │                         # pedidos, pagos, refreshtokens
-│   │   └── shared/               # RFC 7807, dependencies RBAC, BaseSchema, repo base
+│   │   ├── modules/              # auth, users, usuarios, admin, metricas, configuracion,
+│   │   │                         # productos (services/), categorias, ingredientes,
+│   │   │                         # direcciones, pedidos (services/), pagos (services/ + gateway/),
+│   │   │                         # refreshtokens
+│   │   └── shared/               # RFC 7807, RBAC, BaseSchema, money, repo base
 │   ├── tests/                    # Suite integración real contra PostgreSQL
 │   ├── Dockerfile                # Imagen productiva python:3.12-slim (non-root)
 │   └── .coveragerc               # concurrency = greenlet,thread
 ├── frontend/
+│   ├── README.md                 # FSD v2.1 pragmático, guardas y scripts frontend
 │   ├── src/                      # Feature-Sliced Design (app, pages, widgets, features, shared)
 │   ├── e2e/                      # 5 flujos Playwright E2E
-│   └── vercel.json               # Rewrite SPA + headers de seguridad
+│   └── vercel.json               # Rewrite API + SPA + headers de seguridad
 ├── docs/
 │   ├── DEPLOY.md                 # Guía operativa de deploy
+│   ├── AUDIT_V1_TO_V2.md         # Auditoría técnica v1 → v2
 │   ├── V2_PRE_RELEASE_BACKLOG.md # Backlog v2 cerrado
 │   └── screenshots/              # 16 capturas v2 de portafolio
 └── openspec/                     # Specs vigentes y changes archivados
 ```
+
+> *Nota sobre `docs/`:* además de las guías operativas, la auditoría y las capturas v2, conserva los documentos de origen del proyecto (`Descripcion.txt`, `Historias_de_usuario.txt`, `Integrador.txt`).
 
 ---
 
