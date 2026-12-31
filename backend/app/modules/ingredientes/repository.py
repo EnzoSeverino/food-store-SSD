@@ -1,5 +1,8 @@
 ﻿from __future__ import annotations
 
+from collections.abc import Sequence
+from datetime import datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +62,28 @@ class IngredienteRepository(BaseRepository[Ingrediente]):
             stmt = stmt.where(Ingrediente.id != exclude_id)
         result = await self.session.execute(stmt.limit(1))
         return result.scalars().first()
+
+    async def get_deleted_map_by_ids(
+        self,
+        ingrediente_ids: Sequence[int],
+    ) -> dict[int, datetime | None]:
+        ids = sorted({int(ingrediente_id) for ingrediente_id in ingrediente_ids})
+        if not ids:
+            return {}
+        result = await self.session.execute(
+            select(Ingrediente.id, Ingrediente.deleted_at).where(Ingrediente.id.in_(ids))
+        )
+        return {int(row[0]): row[1] for row in result.all()}
+
+    async def get_names_by_ids(self, ingrediente_ids: Sequence[int]) -> dict[int, str]:
+        """Resolve ingredient names including soft-deleted rows (IDs are snapshotted, names are not)."""
+        ids = sorted({int(ingrediente_id) for ingrediente_id in ingrediente_ids})
+        if not ids:
+            return {}
+        result = await self.session.execute(
+            select(Ingrediente.id, Ingrediente.nombre).where(Ingrediente.id.in_(ids))
+        )
+        return {int(row[0]): row[1] for row in result.all()}
 
     async def has_active_associated_products(self, ingrediente_id: int) -> bool:
         """Return whether non-deleted products are associated with the ingredient.

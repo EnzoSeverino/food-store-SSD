@@ -1,22 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import Field, field_serializer, field_validator
 
 from app.modules.pagos.schemas import PagoRead
+from app.shared.money import serialize_money
 from app.shared.schemas import BaseSchema, SanitizedStr, StrictIntField
-
-
-def money(value: Decimal) -> Decimal:
-    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def serialize_money(value: Decimal) -> float:
-    return float(money(value))
-
 
 CANTIDAD_MAX = 1000
 

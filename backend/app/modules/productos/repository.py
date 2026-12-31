@@ -251,6 +251,15 @@ class ProductoRepository(BaseRepository[Producto]):
         result = await self.session.execute(stmt, execution_options={"populate_existing": True})
         return result.scalars().one_or_none()
 
+    async def get_by_ids(self, producto_ids: Sequence[int]) -> dict[int, Producto]:
+        """Fetch products (including soft-deleted rows) indexed by id."""
+        ids = sorted({int(producto_id) for producto_id in producto_ids})
+        if not ids:
+            return {}
+        stmt = select(Producto).where(Producto.id.in_(ids))
+        result = await self.session.execute(stmt)
+        return {producto.id: producto for producto in result.scalars().all()}
+
     async def lock_by_ids(self, producto_ids: Sequence[int]) -> list[Producto]:
         """Lock products (including soft-deleted rows) in id order to avoid deadlocks."""
         ids = sorted({int(producto_id) for producto_id in producto_ids})

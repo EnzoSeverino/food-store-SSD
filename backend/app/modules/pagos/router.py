@@ -27,7 +27,14 @@ from app.modules.pagos.service import (
     registrar_evento_webhook,
     sincronizar_pago,
 )
-from app.modules.pagos.webhook import DEFAULT_TOLERANCE_SECONDS, validate_webhook_signature
+from app.modules.pagos.webhook import (
+    DEFAULT_TOLERANCE_SECONDS,
+    extract_notification_type,
+    extract_resource_id,
+    is_supported_notification,
+    read_json_body,
+    validate_webhook_signature,
+)
 from app.shared.auth import AuthenticatedUser
 from app.shared.dependencies import require_role
 from app.shared.schemas import INT64_MAX
@@ -65,40 +72,6 @@ async def post_crear_preferencia(
     )
 
 
-async def _read_json_body(request: Request) -> dict | None:
-    try:
-        body = await request.json()
-    except Exception:
-        return None
-    return body if isinstance(body, dict) else None
-
-
-def _extract_resource_id(request: Request, body: dict | None) -> str | None:
-    raw = request.query_params.get("data.id")
-    if raw is None:
-        raw = request.query_params.get("data_id")
-    if raw is None and body is not None:
-        data = body.get("data")
-        if isinstance(data, dict) and data.get("id") is not None:
-            raw = str(data["id"])
-    if raw is None:
-        return None
-    cleaned = str(raw).strip()
-    return cleaned or None
-
-
-def _extract_notification_type(request: Request, body: dict | None) -> str | None:
-    raw = None
-    if body is not None:
-        raw = body.get("type") or body.get("topic")
-    if not raw:
-        raw = request.query_params.get("type") or request.query_params.get("topic")
-    if raw is None:
-        return None
-    cleaned = str(raw).strip().lower()
-    return cleaned or None
-
-
 async def _resolve_webhook_gateway(request: Request) -> MercadoPagoGateway | None:
     provider = request.app.dependency_overrides.get(
         get_mercadopago_gateway, get_mercadopago_gateway
@@ -123,8 +96,8 @@ async def _process_webhook_event_in_background(
 
 @router.post("/webhook")
 async def post_webhook(request: Request, background_tasks: BackgroundTasks) -> dict[str, str]:
-    body = await _read_json_body(request)
-    resource_id = _extract_resource_id(request, body)
+    body = await read_json_body(request)
+    resource_id = extract_resource_id(request, body)
     x_request_id = request.headers.get("x-request-id")
 
     validate_webhook_signature(
@@ -135,10 +108,8 @@ async def post_webhook(request: Request, background_tasks: BackgroundTasks) -> d
         tolerance_seconds=DEFAULT_TOLERANCE_SECONDS,
     )
 
-    notification_type = _extract_notification_type(request, body)
-    supported = bool(
-        resource_id and (notification_type is None or notification_type in {"order", "payment"})
-    )
+    notification_type = extract_notification_type(request, body)
+    supported = is_supported_notification(resource_id, notification_type)
     if resource_id:
         async with UnitOfWork() as uow:
             event = await registrar_evento_webhook(

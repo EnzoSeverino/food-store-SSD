@@ -1,5 +1,7 @@
 ﻿from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +23,15 @@ class CategoriaRepository(BaseRepository[Categoria]):
 
     async def get_by_id_active(self, categoria_id: int) -> Categoria | None:
         return await self.get_by_id(categoria_id, incluir_eliminados=False)
+
+    async def get_active_ids(self, categoria_ids: Sequence[int]) -> set[int]:
+        ids = sorted({int(categoria_id) for categoria_id in categoria_ids})
+        if not ids:
+            return set()
+        result = await self.session.execute(
+            select(Categoria.id).where(Categoria.id.in_(ids), Categoria.deleted_at.is_(None))
+        )
+        return {int(row[0]) for row in result.all()}
 
     async def get_by_id_active_for_update(self, categoria_id: int) -> Categoria | None:
         stmt = (

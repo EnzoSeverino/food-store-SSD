@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import field_serializer
 
-from app.modules.pedidos.schemas import serialize_money
+from app.shared.money import serialize_money
 from app.shared.schemas import BaseSchema
 
 MetricGranularidad = Literal["dia", "semana", "mes"]

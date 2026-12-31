@@ -21,8 +21,9 @@ from app.modules.pedidos.repository import (
 )
 from app.modules.productos.model import ProductoCategoria, ProductoIngrediente
 from app.modules.productos.repository import ProductoRepository
-from app.modules.refreshtokens.model import RefreshToken
-from app.modules.usuarios.model import Rol, Usuario, UsuarioRol
+from app.modules.refreshtokens.repository import RefreshTokenRepository
+from app.modules.usuarios.model import Rol, UsuarioRol
+from app.modules.usuarios.repository import UsuarioRepository
 from app.shared.repositories.base import BaseRepository
 
 
@@ -31,11 +32,11 @@ class UnitOfWork:
         self._session_factory = session_factory or get_async_session_factory()
         self._readonly = readonly
         self.session: AsyncSession | None = None
-        self.usuarios: BaseRepository[Usuario]
+        self.usuarios: UsuarioRepository
         self.admin_usuarios: AdminUsuarioRepository
         self.roles: BaseRepository[Rol]
         self.usuarios_roles: BaseRepository[UsuarioRol]
-        self.refresh_tokens: BaseRepository[RefreshToken]
+        self.refresh_tokens: RefreshTokenRepository
         self.estados_pedido: BaseRepository[EstadoPedido]
         self.formas_pago: BaseRepository[FormaPago]
         self.categorias: CategoriaRepository
@@ -54,11 +55,11 @@ class UnitOfWork:
 
     async def __aenter__(self) -> Self:
         self.session = self._session_factory()
-        self.usuarios = BaseRepository(self.session, Usuario)
+        self.usuarios = UsuarioRepository(self.session)
         self.admin_usuarios = AdminUsuarioRepository(self.session)
         self.roles = BaseRepository(self.session, Rol)
         self.usuarios_roles = BaseRepository(self.session, UsuarioRol)
-        self.refresh_tokens = BaseRepository(self.session, RefreshToken)
+        self.refresh_tokens = RefreshTokenRepository(self.session)
         self.estados_pedido = BaseRepository(self.session, EstadoPedido)
         self.formas_pago = BaseRepository(self.session, FormaPago)
         self.categorias = CategoriaRepository(self.session)

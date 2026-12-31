@@ -5,7 +5,6 @@ import asyncio
 from google.auth.exceptions import GoogleAuthError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import get_settings
@@ -43,18 +42,11 @@ async def find_user_by_email(
     *,
     incluir_eliminados: bool = False,
 ) -> Usuario | None:
-    stmt = select(Usuario).where(Usuario.email == email)
-    if not incluir_eliminados:
-        stmt = stmt.where(Usuario.deleted_at.is_(None))
-    result = await uow.session.execute(stmt)
-    return result.scalars().first()
+    return await uow.usuarios.get_by_email(email, incluir_eliminados=incluir_eliminados)
 
 
 async def get_user_roles(uow: UnitOfWork, usuario_id: int) -> list[str]:
-    result = await uow.session.execute(
-        select(UsuarioRol.rol_codigo).where(UsuarioRol.usuario_id == usuario_id)
-    )
-    return [row[0] for row in result.all()]
+    return await uow.usuarios.get_roles(usuario_id)
 
 
 async def register_user(uow: UnitOfWork, data: RegisterRequest) -> tuple[Usuario, list[str]]:
@@ -83,11 +75,7 @@ async def find_user_by_google_sub(
     *,
     incluir_eliminados: bool = False,
 ) -> Usuario | None:
-    stmt = select(Usuario).where(Usuario.google_sub == google_sub)
-    if not incluir_eliminados:
-        stmt = stmt.where(Usuario.deleted_at.is_(None))
-    result = await uow.session.execute(stmt)
-    return result.scalars().first()
+    return await uow.usuarios.get_by_google_sub(google_sub, incluir_eliminados=incluir_eliminados)
 
 
 async def _verify_google_id_token(credential: str, client_id: str) -> dict:

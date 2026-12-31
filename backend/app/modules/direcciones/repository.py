@@ -54,6 +54,20 @@ class DireccionRepository(BaseRepository[DireccionEntrega]):
             stmt = stmt.where(DireccionEntrega.id != exclude_id)
         await self.session.execute(stmt)
 
+    async def set_principal_flag(
+        self,
+        address: DireccionEntrega,
+        *,
+        is_principal: bool,
+        refresh: bool = False,
+    ) -> DireccionEntrega:
+        address.es_principal = is_principal
+        self.session.add(address)
+        await self.session.flush()
+        if refresh:
+            await self.session.refresh(address)
+        return address
+
     async def get_replacement_default(self, usuario_id: int, *, exclude_id: int) -> DireccionEntrega | None:
         stmt = (
             select(DireccionEntrega)

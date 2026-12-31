@@ -6,7 +6,7 @@ from decimal import Decimal
 from pydantic import Field, field_serializer
 
 from app.modules.configuracion.catalog import ConfigTipo
-from app.modules.pedidos.schemas import serialize_money
+from app.shared.money import serialize_money
 from app.shared.schemas import BaseSchema
 
 

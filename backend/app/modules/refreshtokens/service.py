@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, or_, select, update
-
 from app.core.config import get_settings
 from app.core.security import create_refresh_token, hash_refresh_token
 from app.core.uow import UnitOfWork
@@ -29,9 +27,7 @@ def _now() -> datetime:
 
 
 async def _find_for_update(uow: UnitOfWork, token_hash: str) -> RefreshToken | None:
-    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
-    result = await uow.session.execute(stmt)
-    return result.scalars().first()
+    return await uow.refresh_tokens.get_by_hash_for_update(token_hash)
 
 
 async def issue_refresh_token(
@@ -58,14 +54,10 @@ async def revoke_all_active(
     usuario_id: int,
     now: datetime | None = None,
 ) -> int:
-    revoked_at = now or _now()
-    stmt = (
-        update(RefreshToken)
-        .where(RefreshToken.usuario_id == usuario_id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=revoked_at)
+    return await uow.refresh_tokens.revoke_all_active_for_user(
+        usuario_id,
+        revoked_at=now or _now(),
     )
-    result = await uow.session.execute(stmt)
-    return result.rowcount or 0
 
 
 async def revoke_refresh_token(
@@ -123,11 +115,4 @@ async def purge_expired_refresh_tokens(
     if retention_days < 0:
         raise ValueError("retention_days must be zero or greater")
     cutoff = (now or _now()) - timedelta(days=retention_days)
-    stmt = delete(RefreshToken).where(
-        or_(
-            RefreshToken.expires_at < cutoff,
-            RefreshToken.revoked_at < cutoff,
-        )
-    )
-    result = await uow.session.execute(stmt)
-    return result.rowcount or 0
+    return await uow.refresh_tokens.purge_before(cutoff)

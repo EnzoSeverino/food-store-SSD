@@ -4,6 +4,7 @@ import logging
 import time
 from collections.abc import Callable
 
+from fastapi import Request
 from mercadopago.webhook import InvalidWebhookSignatureError, WebhookSignatureValidator
 
 from app.modules.pagos.gateway import MercadoPagoNotConfiguredError
@@ -12,7 +13,48 @@ from app.shared.errors import UnauthorizedError
 logger = logging.getLogger(__name__)
 
 DEFAULT_TOLERANCE_SECONDS = 300
+SUPPORTED_NOTIFICATION_TYPES = frozenset({"order", "payment"})
 _MS_TIMESTAMP_THRESHOLD = 100_000_000_000
+
+
+async def read_json_body(request: Request) -> dict | None:
+    try:
+        body = await request.json()
+    except Exception:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def extract_resource_id(request: Request, body: dict | None) -> str | None:
+    raw = request.query_params.get("data.id")
+    if raw is None:
+        raw = request.query_params.get("data_id")
+    if raw is None and body is not None:
+        data = body.get("data")
+        if isinstance(data, dict) and data.get("id") is not None:
+            raw = str(data["id"])
+    if raw is None:
+        return None
+    cleaned = str(raw).strip()
+    return cleaned or None
+
+
+def extract_notification_type(request: Request, body: dict | None) -> str | None:
+    raw = None
+    if body is not None:
+        raw = body.get("type") or body.get("topic")
+    if not raw:
+        raw = request.query_params.get("type") or request.query_params.get("topic")
+    if raw is None:
+        return None
+    cleaned = str(raw).strip().lower()
+    return cleaned or None
+
+
+def is_supported_notification(resource_id: str | None, notification_type: str | None) -> bool:
+    return bool(
+        resource_id and (notification_type is None or notification_type in SUPPORTED_NOTIFICATION_TYPES)
+    )
 
 
 def _extract_ts(x_signature: str) -> int | None:

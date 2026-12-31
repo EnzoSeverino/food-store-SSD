@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from sqlalchemy import select
-
 from app.core.uow import UnitOfWork
 from app.modules.configuracion.catalog import (
     CONFIG_CATALOG,
@@ -17,10 +15,9 @@ from app.modules.configuracion.schemas import (
     ConfiguracionListResponse,
     ConfiguracionPublicaResponse,
 )
-from app.modules.pedidos.schemas import money
-from app.modules.usuarios.model import Usuario
 from app.shared.auth import AuthenticatedUser
 from app.shared.errors import InputValidationError
+from app.shared.money import money
 
 INVALID_CONFIG_DATA = "Invalid configuration data."
 
@@ -48,8 +45,7 @@ async def _build_items(
     )
     actor_names: dict[int, str] = {}
     if actor_ids:
-        result = await uow.session.execute(select(Usuario).where(Usuario.id.in_(actor_ids)))
-        users_by_id = {user.id: user for user in result.scalars().all()}
+        users_by_id = await uow.usuarios.get_by_ids(actor_ids)
         for actor_id in actor_ids:
             user = users_by_id.get(actor_id)
             if user is None:

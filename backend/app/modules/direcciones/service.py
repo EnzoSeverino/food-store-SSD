@@ -98,13 +98,9 @@ async def delete_address(uow: UnitOfWork, *, usuario_id: int, direccion_id: int)
     try:
         if was_principal:
             replacement = await repo.get_replacement_default(usuario_id, exclude_id=direccion_id)
-            address.es_principal = False
-            uow.session.add(address)
-            await uow.session.flush()
+            await repo.set_principal_flag(address, is_principal=False)
             if replacement is not None:
-                replacement.es_principal = True
-                uow.session.add(replacement)
-                await uow.session.flush()
+                await repo.set_principal_flag(replacement, is_principal=True)
         await repo.hard_delete(address)
     except IntegrityError as exc:
         raise ConflictError("Address could not be deleted due to a constraint conflict.") from exc
@@ -117,10 +113,7 @@ async def set_principal_address(uow: UnitOfWork, *, usuario_id: int, direccion_i
     if not address.es_principal:
         try:
             await repo.clear_principal_for_user(usuario_id, exclude_id=address.id)
-            address.es_principal = True
-            uow.session.add(address)
-            await uow.session.flush()
-            await uow.session.refresh(address)
+            await repo.set_principal_flag(address, is_principal=True, refresh=True)
         except IntegrityError as exc:
             raise ConflictError("Address could not be set as principal due to a constraint conflict.") from exc
     return _to_response(address)
