@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { usePedidoDetail, usePedidos } from '@/features/order-visibility'
+import { useSincronizarPago } from '@/features/payments'
 import type { EstadoPedidoCodigo, PedidoListParams } from '@/shared/api'
 import { useDebouncedValue, usePaginatedSkip } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
@@ -66,6 +67,7 @@ export function useGestionPedidosController() {
   const hasActiveFilters = Boolean(estado || desde || hasta || search.trim())
   const listQuery = usePedidos(params, { enabled: !hasInvalidDateRange })
   const detailQuery = usePedidoDetail(selectedPedidoId)
+  const syncPagoMutation = useSincronizarPago()
 
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
@@ -100,5 +102,7 @@ export function useGestionPedidosController() {
     setSelectedPedidoId,
     closeDetail,
     detailQuery,
+    syncPago: (pedidoId: number) => syncPagoMutation.mutate(pedidoId),
+    isSyncingPago: syncPagoMutation.isPending,
   }
 }

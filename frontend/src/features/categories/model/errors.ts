@@ -1,5 +1,5 @@
 ﻿import { errorMessageFor, isApiError } from '@/shared/api'
-import { normalizeFieldName } from '@/shared/lib'
+import { normalizeFieldName, UNEXPECTED_OPERATION_MESSAGE } from '@/shared/lib'
 
 export interface CategoryErrorView {
   form: string | null
@@ -7,7 +7,7 @@ export interface CategoryErrorView {
   parentField: string | null
 }
 
-export const UNEXPECTED_CATEGORY_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
+export const UNEXPECTED_CATEGORY_MESSAGE = UNEXPECTED_OPERATION_MESSAGE
 
 const CATEGORY_ERROR_BY_TYPE: Record<string, CategoryErrorView> = {
   'urn:foodstore:error:duplicate-category': {

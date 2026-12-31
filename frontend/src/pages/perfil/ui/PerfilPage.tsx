@@ -1,18 +1,10 @@
 import { ArrowRight, MapPin } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useInRouterContext } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
-import {
-  ChangePasswordForm,
-  ProfileForm,
-  useChangePassword,
-  useProfile,
-  useUpdateProfile,
-} from '@/features/profile'
-import type { ChangePasswordFormValues, ProfileFormValues } from '@/features/profile'
-import { isItemVisible, navItemForPath } from '@/shared/config/navigation'
-import { useAuthStore } from '@/shared/stores/auth-store'
+import { ChangePasswordForm, ProfileForm } from '@/features/profile'
 import { Alert, Badge, Card, PageContainer, Skeleton } from '@/shared/ui'
+
+import { usePerfilController } from '../model/use-perfil-controller'
 
 function getInitials(nombre: string, apellido: string): string {
   const first = nombre.trim().charAt(0)
@@ -21,53 +13,10 @@ function getInitials(nombre: string, apellido: string): string {
 }
 
 export function PerfilPage() {
-  const { data: profile, isLoading, isError } = useProfile()
-  const updateProfileMutation = useUpdateProfile()
-  const changePasswordMutation = useChangePassword()
-  const user = useAuthStore((state) => state.user)
-  const setUser = useAuthStore((state) => state.setUser)
-  const inRouter = useInRouterContext()
+  const controller = usePerfilController()
+  const { profile } = controller
 
-  const [profileSuccess, setProfileSuccess] = useState(false)
-  const [profileVersion, setProfileVersion] = useState(0)
-  const [passwordSuccess, setPasswordSuccess] = useState(false)
-  const [passwordFormVersion, setPasswordFormVersion] = useState(0)
-
-  const direccionesNavItem = navItemForPath('/direcciones')
-  const canManageAddresses =
-    user !== null &&
-    direccionesNavItem !== undefined &&
-    isItemVisible(direccionesNavItem, user.roles)
-
-  const handleProfileSubmit = async (values: ProfileFormValues) => {
-    setProfileSuccess(false)
-    try {
-      const updated = await updateProfileMutation.mutateAsync(values)
-      setUser({
-        id: updated.id,
-        nombre: updated.nombre,
-        email: updated.email,
-        roles: updated.roles,
-      })
-      setProfileSuccess(true)
-      setProfileVersion((version) => version + 1)
-    } catch {
-      // Error is handled by mutation state and mapped in ProfileForm
-    }
-  }
-
-  const handlePasswordSubmit = async (values: ChangePasswordFormValues) => {
-    setPasswordSuccess(false)
-    try {
-      await changePasswordMutation.mutateAsync(values)
-      setPasswordSuccess(true)
-      setPasswordFormVersion((version) => version + 1)
-    } catch {
-      // Error is handled by mutation state and mapped in ChangePasswordForm
-    }
-  }
-
-  if (isLoading) {
+  if (controller.isLoading) {
     return (
       <PageContainer size="md">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -84,7 +33,7 @@ export function PerfilPage() {
     )
   }
 
-  if (isError) {
+  if (controller.isError) {
     return (
       <PageContainer size="md">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -120,7 +69,6 @@ export function PerfilPage() {
       </div>
 
       <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        {/* Columna izquierda: Resumen del usuario y acceso rápido a direcciones */}
         <aside className="lg:col-span-4">
           <Card padding="lg" className="space-y-5">
             <div className="flex flex-col items-center gap-3 text-center">
@@ -168,7 +116,7 @@ export function PerfilPage() {
               </dl>
             </div>
 
-            {canManageAddresses && inRouter ? (
+            {controller.canManageAddresses ? (
               <div className="border-t border-border pt-4">
                 <Link
                   to="/direcciones"
@@ -185,27 +133,26 @@ export function PerfilPage() {
           </Card>
         </aside>
 
-        {/* Columna derecha: Formularios */}
         <div className="space-y-6 lg:col-span-8">
           <Card padding="lg">
             <h2 className="font-display text-lg font-semibold text-ink">Editar datos</h2>
             <p className="mt-1 text-sm text-ink-muted">Actualizá tu nombre, apellido o email.</p>
-            {profileSuccess ? (
+            {controller.profileSuccess ? (
               <Alert variant="success" className="mt-4">
                 Perfil actualizado correctamente.
               </Alert>
             ) : null}
             <div className="mt-4">
               <ProfileForm
-                key={`${profile.id}-${profileVersion}`}
+                key={`${profile.id}-${controller.profileVersion}`}
                 initialValues={{
                   nombre: profile.nombre,
                   apellido: profile.apellido,
                   email: profile.email,
                 }}
-                onSubmit={handleProfileSubmit}
-                error={updateProfileMutation.error}
-                isSubmitting={updateProfileMutation.isPending}
+                onSubmit={controller.handleProfileSubmit}
+                error={controller.updateProfileError}
+                isSubmitting={controller.isUpdatingProfile}
               />
             </div>
           </Card>
@@ -213,17 +160,17 @@ export function PerfilPage() {
           <Card padding="lg">
             <h2 className="font-display text-lg font-semibold text-ink">Cambiar contraseña</h2>
             <p className="mt-1 text-sm text-ink-muted">Ingresá tu contraseña actual y la nueva.</p>
-            {passwordSuccess ? (
+            {controller.passwordSuccess ? (
               <Alert variant="success" className="mt-4">
                 Contraseña actualizada correctamente.
               </Alert>
             ) : null}
             <div className="mt-4">
               <ChangePasswordForm
-                key={passwordFormVersion}
-                onSubmit={handlePasswordSubmit}
-                error={changePasswordMutation.error}
-                isSubmitting={changePasswordMutation.isPending}
+                key={controller.passwordFormVersion}
+                onSubmit={controller.handlePasswordSubmit}
+                error={controller.changePasswordError}
+                isSubmitting={controller.isChangingPassword}
               />
             </div>
           </Card>

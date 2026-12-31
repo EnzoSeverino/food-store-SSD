@@ -1,5 +1,5 @@
 import { isApiError } from '@/shared/api'
-import { normalizeFieldName } from '@/shared/lib'
+import { collectFieldErrors, normalizeFieldName, UNEXPECTED_OPERATION_MESSAGE } from '@/shared/lib'
 
 export { normalizeFieldName }
 
@@ -9,7 +9,7 @@ export interface ProfileErrorView {
 }
 
 export const EMAIL_TAKEN_MESSAGE = 'Ya existe una cuenta con ese email.'
-export const UNEXPECTED_PROFILE_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
+export const UNEXPECTED_PROFILE_MESSAGE = UNEXPECTED_OPERATION_MESSAGE
 
 export function mapProfileError(error: unknown): ProfileErrorView {
   if (!error) {
@@ -24,11 +24,7 @@ export function mapProfileError(error: unknown): ProfileErrorView {
     return { form: EMAIL_TAKEN_MESSAGE, fields: {} }
   }
 
-  const fields: Record<string, string> = {}
-
-  for (const { field, message } of error.errors) {
-    fields[normalizeFieldName(field)] = message
-  }
+  const fields = collectFieldErrors(error.errors)
 
   if (Object.keys(fields).length > 0) {
     return { form: null, fields }

@@ -1,4 +1,4 @@
-import { Banknote, Clock, CreditCard, Landmark, Lock, MapPin, UtensilsCrossed } from 'lucide-react'
+import { Clock, Lock, MapPin, UtensilsCrossed } from 'lucide-react'
 
 import type { Address, ValidacionPedidoResponse } from '@/shared/api'
 import { formatPrice } from '@/shared/lib'
@@ -7,6 +7,7 @@ import { Alert, Button, Card, Textarea } from '@/shared/ui'
 
 import { paymentMethodLabel } from '../model/use-checkout'
 import { formatAddressLine } from './AddressStep'
+import { PaymentIcon } from './PaymentIcon'
 import { PriceDriftNotice } from './PriceDriftNotice'
 import { ValidationProblems } from './ValidationProblems'
 
@@ -26,16 +27,6 @@ export interface SummaryStepProps {
   onRemoveProduct: (productoId: number) => void
   onAcceptPriceChanges: () => void
   onReturnToCart: () => void
-}
-
-function PaymentIcon({ formaPago }: { formaPago: string }) {
-  if (formaPago === 'EFECTIVO') {
-    return <Banknote className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-  }
-  if (formaPago === 'TRANSFERENCIA') {
-    return <Landmark className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-  }
-  return <CreditCard className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
 }
 
 export function SummaryStep({
@@ -181,7 +172,7 @@ export function SummaryStep({
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-ink">Forma de pago</h3>
             <div className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-ink">
-              <PaymentIcon formaPago={formaPago} />
+              <PaymentIcon formaPago={formaPago} className="shrink-0 text-ink-muted" />
               <span>{paymentMethodLabel(formaPago)}</span>
             </div>
           </div>

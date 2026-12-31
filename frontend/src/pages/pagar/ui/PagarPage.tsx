@@ -1,23 +1,10 @@
-import { ArrowLeft } from 'lucide-react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { usePedidoDetail } from '@/features/order-visibility'
 import { CardPaymentPanel, CheckoutProPanel, isActivePaymentStatus } from '@/features/payments'
 import { errorMessageFor, toApiError } from '@/shared/api'
 import { formatPrice, parsePositiveIntId } from '@/shared/lib'
-import { Alert, Card, PageContainer, Skeleton } from '@/shared/ui'
-
-function BackToOrdersLink() {
-  return (
-    <Link
-      to="/pedidos"
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Volver a mis pedidos
-    </Link>
-  )
-}
+import { Alert, BackLink, Card, PageContainer, Skeleton } from '@/shared/ui'
 
 export function PagarPage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
@@ -35,7 +22,7 @@ export function PagarPage() {
           El número de pedido no es válido.
         </Alert>
         <div className="mt-6">
-          <BackToOrdersLink />
+          <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
         </div>
       </PageContainer>
     )
@@ -72,7 +59,7 @@ export function PagarPage() {
           {message}
         </Alert>
         <div className="mt-6">
-          <BackToOrdersLink />
+          <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
         </div>
       </PageContainer>
     )
@@ -88,7 +75,7 @@ export function PagarPage() {
           Este pedido ya no está pendiente de pago, por lo que no se puede pagar.
         </Alert>
         <div className="mt-6">
-          <BackToOrdersLink />
+          <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
         </div>
       </PageContainer>
     )
@@ -107,7 +94,7 @@ export function PagarPage() {
           Este pedido no requiere pago online.
         </Alert>
         <div className="mt-6">
-          <BackToOrdersLink />
+          <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
         </div>
       </PageContainer>
     )
@@ -123,7 +110,7 @@ export function PagarPage() {
 
   return (
     <PageContainer size="md">
-      <BackToOrdersLink />
+      <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
       <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
         Pagar pedido #{data.id}
       </h1>

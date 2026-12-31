@@ -1,12 +1,12 @@
 ﻿import { errorMessageFor, isApiError } from '@/shared/api'
-import { normalizeFieldName } from '@/shared/lib'
+import { normalizeFieldName, UNEXPECTED_OPERATION_MESSAGE } from '@/shared/lib'
 
 export interface ProductErrorView {
   form: string | null
   field: string | null
 }
 
-export const UNEXPECTED_PRODUCT_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
+export const UNEXPECTED_PRODUCT_MESSAGE = UNEXPECTED_OPERATION_MESSAGE
 
 export function mapProductError(error: unknown): ProductErrorView {
   if (!error) return { form: null, field: null }

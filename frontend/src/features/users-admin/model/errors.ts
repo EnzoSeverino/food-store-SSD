@@ -1,5 +1,5 @@
 import { errorMessageFor, isApiError } from '@/shared/api'
-import { normalizeFieldName } from '@/shared/lib'
+import { collectFieldErrors, normalizeFieldName, UNEXPECTED_OPERATION_MESSAGE } from '@/shared/lib'
 
 export { normalizeFieldName as normalizeAdminFieldName }
 
@@ -10,7 +10,7 @@ export interface AdminUserErrorView {
 
 export const DUPLICATE_EMAIL_MESSAGE = 'Ya existe una cuenta con ese email.'
 export const LAST_ADMIN_MESSAGE = 'No se puede quedar el sistema sin un administrador activo.'
-export const UNEXPECTED_ADMIN_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
+export const UNEXPECTED_ADMIN_MESSAGE = UNEXPECTED_OPERATION_MESSAGE
 
 export function mapAdminUserError(error: unknown): AdminUserErrorView {
   if (!error) {
@@ -22,13 +22,9 @@ export function mapAdminUserError(error: unknown): AdminUserErrorView {
   }
 
   if (error.status === 400) {
-    const fields: Record<string, string> = {}
-
-    for (const { field, message } of error.errors) {
-      const normalized = normalizeFieldName(field)
-      const key = normalized === 'roles' || normalized.startsWith('roles.') ? 'roles' : normalized
-      fields[key] = message
-    }
+    const fields = collectFieldErrors(error.errors, (normalized) =>
+      normalized === 'roles' || normalized.startsWith('roles.') ? 'roles' : normalized,
+    )
 
     if (Object.keys(fields).length > 0) {
       return { form: null, fields }

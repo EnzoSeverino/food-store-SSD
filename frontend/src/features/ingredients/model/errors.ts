@@ -1,12 +1,12 @@
 ﻿import { errorMessageFor, isApiError } from '@/shared/api'
-import { normalizeFieldName } from '@/shared/lib'
+import { normalizeFieldName, UNEXPECTED_OPERATION_MESSAGE } from '@/shared/lib'
 
 export interface IngredientErrorView {
   form: string | null
   field: string | null
 }
 
-export const UNEXPECTED_INGREDIENT_MESSAGE = 'No pudimos completar la operación. Intentá de nuevo.'
+export const UNEXPECTED_INGREDIENT_MESSAGE = UNEXPECTED_OPERATION_MESSAGE
 
 const INGREDIENT_ERROR_BY_TYPE: Record<string, IngredientErrorView> = {
   'urn:foodstore:error:ingredient-in-use': {

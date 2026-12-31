@@ -1,5 +1,5 @@
-import { ArrowLeft, Check } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Check } from 'lucide-react'
+import { useParams } from 'react-router-dom'
 
 import { OrderHistoryTimeline, OrderStateActions } from '@/features/order-fsm'
 import { PedidoDetailView, usePedidoDetail } from '@/features/order-visibility'
@@ -7,7 +7,7 @@ import { PaymentStatusSection, useSincronizarPago } from '@/features/payments'
 import { errorMessageFor, toApiError, type EstadoPedidoCodigo } from '@/shared/api'
 import { cn, parsePositiveIntId } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
-import { Alert, Card, PageContainer, Skeleton } from '@/shared/ui'
+import { Alert, BackLink, Card, PageContainer, Skeleton } from '@/shared/ui'
 
 const PROGRESS_STEPS: ReadonlyArray<{ codigo: EstadoPedidoCodigo; label: string }> = [
   { codigo: 'PENDIENTE', label: 'Recibido' },
@@ -86,18 +86,6 @@ function OrderProgressBar({ estado }: { estado: EstadoPedidoCodigo }) {
   )
 }
 
-function BackToOrdersLink() {
-  return (
-    <Link
-      to="/pedidos"
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
-    >
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Volver a mis pedidos
-    </Link>
-  )
-}
-
 export function PedidoDetallePage() {
   const { pedidoId } = useParams<{ pedidoId: string }>()
   const parsedId = parsePositiveIntId(pedidoId)
@@ -115,7 +103,7 @@ export function PedidoDetallePage() {
           El número de pedido no es válido.
         </Alert>
         <div className="mt-6">
-          <BackToOrdersLink />
+          <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
         </div>
       </PageContainer>
     )
@@ -152,7 +140,7 @@ export function PedidoDetallePage() {
           {message}
         </Alert>
         <div className="mt-6">
-          <BackToOrdersLink />
+          <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
         </div>
       </PageContainer>
     )
@@ -163,7 +151,7 @@ export function PedidoDetallePage() {
 
   return (
     <PageContainer size="lg">
-      <BackToOrdersLink />
+      <BackLink to="/pedidos">Volver a mis pedidos</BackLink>
       <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
         Detalle del pedido
       </h1>

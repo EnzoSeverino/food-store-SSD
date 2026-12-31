@@ -1,25 +1,14 @@
-import { Banknote, CreditCard, Wallet } from 'lucide-react'
-
 import { cn } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
 import { PAYMENT_METHODS, type FormaPagoCodigo } from '../model/use-checkout'
+import { PaymentIcon } from './PaymentIcon'
 
 export interface PaymentStepProps {
   value: FormaPagoCodigo | null
   onChange: (codigo: FormaPagoCodigo) => void
   onBack: () => void
   onContinue: () => void
-}
-
-function PaymentIcon({ codigo }: { codigo: FormaPagoCodigo }) {
-  if (codigo === 'EFECTIVO') {
-    return <Banknote className="size-4" aria-hidden="true" />
-  }
-  if (codigo === 'MERCADOPAGO') {
-    return <Wallet className="size-4" aria-hidden="true" />
-  }
-  return <CreditCard className="size-4" aria-hidden="true" />
 }
 
 export function PaymentStep({ value, onChange, onBack, onContinue }: PaymentStepProps) {
@@ -53,7 +42,7 @@ export function PaymentStep({ value, onChange, onBack, onContinue }: PaymentStep
                     aria-hidden="true"
                     className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-warm text-brand-700"
                   >
-                    <PaymentIcon codigo={method.codigo} />
+                    <PaymentIcon formaPago={method.codigo} />
                   </div>
                   <div className="flex flex-col">
                     <span className="font-medium text-ink">{method.label}</span>

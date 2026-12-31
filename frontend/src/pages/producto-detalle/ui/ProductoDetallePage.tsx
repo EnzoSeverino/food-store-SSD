@@ -1,12 +1,12 @@
-﻿import { AlertTriangle, ArrowLeft, PackageX } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+﻿import { AlertTriangle, PackageX } from 'lucide-react'
+import { useParams } from 'react-router-dom'
 
 import { AddToCartControl } from '@/features/cart'
 import { useProduct } from '@/features/products'
 import { isItemVisible, navItemForPath } from '@/shared/config/navigation'
 import { formatPrice, parsePositiveIntId } from '@/shared/lib'
 import { useAuthStore } from '@/shared/stores/auth-store'
-import { Badge, Card, PageContainer, Skeleton } from '@/shared/ui'
+import { BackLink, Badge, Card, PageContainer, Skeleton } from '@/shared/ui'
 
 function ProductNotFound({ description }: { description: string }) {
   return (
@@ -19,13 +19,7 @@ function ProductNotFound({ description }: { description: string }) {
           <h1 className="font-display text-2xl font-bold text-ink">Producto no encontrado</h1>
           <p className="text-sm text-ink-muted">{description}</p>
         </div>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Volver al catálogo
-        </Link>
+        <BackLink to="/">Volver al catálogo</BackLink>
       </Card>
     </PageContainer>
   )
@@ -79,13 +73,7 @@ export function ProductoDetallePage() {
 
   return (
     <PageContainer size="lg">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Volver al catálogo
-      </Link>
+      <BackLink to="/">Volver al catálogo</BackLink>
 
       <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
         <div className="overflow-hidden rounded-2xl border border-border bg-surface-muted shadow-xs">

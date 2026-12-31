@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { firstError, normalizeFieldName } from './form-errors'
+import { collectFieldErrors, firstError, normalizeFieldName } from './form-errors'
 
 describe('normalizeFieldName', () => {
   it('strips known FastAPI location prefixes', () => {
@@ -13,6 +13,36 @@ describe('normalizeFieldName', () => {
 
   it('leaves unprefixed field names unchanged', () => {
     expect(normalizeFieldName('nombre')).toBe('nombre')
+  })
+})
+
+describe('collectFieldErrors', () => {
+  it('normalizes field prefixes into a lookup map', () => {
+    expect(
+      collectFieldErrors([
+        { field: 'body.email', message: 'Email inválido' },
+        { field: 'nombre', message: 'Obligatorio' },
+      ]),
+    ).toEqual({
+      email: 'Email inválido',
+      nombre: 'Obligatorio',
+    })
+  })
+
+  it('supports mapping normalized keys', () => {
+    expect(
+      collectFieldErrors(
+        [
+          { field: 'body.roles.0', message: 'Rol inválido' },
+          { field: 'body.email', message: 'Email inválido' },
+        ],
+        (normalized) =>
+          normalized === 'roles' || normalized.startsWith('roles.') ? 'roles' : normalized,
+      ),
+    ).toEqual({
+      roles: 'Rol inválido',
+      email: 'Email inválido',
+    })
   })
 })
 

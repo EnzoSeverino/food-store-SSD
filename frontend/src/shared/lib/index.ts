@@ -4,7 +4,12 @@ export {
   type CategoryOption,
   type FlattenCategoryOptionsConfig,
 } from './flatten-category-options'
-export { firstError, normalizeFieldName } from './form-errors'
+export {
+  collectFieldErrors,
+  firstError,
+  normalizeFieldName,
+  UNEXPECTED_OPERATION_MESSAGE,
+} from './form-errors'
 export { formatAddress, type AddressLike } from './format-address'
 export { formatDate, formatDateTime } from './format-date'
 export { formatPrice } from './format-price'
